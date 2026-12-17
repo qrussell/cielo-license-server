@@ -8,6 +8,7 @@
 - **New:** update downloads: `update` returns the latest GitHub release and a signed one-hour link; `download` redirects to the zip.
 - **New:** Licenses > Settings for products (WooCommerce product id, free window, end dates, site limit), store name, My licenses page, news box text.
 - **Fix:** WooCommerce orders work with order tables (HPOS); a buyer renewing an ended license keeps the key; paid end date per product (lifetime allowed).
+- **New:** license terms (setting, with a default that says the store may stop support or updates at its sole discretion) on the sign-up form, product pages, receipts, license emails and My licenses.
 - **Security:** permission check when saving a license, rate limits on the API and sign-up, end dates count through the day.
 
 ## 1.0.2

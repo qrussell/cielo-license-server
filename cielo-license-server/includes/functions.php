@@ -293,6 +293,19 @@ function cls_store_name() {
 	return $name ? $name : wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 }
 
+/**
+ * License terms shown on the sign-up form, in license emails, on receipts and
+ * on My licenses. Licenses > Settings can replace the text.
+ */
+function cls_terms_text() {
+	$text = (string) get_option( 'cls_terms_text', '' );
+	return $text ? $text : sprintf(
+		/* translators: %s: store name */
+		__( '"Lifetime updates" means updates for as long as %1$s offers them for that plugin. %1$s may stop support or updates for any plugin at any time, at its sole discretion. The plugin keeps working on your site either way.', 'cielo-license-server' ),
+		cls_store_name()
+	);
+}
+
 /** Words for an end date. */
 function cls_expiry_text( $expires ) {
 	if ( '' === (string) $expires ) {
@@ -325,6 +338,8 @@ function cls_send_license_email( $license_id ) {
 		'',
 		/* translators: %s: address of the My licenses page */
 		sprintf( __( 'See your licenses, or free one from a site you no longer use: %s', 'cielo-license-server' ), cls_account_url() ),
+		'',
+		cls_terms_text(),
 	);
 	return wp_mail( $license['email'], $subject, implode( "\n", $lines ) );
 }

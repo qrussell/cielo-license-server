@@ -22,6 +22,7 @@ class CLS_Woo {
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'order_paid' ) );
 		add_action( 'woocommerce_order_item_meta_end', array( __CLASS__, 'show_key' ), 10, 4 );
 		add_action( 'before_woocommerce_init', array( __CLASS__, 'declare_hpos' ) );
+		add_action( 'woocommerce_before_add_to_cart_form', array( __CLASS__, 'product_terms' ) );
 	}
 
 	public static function declare_hpos() {
@@ -106,13 +107,21 @@ class CLS_Woo {
 			return;
 		}
 		if ( $plain_text ) {
-			echo "\n" . esc_html__( 'License key:', 'cielo-license-server' ) . ' ' . esc_html( $key ) . "\n";
+			echo "\n" . esc_html__( 'License key:', 'cielo-license-server' ) . ' ' . esc_html( $key ) . "\n" . esc_html( cls_terms_text() ) . "\n";
 			return;
 		}
 		echo '<div style="margin-top:10px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:4px">';
 		echo '<strong>' . esc_html__( 'License key:', 'cielo-license-server' ) . '</strong><br><code style="font-size:14px">' . esc_html( $key ) . '</code><br>';
 		/* translators: %s: link to the My licenses page */
 		echo wp_kses( sprintf( __( 'Activate it in the plugin\'s settings with your order email. Manage it under <a href="%s">My licenses</a>.', 'cielo-license-server' ), esc_url( cls_account_url() ) ), array( 'a' => array( 'href' => array() ) ) );
-		echo '</div>';
+		echo '<br><small>' . esc_html( cls_terms_text() ) . '</small></div>';
+	}
+
+	/** The terms on the product page of every licensed product, above Add to cart. */
+	public static function product_terms() {
+		global $product;
+		if ( $product && '' !== self::slug_for( $product->get_id() ) ) {
+			echo '<p class="cls-terms"><small>' . esc_html( cls_terms_text() ) . '</small></p>';
+		}
 	}
 }

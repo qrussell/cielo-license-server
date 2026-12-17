@@ -45,10 +45,12 @@ def key_from_mail(email):
 # ---- Free sign-up ----
 page = requests.get(SITE + '/free/').text
 check('the sign-up page shows the form with an unticked news box', 'name="email"' in page and 'name="news" value="1">' in page and 'checked' not in page.split('name="news"')[1][:30], '')
+check('the sign-up form shows the license terms (sole discretion)', 'sole discretion' in page, '')
 loc = signup('Pat@Example.test')
 check('signing up answers "check your email"', 'cls_signup=sent' in loc, loc)
 KEY = key_from_mail('pat@example.test')
 check('the key is emailed to that address', KEY, mails('pat@example.test'))
+check('the license email carries the terms', any('sole discretion' in m['message'] for m in mails('pat@example.test') if 'license key' in m['subject'].lower()), '')
 check('a new account gets a choose-password email', any('Login Details' in m['subject'] or 'password' in m['message'].lower() for m in mails('pat@example.test')), '')
 info = json.loads(php("$u = get_user_by('email','pat@example.test'); $l = cls_license(cls_find_license('%s')); echo wp_json_encode(array('roles'=>$u->roles,'consent'=>get_user_meta($u->ID,'cls_news_consent',true),'l'=>$l,'uid'=>$u->ID));" % KEY))
 check('the account is a subscriber', info['roles'] == ['subscriber'], info['roles'])
@@ -127,6 +129,7 @@ pat = login('pat', 'pat-pass-123')
 page = pat.get(SITE + '/my-licenses/').text
 check('My licenses shows the key, end date and the active site', KEY in page and 'other.example' in page and 'Updates through' in page, '')
 check('it does not show other people\'s licenses', SAM not in page, '')
+check('it shows the license terms', 'sole discretion' in page, '')
 lid = re.search(r'name="license" value="(\d+)">\s*<input type="hidden" name="domain" value="other.example"', page)
 form = page[:lid.end()] if lid else ''
 nonce = re.findall(r'name="cls_nonce" value="([^"]+)"', form)[-1] if form else ''

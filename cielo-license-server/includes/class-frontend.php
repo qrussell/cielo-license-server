@@ -73,6 +73,7 @@ class CLS_Frontend {
 			<p><label><input type="checkbox" name="news" value="1"> <?php echo esc_html( self::news_text() ); ?></label></p>
 			<p><button type="submit"><?php echo esc_html( sprintf( /* translators: %s: product name */ __( 'Email me a free %s license', 'cielo-license-server' ), $product['name'] ) ); ?></button></p>
 			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: 1: store name, 2: when updates end */ __( 'You get a %1$s account to manage your licenses. %2$s.', 'cielo-license-server' ), cls_store_name(), cls_expiry_text( cls_expiry_from_rule( $product['free_expires'] ) ) ) ); ?></p>
+			<p class="cls-small cls-terms"><?php echo esc_html( cls_terms_text() ); ?></p>
 		</form>
 		<?php
 		echo '</div>';
@@ -219,7 +220,8 @@ class CLS_Frontend {
 			echo '</td></tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p class="cls-small">' . esc_html__( 'Moving a site? Deactivate the license in the plugin\'s settings, or free the old site here, then activate it on the new site.', 'cielo-license-server' ) . '</p></div>';
+		echo '<p class="cls-small">' . esc_html__( 'Moving a site? Deactivate the license in the plugin\'s settings, or free the old site here, then activate it on the new site.', 'cielo-license-server' ) . '</p>';
+		echo '<p class="cls-small cls-terms">' . esc_html( cls_terms_text() ) . '</p></div>';
 		return ob_get_clean();
 	}
 

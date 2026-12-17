@@ -21,8 +21,9 @@ API: [docs/API.md](docs/API.md).
    | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 |
    | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 |
 
-3. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
-4. Make sure the site sends email (keys and password links go by email).
+3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
+4. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
+5. Make sure the site sends email (keys and password links go by email).
 
 Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the old `verify` call still works for Cielo Product Fields. Licenses from 1.0.2 have no site limit; set "Sites at a time" on one to limit it.
 
