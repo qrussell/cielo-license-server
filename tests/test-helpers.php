@@ -17,3 +17,8 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	}
 	return $pre;
 }, 10, 3 );
+
+// Lets the tests act as if requests from this machine came from Cloudflare.
+add_filter( 'cls_cloudflare_ranges', function ( $ranges ) {
+	return get_option( 'cls_test_cf_local' ) ? array_merge( $ranges, array( '127.0.0.0/8', '::1/128' ) ) : $ranges;
+} );

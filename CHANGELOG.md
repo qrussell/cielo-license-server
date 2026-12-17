@@ -7,7 +7,9 @@ Ready for launch on cielocloud.org and for paid sales.
 ### Security
 - **Keys for one plugin no longer unlock another through older clients.** Calls without a product (1.0.x clients such as Cielo Product Fields) count as the product chosen in Settings > Product for older clients; upgrading sets it from your 1.0.2 licenses.
 - **Guessing keys is really slowed now:** after 30 unknown keys in an hour, that address waits.
-- **Rate limits behind a proxy:** Settings > Visitor address from takes the visitor's address from Cloudflare's or your proxy's header, so all sites no longer share the proxy's addresses. Off by default.
+- **Rate limits behind Cloudflare or a proxy:** Settings > Visitor address from takes the visitor's address from CF-Connecting-IP, trusted only on requests from Cloudflare's published addresses (refreshed weekly), or from your own proxy's header, trusted only from the addresses you list. Off by default.
+- **Limits per site and per license key** as well as per address, so one busy site or key never holds off others.
+- **Cloudflare rate limiting rule:** Settings explains how to add one in front of the license API after install.
 
 ### New
 - **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
@@ -20,7 +22,7 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
 
 ### Under the hood
-- CI: PHP lint on 7.4 and 8.4, the API tests (70 checks) and the new WooCommerce tests (18 checks).
+- CI: PHP lint on 7.4 and 8.4, the API tests (74 checks) and the new WooCommerce tests (18 checks).
 
 ## 1.1.0 (unreleased)
 

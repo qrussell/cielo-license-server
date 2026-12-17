@@ -374,7 +374,7 @@ function cls_rate_limited( $bucket, $max ) {
 	return (int) get_transient( 'cls_rl_' . md5( $bucket ) ) >= $max;
 }
 
-/** Headers a proxy in front of the store may be trusted to set (Licenses > Settings). */
+/** Headers a proxy in front of the store may set (Licenses > Settings > Visitor address from). */
 function cls_ip_headers() {
 	return array(
 		'CF-Connecting-IP' => 'HTTP_CF_CONNECTING_IP',
@@ -384,15 +384,121 @@ function cls_ip_headers() {
 }
 
 /**
+ * Cloudflare's published address ranges (https://www.cloudflare.com/ips/). The
+ * copy here is the fallback; while CF-Connecting-IP is chosen in Settings the
+ * list is refreshed weekly from Cloudflare's API.
+ */
+function cls_cloudflare_ranges() {
+	$ranges = array(
+		'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+		'108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+		'162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+		'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+		'2a06:98c0::/29', '2c0f:f248::/32',
+	);
+	$saved = get_option( 'cls_cf_ranges' );
+	if ( is_array( $saved ) && ! empty( $saved['ranges'] ) ) {
+		$ranges = $saved['ranges'];
+	}
+	/**
+	 * Filters the address ranges whose CF-Connecting-IP header is trusted.
+	 *
+	 * @param string[] $ranges CIDR ranges.
+	 */
+	return (array) apply_filters( 'cls_cloudflare_ranges', $ranges );
+}
+
+/** Refreshes Cloudflare's ranges from its API (weekly, while the setting is on). */
+function cls_refresh_cloudflare_ranges() {
+	$response = wp_remote_get( 'https://api.cloudflare.com/client/v4/ips', array( 'timeout' => 10 ) );
+	$data     = is_wp_error( $response ) ? null : json_decode( (string) wp_remote_retrieve_body( $response ), true );
+	if ( empty( $data['success'] ) || empty( $data['result']['ipv4_cidrs'] ) ) {
+		return;
+	}
+	$ranges = array();
+	foreach ( array_merge( (array) $data['result']['ipv4_cidrs'], isset( $data['result']['ipv6_cidrs'] ) ? (array) $data['result']['ipv6_cidrs'] : array() ) as $cidr ) {
+		if ( preg_match( '#^[0-9a-f:.]+/\d{1,3}$#i', (string) $cidr ) ) {
+			$ranges[] = (string) $cidr;
+		}
+	}
+	if ( $ranges ) {
+		update_option(
+			'cls_cf_ranges',
+			array(
+				'ranges' => $ranges,
+				'at'     => time(),
+			),
+			false
+		);
+	}
+}
+add_action( 'cls_refresh_cloudflare_ranges', 'cls_refresh_cloudflare_ranges' );
+
+/** Keeps the weekly refresh scheduled only while Cloudflare is chosen. */
+function cls_schedule_cloudflare_refresh() {
+	$on   = 'CF-Connecting-IP' === get_option( 'cls_ip_header', '' );
+	$next = wp_next_scheduled( 'cls_refresh_cloudflare_ranges' );
+	if ( $on && ! $next ) {
+		wp_schedule_event( time() + 60, 'weekly', 'cls_refresh_cloudflare_ranges' );
+	} elseif ( ! $on && $next ) {
+		wp_clear_scheduled_hook( 'cls_refresh_cloudflare_ranges' );
+	}
+}
+add_action( 'admin_init', 'cls_schedule_cloudflare_refresh' );
+
+/** Whether an IP address (v4 or v6) is inside a CIDR range. */
+function cls_ip_in_range( $ip, $cidr ) {
+	$parts = explode( '/', (string) $cidr, 2 );
+	$ip_b  = @inet_pton( (string) $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bad input is simply "no".
+	$net_b = @inet_pton( $parts[0] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	if ( false === $ip_b || false === $net_b || strlen( $ip_b ) !== strlen( $net_b ) ) {
+		return false;
+	}
+	$bits = isset( $parts[1] ) ? (int) $parts[1] : strlen( $ip_b ) * 8;
+	$full = intdiv( $bits, 8 );
+	if ( substr( $ip_b, 0, $full ) !== substr( $net_b, 0, $full ) ) {
+		return false;
+	}
+	$rest = $bits % 8;
+	if ( 0 === $rest ) {
+		return true;
+	}
+	$mask = chr( ( 0xff << ( 8 - $rest ) ) & 0xff );
+	return ( $ip_b[ $full ] & $mask ) === ( $net_b[ $full ] & $mask );
+}
+
+/** Whether an address is in any of a list of CIDR ranges (or single addresses). */
+function cls_ip_in_ranges( $ip, $ranges ) {
+	foreach ( (array) $ranges as $range ) {
+		$range = trim( (string) $range );
+		if ( '' !== $range && cls_ip_in_range( $ip, false === strpos( $range, '/' ) ? $range . '/' . ( false === strpos( $range, ':' ) ? 32 : 128 ) : $range ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Proxy addresses trusted for X-Real-IP and X-Forwarded-For (Settings, one per line). */
+function cls_trusted_proxies() {
+	return array_filter( array_map( 'trim', preg_split( '/[\s,]+/', (string) get_option( 'cls_trusted_proxies', '' ) ) ) );
+}
+
+/**
  * The visitor's IP address. REMOTE_ADDR, unless Licenses > Settings names a
- * header set by a proxy the store sits behind (Cloudflare, a load balancer).
- * Off by default: a header from anyone else can be forged.
+ * header set by a proxy in front of the store, and the request really comes
+ * from that proxy: Cloudflare's published ranges for CF-Connecting-IP, the
+ * trusted proxy addresses for X-Real-IP and X-Forwarded-For. A header from
+ * anyone else is ignored, so it cannot be faked.
  */
 function cls_client_ip() {
 	$remote  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	$header  = (string) get_option( 'cls_ip_header', '' );
 	$headers = cls_ip_headers();
 	if ( '' === $header || ! isset( $headers[ $header ] ) || empty( $_SERVER[ $headers[ $header ] ] ) ) {
+		return $remote;
+	}
+	$from_proxy = 'CF-Connecting-IP' === $header ? cls_ip_in_ranges( $remote, cls_cloudflare_ranges() ) : cls_ip_in_ranges( $remote, cls_trusted_proxies() );
+	if ( ! $from_proxy ) {
 		return $remote;
 	}
 	$values = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $headers[ $header ] ] ) ) ) );

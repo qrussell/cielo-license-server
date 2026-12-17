@@ -205,12 +205,29 @@ check('with no proxy set, a forged CF-Connecting-IP header changes nothing', cod
 clear_limits()
 php("update_option('cls_ip_header', 'CF-Connecting-IP');")
 for i in range(30):
+    requests.post(API + 'verify', json=dict(license_key='CIELO-GUESS%02d' % i, email='x@example.test', domain='x.com', plugin='notebook'), headers={'CF-Connecting-IP': '203.0.113.%d' % i})
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+check('with Cloudflare chosen, the header is ignored on requests not from Cloudflare\'s addresses', code == 429, (code, r))
+clear_limits()
+php("update_option('cls_test_cf_local', 1);")
+for i in range(30):
     requests.post(API + 'verify', json=dict(license_key='CIELO-GUESS%02d' % i, email='x@example.test', domain='x.com', plugin='notebook'), headers={'CF-Connecting-IP': '203.0.113.7'})
 r1 = requests.post(API + 'verify', json=dict(base, domain='shop-site.com'), headers={'CF-Connecting-IP': '203.0.113.7'})
 r2 = requests.post(API + 'verify', json=dict(base, domain='shop-site.com'), headers={'CF-Connecting-IP': '203.0.113.8'})
 check('behind a proxy, limits count each visitor\'s own address', r1.status_code == 429 and r2.status_code == 200, (r1.status_code, r2.status_code))
-php("update_option('cls_ip_header', '');")
+php("update_option('cls_ip_header', ''); delete_option('cls_test_cf_local');")
 clear_limits()
+check('Cloudflare ranges match v4 and v6 addresses, and nothing else', php("echo (cls_ip_in_ranges('104.16.5.5', cls_cloudflare_ranges()) && cls_ip_in_ranges('2606:4700::1', cls_cloudflare_ranges()) && ! cls_ip_in_ranges('8.8.8.8', cls_cloudflare_ranges()) && ! cls_ip_in_ranges('2001:db8::1', cls_cloudflare_ranges())) ? 'ok' : 'no';") == 'ok', '')
+
+for i in range(60):
+    requests.post(API + 'verify', json=dict(base, domain='shop-site.com'), headers={'CF-Connecting-IP': '203.0.113.9'})
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+code2, r2 = api('verify', license_key='CIELO-LEGACY0000000000000', domain='https://a-site.com')
+check('one key or site calling too often is held off without holding off others', code == 429 and r2.get('status') == 'valid', (code, r2))
+clear_limits()
+
+admin_settings = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
+check('the settings page explains the Cloudflare rate limiting rule for this site\'s API path', 'Rate limiting rules' in admin_settings and '/wp-json/cielo-licenses/v1/' in admin_settings and 'name="trusted_proxies"' in admin_settings, '')
 
 code, r = api('activate', **dict(base, domain='http://localhost:8080'))
 code2, r2 = api('activate', **dict(base, domain='shop.local'))

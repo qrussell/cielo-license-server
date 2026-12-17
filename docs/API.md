@@ -6,7 +6,7 @@ Base: `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 { "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "professional-notebook", "version": "1.0.0" }
 ```
 
-`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, or after 30 unknown keys in an hour). Behind Cloudflare or another proxy, set Licenses > Settings > Visitor address from, or every site shares the proxy's addresses.
+`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, 60 in 10 minutes for one site or one key, or 30 unknown keys in an hour from one address). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
 
 | Endpoint | Answers |
 | --- | --- |

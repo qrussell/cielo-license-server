@@ -26,6 +26,7 @@ API: [docs/API.md](docs/API.md).
    | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 | |
 
    Under **Client plugins**: Product for older clients = Cielo Product Fields (set on upgrade); Visitor address from = `CF-Connecting-IP` if cielocloud.org is behind Cloudflare, else the connection; GitHub token optional.
+6. If cielocloud.org is behind Cloudflare, add the rate limiting rule described at the bottom of Licenses > Settings (a follow-up after install, Quentin 2026-12-17). The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
 
 3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
 4. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
@@ -37,7 +38,7 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 
 ```bash
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
-python3 tests/api_test.py    # 70 checks: sign-up, API, one site, test sites, older clients, rate limits, My licenses, admin, privacy, PHP notices
+python3 tests/api_test.py    # 74 checks: sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 18 checks with WooCommerce: one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 ```
 

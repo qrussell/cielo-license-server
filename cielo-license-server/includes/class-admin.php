@@ -202,6 +202,28 @@ class CLS_Admin {
 		}
 	}
 
+	/** After install: how to add a Cloudflare rate limiting rule in front of the API. */
+	private static function cloudflare_help() {
+		$path = wp_parse_url( rest_url( CLS_API::NS . '/' ), PHP_URL_PATH );
+		?>
+		<h2 id="cls-cloudflare"><?php esc_html_e( 'After install: a Cloudflare rate limiting rule (optional)', 'cielo-license-server' ); ?></h2>
+		<p><?php esc_html_e( 'If this site is behind Cloudflare, a rule there stops floods before they reach WordPress. It is a coarse outer guard; the plugin\'s own limits per address, site and key stay the main protection.', 'cielo-license-server' ); ?></p>
+		<ol>
+			<li><?php esc_html_e( 'Choose CF-Connecting-IP above under Visitor address from, and save.', 'cielo-license-server' ); ?></li>
+			<li><?php esc_html_e( 'In the Cloudflare dashboard, open this site, then Security > WAF > Rate limiting rules, and create a rule.', 'cielo-license-server' ); ?></li>
+			<li>
+			<?php
+			/* translators: %s: the license API path, such as /wp-json/cielo-licenses/v1/ */
+			echo wp_kses( sprintf( __( 'If incoming requests match: URI Path starts with <code>%s</code>', 'cielo-license-server' ), esc_html( $path ) ), array( 'code' => array() ) );
+			?>
+			</li>
+			<li><?php esc_html_e( 'With the same characteristics: IP. When rate exceeds: 30 requests per 1 minute (a licensed site checks in about twice a day, so this is far above normal use).', 'cielo-license-server' ); ?></li>
+			<li><?php esc_html_e( 'Then take action: Block, for 10 minutes. Not a challenge: plugins on other sites cannot solve one.', 'cielo-license-server' ); ?></li>
+			<li><?php esc_html_e( 'Deploy. Cloudflare\'s free plan includes one rate limiting rule, which is enough for this.', 'cielo-license-server' ); ?></li>
+		</ol>
+		<?php
+	}
+
 	/** Words for a log event. */
 	private static function event_label( $event ) {
 		$labels = array(
@@ -329,7 +351,10 @@ class CLS_Admin {
 								<option value="<?php echo esc_attr( $header ); ?>" <?php selected( get_option( 'cls_ip_header', '' ), $header ); ?>><?php echo esc_html( $header ); ?></option>
 							<?php endforeach; ?>
 						</select>
-						<p class="description"><?php esc_html_e( 'Rate limits count requests per visitor address. If this site is behind Cloudflare, pick CF-Connecting-IP; behind another proxy, the header it sets. Otherwise every site would share the proxy\'s few addresses. Never pick a header no proxy of yours sets: anyone could fake it.', 'cielo-license-server' ); ?></p></td></tr>
+						<p class="description"><?php esc_html_e( 'Rate limits count requests per visitor address, and also per site and per license key. If this site is behind Cloudflare, pick CF-Connecting-IP: it is trusted only on requests that come from Cloudflare\'s published addresses (refreshed weekly). Behind another proxy, pick the header it sets and list the proxy\'s addresses below. Otherwise every site would share the proxy\'s few addresses.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><label for="cls-proxies"><?php esc_html_e( 'Trusted proxy addresses', 'cielo-license-server' ); ?></label></th>
+						<td><textarea id="cls-proxies" name="trusted_proxies" class="large-text code" rows="2"><?php echo esc_textarea( get_option( 'cls_trusted_proxies', '' ) ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'For X-Real-IP and X-Forwarded-For only: addresses or ranges (such as 10.0.0.0/8) of your own proxy, one per line. The header is ignored on requests from anywhere else. Not needed for Cloudflare.', 'cielo-license-server' ); ?></p></td></tr>
 					<tr><th><label for="cls-token"><?php esc_html_e( 'GitHub token', 'cielo-license-server' ); ?></label></th>
 						<td><input type="password" id="cls-token" name="github_token" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( get_option( 'cls_github_token', '' ) ? __( 'Saved (leave empty to keep)', 'cielo-license-server' ) : '' ); ?>">
 						<label><input type="checkbox" name="github_token_clear" value="1"> <?php esc_html_e( 'Remove', 'cielo-license-server' ); ?></label>
@@ -337,6 +362,7 @@ class CLS_Admin {
 				</table>
 				<?php submit_button(); ?>
 			</form>
+			<?php self::cloudflare_help(); ?>
 		</div>
 		<?php
 	}
@@ -400,6 +426,11 @@ class CLS_Admin {
 		update_option( 'cls_legacy_product', isset( $products[ $legacy ] ) ? $legacy : '' );
 		$header = isset( $_POST['ip_header'] ) ? sanitize_text_field( wp_unslash( $_POST['ip_header'] ) ) : '';
 		update_option( 'cls_ip_header', array_key_exists( $header, cls_ip_headers() ) ? $header : '' );
+		$proxies = isset( $_POST['trusted_proxies'] ) ? preg_split( '/[\s,]+/', sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) ) : array();
+		update_option( 'cls_trusted_proxies', implode( "\n", array_filter( $proxies, function ( $range ) {
+			return (bool) preg_match( '#^[0-9a-f:.]+(/\d{1,3})?$#i', $range );
+		} ) ) );
+		cls_schedule_cloudflare_refresh();
 		if ( ! empty( $_POST['github_token_clear'] ) ) {
 			delete_option( 'cls_github_token' );
 		} elseif ( ! empty( $_POST['github_token'] ) ) {

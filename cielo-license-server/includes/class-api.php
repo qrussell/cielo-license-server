@@ -90,7 +90,15 @@ class CLS_API {
 		if ( cls_rate_limited( 'miss-' . cls_client_ip(), 30 ) ) {
 			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
 		}
+		// Limits per site and per key as well as per address, so one busy or
+		// misbehaving site or key never holds off anyone else.
+		if ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], 60, 10 * MINUTE_IN_SECONDS ) ) {
+			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
+		}
 		$id = cls_find_license( $p['key'] );
+		if ( $id && ! cls_rate_limit( 'key-' . $id, 60, 10 * MINUTE_IN_SECONDS ) ) {
+			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
+		}
 		if ( ! $id ) {
 			cls_rate_limit( 'miss-' . cls_client_ip(), 30, HOUR_IN_SECONDS );
 			return array( null, self::answer( array( 'status' => 'invalid', 'error' => __( 'License key not found.', 'cielo-license-server' ) ) ) );
