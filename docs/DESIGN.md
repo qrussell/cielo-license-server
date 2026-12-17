@@ -1,6 +1,6 @@
 # Cielo License Server: how it should work
 
-Written 2026-12-17 from Quentin's decisions in the Professional Notebook project, updated the same day for 1.2.0 (MR !2) and the plan review (https://claude.ai/artifact/MAeoTvzG9E9Vz8n88cbz4Z). The server does all of this unless marked **To confirm** or **Later**.
+Written 2026-12-17 from Quentin's decisions in the Professional Notebook project, updated the same day for 1.2.0 (MR !2) and the plan review (https://claude.ai/artifact/MAeoTvzG9E9Vz8n88cbz4Z). The server does all of this unless marked **Later**; client rules are for each client plugin.
 
 ## 1. Purpose
 
@@ -60,7 +60,8 @@ Full reference: [API.md](API.md). JSON POST to `https://cielocloud.org/wp-json/c
 Client rules (as in Professional Notebook's `includes/license.php`):
 - Send nothing while no license is saved.
 - Verify at most every 12 hours, from WordPress's update check.
-- Keep the last answer if the server can't be reached (recommended: a notice after 30 days, features never switch off; **To confirm**, plan decision 9).
+- Keep the last good answer for 30 days if the server can't be reached, then show a notice; never switch features off.
+- Call the License API address (constant or filter, with fallbacks) and check every answer's signature with the built-in public key.
 - Treat a copy of the site on another domain as unlicensed.
 - Free the license on uninstall.
 - List cielocloud.org under External services in the readme.
@@ -92,7 +93,7 @@ Client rules (as in Professional Notebook's `includes/license.php`):
 3. **Private zips:** not now; public GitHub release zips, the license gates one-click updates. Revisit later (the `cls_download_url` filter is ready).
 4. Local and test sites don't use up the one site. CI runs lint and tests on every merge request.
 
-**To confirm** (plan decisions 6 to 10, if the server's address changes): a dedicated address such as `licenses.cielocloud.org`; clients take the address from a constant or filter with fallbacks; signed answers checked with a public key in each client; a 30-day offline grace period. 6 and 8 must land before Professional Notebook ships licensing.
+5. **If the server's address changes** (plan decisions 6 to 10, accepted 2026-12-17): a dedicated address, `licenses.cielocloud.org` (setting: License API address); clients take the address from a constant or filter with fallback addresses; every answer is signed (Ed25519) and clients check it with a public key built in, plus the zip's SHA-256; clients keep the last good answer for 30 days offline and never switch features off; site moves as in section 2. The address and the public key must be in each client before it ships licensing. Client rules: [API.md](API.md).
 
 ## 9. Later: becoming a product
 

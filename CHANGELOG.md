@@ -13,6 +13,8 @@ Ready for launch on cielocloud.org and for paid sales.
 
 ### New
 - **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
+- **Signed answers:** every answer to client plugins is signed with the store's Ed25519 key, and update answers include the zip's SHA-256, so plugins can refuse anything that did not come from this server. The public key is on Licenses > Settings and at `public-key`.
+- **License API address:** a setting for a dedicated address (such as a licenses subdomain) that client plugins call; download links follow it.
 - **Active installations** (Licenses > Installations): licensed sites that checked in during the last 7 and 30 days, per plugin, by version and by the server address they called. Local and test sites counted apart.
 - **History on the license screen:** when each site last checked in, and every activation and freed site (no IP addresses kept).
 - **Privacy tools:** Tools > Export and Erase Personal Data cover licenses, sites, history and news consent; suggested privacy policy text.
@@ -23,7 +25,7 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
 
 ### Under the hood
-- CI: PHP lint on 7.4 and 8.4, the API tests (82 checks) and the new WooCommerce tests (18 checks).
+- CI: PHP lint on 7.4 and 8.4, the API tests (91 checks) and the new WooCommerce tests (18 checks).
 
 ## 1.1.0 (unreleased)
 

@@ -272,6 +272,43 @@ api('deactivate', **dict(base, domain='shop-site.com'))
 check('a freed site drops out of the installations', 'shop-site.com' not in php("echo wp_json_encode(cls_license_seen(%s));" % lid_pat), '')
 api('activate', **dict(base, domain='shop-site.com'))
 
+# ---- Signed answers and the license API address ----
+import base64, time
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.exceptions import InvalidSignature
+clear_limits()
+pk = requests.get(API + 'public-key').json()
+pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pk.get('public_key', '')))
+FIELDS = ['action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'ts']
+def sig_ok(action, r, plugin='notebook'):
+    sg = r.get('signature') or {}
+    f = {'action': action, 'site': sg.get('site', ''), 'plugin': plugin, 'ts': sg.get('ts', '')}
+    for k in ['status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256']:
+        f[k] = r.get(k, '')
+    msg = '\n'.join(['cls-sig-v1'] + [str(f[k]) for k in FIELDS]).encode()
+    try:
+        pub.verify(base64.b64decode(sg.get('sig', '')), msg); return sg.get('kid') == pk.get('kid')
+    except (InvalidSignature, ValueError):
+        return False
+check('the public key is published with its id', pk.get('alg') == 'ed25519' and len(pk.get('kid', '')) == 16, pk)
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+check('a verify answer is signed for this site, recently, and checks out with the public key', sig_ok('verify', r) and r['signature']['site'] == 'shop-site.com' and abs(r['signature']['ts'] - time.time()) < 300, r)
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('an update answer signs the package link and the zip\'s SHA-256', sig_ok('update', r) and r.get('package') and r.get('package_sha256') == 'ab' * 32, r)
+forged = dict(r, package='https://evil.example.com/zip')
+check('a changed package link fails the signature check', not sig_ok('update', forged), '')
+code, r = api('activate', **dict(base, email='eve@example.test'))
+check('refusals are signed too', r.get('status') == 'email_mismatch' and sig_ok('activate', r), r)
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+check('an answer for one site cannot be passed off as another\'s', r['signature']['site'] == 'shop-site.com' and not sig_ok('verify', dict(r, signature=dict(r['signature'], site='other-site.com'))), '')
+check('the signing key stays out of every answer', php("echo get_option('cls_signing_secret');")[:20] not in json.dumps(r), '')
+php("update_option('cls_api_url', 'https://licenses.example.com/wp-json/cielo-licenses/v1/');")
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('with a License API address set, download links use it', r.get('package', '').startswith('https://licenses.example.com/wp-json/cielo-licenses/v1/download?'), r.get('package'))
+php("delete_option('cls_api_url');")
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
+check('Settings show the License API address and the public key to build into clients', 'name="api_url"' in p and pk['public_key'] in p and '308 redirect' in p, '')
+
 exp = json.loads(php("echo wp_json_encode(CLS_Privacy::export('pat@example.test'));"))
 flat = json.dumps(exp)
 check('Export Personal Data lists the person\'s licenses, sites and history', KEY in flat and 'shop-site.com' in flat and 'activated' in flat, flat[:300])

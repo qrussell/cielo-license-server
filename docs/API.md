@@ -1,6 +1,6 @@
 # Client API
 
-Base: `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
+Base: the store's **License API address** (Licenses > Settings), such as `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 
 ```json
 { "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "professional-notebook", "version": "1.0.0" }
@@ -29,5 +29,40 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 **Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set to `cielo-product-fields` when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+
+## Signed answers
+
+Every answer to `activate`, `deactivate`, `verify` and `update` carries a `signature`:
+
+```json
+"signature": { "v": 1, "alg": "ed25519", "kid": "3f9a…", "site": "example.com", "ts": 1797552841, "sig": "<base64>" }
+```
+
+`sig` is an Ed25519 signature, by the store's key, of these lines joined with `\n` (a missing field is an empty line):
+
+```
+cls-sig-v1
+<action: activate | deactivate | verify | update>
+<site: signature.site>
+<plugin: the product slug the call was for>
+<status>
+<expires>
+<updates_end>
+<new_version>
+<package>
+<package_sha256>
+<ts: signature.ts>
+```
+
+`GET public-key` gives `{ alg, kid, public_key }` (base64). Build the public key into the client; never fetch it at run time. `update` adds `package_sha256` (the zip's SHA-256, from GitHub's asset digest) when it is known.
+
+## Rules for client plugins (Quentin, 2026-12-17)
+
+1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
+2. **Signatures:** check `signature` with the built-in public key (or keys, by `kid`, so a key can be replaced in a later release). Refuse an answer that is unsigned, wrongly signed, for another `site`, or more than 24 hours from the site's clock. Treat a refused answer like an unreachable server.
+3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the downloaded zip matches it.
+4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable.
+5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
+6. Send nothing while no license is saved; check at most every 12 hours; free the license on uninstall; list the store under External services in the readme.
 
 Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.

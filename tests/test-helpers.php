@@ -11,7 +11,7 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	}
 	if ( preg_match( '#^https://api\.github\.com/repos/([^/]+/[^/]+)/releases/latest$#', $url, $m ) ) {
 		$body = 'acme/notebook' === $m[1]
-			? array( 'tag_name' => 'v2.0.0', 'assets' => array( array( 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip' ) ) )
+			? array( 'tag_name' => 'v2.0.0', 'assets' => array( array( 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'digest' => 'sha256:' . str_repeat( 'ab', 32 ) ) ) )
 			: array( 'message' => 'Not Found' );
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => isset( $body['tag_name'] ) ? 200 : 404, 'message' => '' ), 'cookies' => array(), 'filename' => null );
 	}

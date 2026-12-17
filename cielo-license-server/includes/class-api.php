@@ -46,6 +46,15 @@ class CLS_API {
 		}
 		register_rest_route(
 			self::NS,
+			'/public-key',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'public_key' ),
+				'permission_callback' => '__return_true', // Public: it is the public key.
+			)
+		);
+		register_rest_route(
+			self::NS,
 			'/download',
 			array(
 				'methods'             => 'GET',
@@ -55,7 +64,18 @@ class CLS_API {
 		);
 	}
 
+	/** The call being answered: action, site and plugin, for the signature. */
+	private static $call = array(
+		'action' => '',
+		'site'   => '',
+		'plugin' => '',
+	);
+
+	/** An answer, signed (see CLS_Signing) when it answers a client call. */
 	private static function answer( $data, $code = 200 ) {
+		if ( '' !== self::$call['action'] && is_array( $data ) ) {
+			$data = CLS_Signing::sign( $data, self::$call['action'], self::$call['site'], self::$call['plugin'] );
+		}
 		return new WP_REST_Response( $data, $code );
 	}
 
@@ -71,7 +91,7 @@ class CLS_API {
 				'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
 			)
 		);
-		return array(
+		$out = array(
 			'key'     => isset( $p['license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', (string) $p['license_key'] ) : '',
 			'email'   => isset( $p['email'] ) ? strtolower( sanitize_email( (string) $p['email'] ) ) : null,
 			'domain'  => isset( $p['domain'] ) ? cls_normalize_domain( (string) $p['domain'] ) : '',
@@ -80,6 +100,13 @@ class CLS_API {
 			'plugin'  => isset( $p['plugin'] ) && '' !== $p['plugin'] ? sanitize_key( (string) $p['plugin'] ) : (string) get_option( 'cls_legacy_product', '' ),
 			'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
 		);
+		$route      = explode( '/', untrailingslashit( $request->get_route() ) );
+		self::$call = array(
+			'action' => sanitize_key( (string) end( $route ) ),
+			'site'   => $out['domain'],
+			'plugin' => $out['plugin'],
+		);
+		return $out;
 	}
 
 	/**
@@ -246,6 +273,9 @@ class CLS_API {
 		$out                = self::valid( $license, $p['plugin'] );
 		$out['new_version'] = $version;
 		$out['package']     = ( $release && ! cls_updates_ended( $product ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
+		if ( '' !== $out['package'] && ! empty( $release['sha256'] ) ) {
+			$out['package_sha256'] = $release['sha256']; // Clients check the zip against it.
+		}
 		return self::answer( $out );
 	}
 
@@ -259,11 +289,22 @@ class CLS_API {
 			'e' => $expires,
 		);
 		$args['s'] = self::sign( $args );
-		return add_query_arg( array_map( 'rawurlencode', $args ), rest_url( self::NS . '/download' ) );
+		return add_query_arg( array_map( 'rawurlencode', $args ), cls_api_url() . 'download' );
 	}
 
 	private static function sign( $args ) {
 		return hash_hmac( 'sha256', $args['l'] . '|' . $args['d'] . '|' . $args['p'] . '|' . $args['e'], wp_salt( 'auth' ) . 'cls-download' );
+	}
+
+	/** The public key that client plugins build in, to check signatures. */
+	public static function public_key() {
+		return new WP_REST_Response(
+			array(
+				'alg'        => 'ed25519',
+				'kid'        => CLS_Signing::key_id(),
+				'public_key' => CLS_Signing::public_key(),
+			)
+		);
 	}
 
 	public static function download( WP_REST_Request $request ) {
@@ -344,6 +385,8 @@ class CLS_API {
 		$release = array(
 			'version' => ltrim( (string) $data['tag_name'], 'v' ),
 			'zip'     => isset( $data['assets'][0]['browser_download_url'] ) ? (string) $data['assets'][0]['browser_download_url'] : '',
+			// GitHub gives each asset's checksum as "sha256:<hex>".
+			'sha256'  => isset( $data['assets'][0]['digest'] ) && preg_match( '/^sha256:([0-9a-f]{64})$/', (string) $data['assets'][0]['digest'], $m ) ? $m[1] : '',
 		);
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( $repo ), $release, false );

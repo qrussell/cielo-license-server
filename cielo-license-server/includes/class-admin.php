@@ -384,6 +384,24 @@ class CLS_Admin {
 				</table>
 				<h2><?php esc_html_e( 'Client plugins', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
+					<tr><th><label for="cls-api-url"><?php esc_html_e( 'License API address', 'cielo-license-server' ); ?></label></th>
+						<td><input type="url" id="cls-api-url" name="api_url" class="large-text code" value="<?php echo esc_attr( get_option( 'cls_api_url', '' ) ); ?>" placeholder="<?php echo esc_attr( rest_url( CLS_API::NS . '/' ) ); ?>">
+						<p class="description"><?php esc_html_e( 'The address client plugins call, built into each plugin. Best on its own subdomain (such as licenses.example.com) pointed at this site, so the main site can move without breaking licenses. Leave empty to use this site\'s own address. Download links use it too. If it ever has to change, keep the old address answering for at least a year: a 308 redirect (301 and 302 turn the plugins\' POST into a GET), and watch Licenses > Installations until no site uses it.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'Signing key', 'cielo-license-server' ); ?></th>
+						<td>
+						<?php $public = CLS_Signing::public_key(); ?>
+						<?php if ( '' === $public ) : ?>
+							<p><strong><?php esc_html_e( 'Answers cannot be signed: this server\'s PHP has no sodium extension.', 'cielo-license-server' ); ?></strong></p>
+						<?php else : ?>
+							<input type="text" readonly class="large-text code" id="cls-public-key" value="<?php echo esc_attr( $public ); ?>" onclick="this.select()">
+							<p class="description">
+							<?php
+							/* translators: 1: key id, 2: address of the public key */
+							echo esc_html( sprintf( __( 'Public key (id %1$s), also at %2$s. Every answer to a client plugin is signed; build this key into each client plugin so it refuses answers and update packages that did not come from this server, even if the domain is ever lost. Back up this site\'s database (or set the constant CLS_SIGNING_SECRET in wp-config.php): if the secret key is lost, every client plugin needs an update with a new public key.', 'cielo-license-server' ), CLS_Signing::key_id(), cls_api_url() . 'public-key' ) );
+							?>
+							</p>
+						<?php endif; ?>
+						</td></tr>
 					<tr><th><label for="cls-legacy"><?php esc_html_e( 'Product for older clients', 'cielo-license-server' ); ?></label></th>
 						<td><select id="cls-legacy" name="legacy_product">
 							<option value=""><?php esc_html_e( 'Any product (not recommended)', 'cielo-license-server' ); ?></option>
@@ -470,6 +488,8 @@ class CLS_Admin {
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
+		$api_url = isset( $_POST['api_url'] ) ? esc_url_raw( trim( sanitize_text_field( wp_unslash( $_POST['api_url'] ) ) ), array( 'https', 'http' ) ) : '';
+		update_option( 'cls_api_url', '' === $api_url ? '' : trailingslashit( $api_url ) );
 		$legacy = isset( $_POST['legacy_product'] ) ? sanitize_key( wp_unslash( $_POST['legacy_product'] ) ) : '';
 		update_option( 'cls_legacy_product', isset( $products[ $legacy ] ) ? $legacy : '' );
 		$header = isset( $_POST['ip_header'] ) ? sanitize_text_field( wp_unslash( $_POST['ip_header'] ) ) : '';

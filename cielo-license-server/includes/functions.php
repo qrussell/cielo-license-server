@@ -762,6 +762,17 @@ add_action( 'init', 'cls_upgrade', 5 );
 
 /* ---------- Pages and emails ---------- */
 
+/**
+ * The license API's address that client plugins call, ending in "/": the
+ * "License API address" setting (such as https://licenses.example.com/wp-json/cielo-licenses/v1/,
+ * a subdomain pointed at this site), else this site's own REST address. Download
+ * links use it too.
+ */
+function cls_api_url() {
+	$url = (string) get_option( 'cls_api_url', '' );
+	return trailingslashit( '' !== $url ? $url : rest_url( 'cielo-licenses/v1/' ) );
+}
+
 /** Address of the page with [cielo_my_licenses]. */
 function cls_account_url() {
 	$url = (string) get_option( 'cls_account_url', '' );
