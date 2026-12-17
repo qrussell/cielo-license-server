@@ -10,7 +10,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **Ending support** (per product, "Support ends" in Settings): the date must be at least 365 days away when set or moved earlier. Saving it emails every license holder once (WP-Cron, 50 at a time), shows it on My licenses and in license emails, and sends `updates_end` + `notice` to client plugins. After that day licenses still verify but get no downloads.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key), Licenses > Settings (products, store name, My licenses page, news box text).
 
-API: [docs/API.md](docs/API.md).
+API: [docs/API.md](docs/API.md). How it should work, decisions and open questions: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Setting it up on cielocloud.org
 
