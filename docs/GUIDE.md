@@ -37,7 +37,9 @@ Each license has:
  ├─ Licenses > Settings: one row per plugin             ├─ License box: email + key → Activate
  ├─ Free sign-up page, My licenses page                 ├─ every ~12 h, WordPress's update check:
  ├─ WooCommerce product → paid licenses                 │     POST /update → new_version + one-hour link
- └─ /wp-json/cielo-licenses/v1/  ◄──────────────────────┘
+ ├─ signs every answer (Ed25519) ───────────────────────┤     (checked with the public key built in)
+ └─ License API address, e.g.                           │
+    licenses.example.com/wp-json/cielo-licenses/v1/ ◄───┘
           │
           └─ asks GitHub for the latest release of the plugin's repo (cached an hour)
              and sends licensed sites to its first asset (the zip)
@@ -60,6 +62,8 @@ You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reli
    - *License terms*: shown on the sign-up form, WooCommerce product pages, receipts, license emails and My licenses. The default says lifetime updates last as long as you offer them and that you may stop with at least a year's notice. Have your own wording checked; this is not legal advice.
 3. **Pages.** Make a page called *My licenses* with the shortcode `[cielo_my_licenses]`. For each plugin with free licenses, make a page with `[cielo_license_signup product="your-slug"]`.
 4. **Client plugins** (Licenses > Settings):
+   - *License API address*: the address your plugins call, built into each of them. Best on its own subdomain pointed at the store (such as `https://licenses.example.com/wp-json/cielo-licenses/v1/`), so the main site can move without breaking licenses. Empty = the store's own address. Download links use it too. If it ever has to change, keep the old address answering for at least a year with a **308** redirect (301 and 302 turn the plugins' POST into a GET), and watch Licenses > Installations until no site uses it.
+   - *Signing key*: every answer to a plugin is signed. Copy the public key and its id from here into each plugin (section 6). **Back up the store's database**, or put the secret key in `wp-config.php` as `CLS_SIGNING_SECRET`: if it is lost, every plugin needs an update with a new public key. Needs PHP's sodium extension (standard since PHP 7.2).
    - *Product for older clients*: only if you have sites running a 1.0.x client that sends no product (see section 11). Otherwise leave it.
    - *Visitor address from*: rate limits count requests per visitor address. Behind Cloudflare choose `CF-Connecting-IP` (trusted only from Cloudflare's published addresses, refreshed weekly from `api.cloudflare.com`). Behind your own proxy choose its header and list its addresses under *Trusted proxy addresses*. With no proxy keep *The connection*.
    - *GitHub token*: optional, read-only. Raises GitHub's limit from 60 to 5,000 release lookups an hour. Without it the server uses the last release it saw whenever GitHub refuses.
@@ -148,10 +152,17 @@ In your main plugin file:
 
 require_once __DIR__ . '/includes/class-acme-license-client.php';
 
+if ( ! defined( 'ACME_LICENSE_SERVER' ) ) {
+	define( 'ACME_LICENSE_SERVER', 'https://licenses.example.com/wp-json/cielo-licenses/v1/' );
+}
+
 $acme_license = new Acme_License_Client(
 	array(
-		'server'  => 'https://store.example.com/wp-json/cielo-licenses/v1/',
-		'product' => 'acme-widgets',            // The slug from Licenses > Settings.
+		// The License API address first, then fallbacks tried when it can't be reached.
+		'servers'     => array( ACME_LICENSE_SERVER, 'https://store.example.com/wp-json/cielo-licenses/v1/' ),
+		// Licenses > Settings > Signing key: key id => public key. Written in, never fetched.
+		'public_keys' => array( '3f9a0c1d2e4b5a69' => 'kq3…your public key…=' ),
+		'product'     => 'acme-widgets',        // The slug from Licenses > Settings.
 		'file'    => __FILE__,                  // Your main plugin file.
 		'name'    => 'Acme Widgets',
 		'get_url' => 'https://store.example.com/acme-widgets/license/', // Your sign-up or shop page.
@@ -160,7 +171,8 @@ $acme_license = new Acme_License_Client(
 ```
 
 - **`Update URI`** in the header stops WordPress.org from offering a plugin with the same folder name as an update for yours. Use any address on your store.
-- Let site owners point to a different server if you ever move it: define the address with `if ( ! defined( 'ACME_LICENSE_SERVER' ) ) define( 'ACME_LICENSE_SERVER', '…' );` and pass the constant.
+- **`servers`**: the License API address from the store's settings, then one or two fallbacks (such as the store's own address). The client tries the next one only when an address can't be reached (network error, HTTP 5xx or a bad signature), never when the server refuses a key. The constant lets a site owner point elsewhere if they must; the filter `<option>_servers` (`acme_widgets_license_servers` here) does the same in code.
+- **`public_keys`**: the store's public key, by its id. The client accepts only answers signed by it, for this site, made within 24 hours of the site's clock. When you replace the store's key, ship a release with both keys first.
 
 ### Step 3: show the License box
 
@@ -176,11 +188,10 @@ To switch features on with a license (not recommended: the model is "a license b
 
 ### Step 4: free the license on uninstall
 
-In `uninstall.php`:
+In `uninstall.php`, build the client with the same settings (keep them in one function you can call from both files) and call:
 
 ```php
-require_once __DIR__ . '/includes/class-acme-license-client.php';
-( new Acme_License_Client( array( 'server' => '…', 'product' => 'acme-widgets', 'file' => __DIR__ . '/acme-widgets.php' ) ) )->deactivate();
+$acme_license->deactivate();
 ```
 
 ### Step 5: say what it sends
@@ -189,17 +200,16 @@ In `readme.txt`, under **External services**, name your store, what is sent (lic
 
 ### Client rules
 
-The drop-in client already does these. If you write your own client, do them too:
+The drop-in client already does these (docs/API.md, "Rules for client plugins"). If you write your own client, do them too:
 
-- Send nothing until the site owner saves a license.
-- Ask at most every 12 hours, from WordPress's update check. The server limits each site and each key to 60 calls in 10 minutes.
-- If the server can't be reached, keep the last answer. Never switch features off.
-- A copy of the site on another domain (staging, a cloned database) is a different site: treat it as unlicensed and send nothing until it is activated there.
-- Free the license on uninstall.
-- Show `notice` when the server sends it (an announced end of support).
-- List the server under External services.
+1. **Address:** call the License API address, from a constant or filter, with a short built-in list of fallbacks tried in order when one can't be reached (network error or HTTP 5xx; never on a refusal).
+2. **Signatures:** check `signature` with the built-in public key (by `kid`). Refuse an answer that is unsigned, wrongly signed, for another site, or more than 24 hours from the site's clock, and treat it like an unreachable server.
+3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the zip matches it. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
+4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
+5. **Site moves:** a copy on another domain is unlicensed and sends nothing until activated there.
+6. Send nothing until a license is saved; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
 
-Writing your own client: the full API is in [API.md](API.md). In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status`.
+Writing your own client: the full API is in [API.md](API.md), including the exact signed text under "Signed answers". In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status` and a `signature`.
 
 ## 7. Publish releases
 
@@ -210,7 +220,7 @@ The server gives licensed sites the **first asset of the latest GitHub release**
 3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Pre-releases and drafts are skipped by GitHub's "latest".
 4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. **Check now** in the License box, or Dashboard > Updates > Check again, asks at once.
 
-The download link a site gets is signed, works for one hour, and only for that license, site and plugin. It redirects to the GitHub asset, so **the repo's release assets must be public**. To keep zips private, serve them yourself with the `cls_download_url` filter:
+The download link a site gets is signed, works for one hour, and only for that license, site and plugin. When GitHub gives the asset's SHA-256 (its `digest`), the answer carries it as `package_sha256` and the client refuses a zip that doesn't match. The link redirects to the GitHub asset, so **the repo's release assets must be public**. To keep zips private, serve them yourself with the `cls_download_url` filter:
 
 ```php
 add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
@@ -263,6 +273,7 @@ What the License box shows, why, and what to do:
 | `site_inactive` | The site's domain changed since activation (moved, or a copy). | Activate again on this domain. |
 | `expired` | *Updates through* has passed. | Renew (WooCommerce, same key) or extend by hand. |
 | `revoked` | You turned it off, or a refund did. | Set *Status* back to Active if that was a mistake. |
+| "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Settings), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
 | `rate_limited` (HTTP 429) | Too many calls: 120 per 10 minutes from one address, 60 per site or key, or 30 unknown keys an hour. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
 | Update shows, no "Update now" | No valid license on this site, or support has ended. | Activate a license; check the status above. |
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or press **Check now**. |
@@ -272,10 +283,10 @@ What the License box shows, why, and what to do:
 
 ## 11. Reference
 
-- **API:** [API.md](API.md), with every call and answer. Base `https://<store>/wp-json/cielo-licenses/v1/`.
+- **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key}` (copy it into your plugin; clients must not fetch it).
 - **Shortcodes:** `[cielo_license_signup product="slug"]`, `[cielo_my_licenses]`.
 - **Actions:** `cls_license_activated` and `cls_license_deactivated` (license array, domain): for example to notify yourself or a CRM.
 - **Filters:** `cls_products` (add or change products in code), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
-- **Data:** licenses are `cielo_license` posts with `_license_*` meta; settings are `cls_*` options; news consent is user meta `cls_news_consent`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
+- **Data:** licenses are `cielo_license` posts with `_license_*` meta; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.
 - **Design and decisions:** [DESIGN.md](DESIGN.md).

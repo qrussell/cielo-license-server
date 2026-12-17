@@ -10,7 +10,13 @@
  *     require_once __DIR__ . '/includes/class-acme-license-client.php';
  *     $acme_license = new Acme_License_Client(
  *         array(
- *             'server'  => 'https://store.example.com/wp-json/cielo-licenses/v1/',
+ *             // The store's License API address first, then fallbacks.
+ *             'servers'     => array(
+ *                 'https://licenses.example.com/wp-json/cielo-licenses/v1/',
+ *                 'https://store.example.com/wp-json/cielo-licenses/v1/',
+ *             ),
+ *             // From the store's Licenses > Settings > Signing key: key id => public key.
+ *             'public_keys' => array( '3f9a0c1d2e4b5a69' => 'base64 public key' ),
  *             'product' => 'acme-widgets',          // The slug in Licenses > Settings.
  *             'file'    => __FILE__,                // Your main plugin file.
  *             'name'    => 'Acme Widgets',
@@ -20,17 +26,29 @@
  *
  * and show the box on your settings page with $acme_license->render_box().
  *
- * What it does, following the server's client rules (docs/GUIDE.md):
+ * What it does, following the server's client rules (docs/API.md, "Rules for
+ * client plugins"):
+ * - Calls the License API address, then each fallback address in order when one
+ *   can't be reached (network error, HTTP 5xx or a bad signature); never on a
+ *   refusal such as a wrong key.
+ * - Accepts only answers signed by the store's built-in public key, for this
+ *   site and no more than 24 hours old.
+ * - Installs an update only from a fresh signed answer's package, and only when
+ *   the zip matches the answer's package_sha256 (when given).
  * - Sends nothing until the site owner saves a license.
  * - Sends only the key, the license email, this site's domain, the product
  *   slug and the installed version.
  * - Asks the server at most every 12 hours, when WordPress checks for updates.
- * - Keeps the last answer when the server can't be reached; the plugin never
- *   switches anything off. Only the update download needs a valid license.
+ * - Keeps the last good answer when the server can't be reached, with a notice
+ *   in the License box after 30 days; the plugin never switches anything off.
+ *   Only the update download needs a valid license.
  * - Treats a copy of the site on another domain as unlicensed until it is
  *   activated there.
  *
- * Needs WordPress 5.8+ and PHP 7.4+. License: GPLv2 or later.
+ * Also replace the text domain "cielo-license-client" with your own.
+ *
+ * Needs WordPress 5.8+ and PHP 7.4+ (signatures use WordPress's bundled sodium
+ * functions). License: GPLv2 or later.
  *
  * @package Cielo_License_Client
  */
@@ -44,7 +62,13 @@ class Cielo_License_Client {
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
 
-	/** @var array Settings: server, product, file, name, get_url, option, text_domain. */
+	/** How far a signed answer's time may be from this site's clock. */
+	const MAX_SKEW = DAY_IN_SECONDS;
+
+	/** After this long without a good answer, the License box shows a notice. */
+	const GRACE = 30 * DAY_IN_SECONDS;
+
+	/** @var array Settings: servers, public_keys, product, file, name, get_url, option. */
 	protected $args;
 
 	/** @var string plugin-folder/plugin-file.php */
@@ -52,7 +76,12 @@ class Cielo_License_Client {
 
 	/**
 	 * @param array $args {
-	 *     @type string $server  The server's API base, ending in /wp-json/cielo-licenses/v1/.
+	 *     @type string[] $servers     License API addresses, ending in /wp-json/cielo-licenses/v1/:
+	 *                                 the store's License API address first, then fallbacks.
+	 *                                 ("server" with one address is accepted too.)
+	 *     @type array    $public_keys Key id => base64 Ed25519 public key, from the store's
+	 *                                 Licenses > Settings > Signing key. Keep the old key
+	 *                                 here for a release when the store replaces it.
 	 *     @type string $product The product slug, as in the server's Licenses > Settings.
 	 *     @type string $file    The plugin's main file (__FILE__ there).
 	 *     @type string $name    The plugin's name, for messages.
@@ -64,8 +93,10 @@ class Cielo_License_Client {
 		$this->args     = wp_parse_args(
 			$args,
 			array(
-				'server'  => '',
-				'product' => '',
+				'servers'     => array(),
+				'server'      => '',
+				'public_keys' => array(),
+				'product'     => '',
 				'file'    => '',
 				'name'    => '',
 				'get_url' => '',
@@ -80,8 +111,12 @@ class Cielo_License_Client {
 			$this->args['name'] = $this->args['product'];
 		}
 		$this->basename = plugin_basename( $this->args['file'] );
+		if ( '' !== $this->args['server'] ) {
+			array_unshift( $this->args['servers'], $this->args['server'] );
+		}
 
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'add_update' ) );
+		add_filter( 'upgrader_pre_download', array( $this, 'download_package' ), 10, 4 );
 		add_action( 'in_plugin_update_message-' . $this->basename, array( $this, 'update_message' ), 10, 2 );
 		add_action( 'admin_post_' . $this->args['option'], array( $this, 'handle_form' ) );
 	}
@@ -91,7 +126,8 @@ class Cielo_License_Client {
 	/**
 	 * The saved license: email, key, status (the server's last answer), expires
 	 * ("lifetime" or Y-m-d), site (the domain it was activated for), checked
-	 * (time of the last answer), notice (an announced end of support), new_version.
+	 * (time of the last answer), ok (time of the last signed answer), notice (an
+	 * announced end of support), new_version.
 	 */
 	public function get() {
 		$saved = get_option( $this->args['option'], array() );
@@ -104,6 +140,7 @@ class Cielo_License_Client {
 				'expires'     => '',
 				'site'        => '',
 				'checked'     => 0,
+				'ok'          => 0,
 				'notice'      => '',
 				'new_version' => '',
 			)
@@ -136,43 +173,86 @@ class Cielo_License_Client {
 
 	/* ---------- Talking to the server ---------- */
 
+	/** License API addresses to try, in order. Filter: "<option>_servers". */
+	protected function servers() {
+		$servers = (array) apply_filters( $this->args['option'] . '_servers', $this->args['servers'] );
+		return array_values( array_unique( array_map( 'trailingslashit', array_filter( array_map( 'esc_url_raw', array_map( 'strval', $servers ) ) ) ) ) );
+	}
+
 	/**
-	 * Calls the server: activate, deactivate, verify or update.
+	 * Calls the server: activate, deactivate, verify or update. Tries each address
+	 * in turn while one can't be reached or answers with a bad signature.
 	 *
-	 * @return array|WP_Error The answer (always has "status"), or WP_Error when unreachable.
+	 * @return array|WP_Error The signed answer (always has "status"), or WP_Error
+	 *                        when no address gave a good answer.
 	 */
 	public function request( $action, array $license ) {
-		$response = wp_remote_post(
-			trailingslashit( $this->args['server'] ) . $action,
-			array(
-				'timeout' => 15,
-				'headers' => array(
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
-				),
-				'body'    => wp_json_encode(
-					array(
-						'license_key' => $license['key'],
-						'email'       => $license['email'],
-						'domain'      => $this->site(),
-						'plugin'      => $this->args['product'],
-						'version'     => $this->version(),
-					)
-				),
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			return $response;
+		$error = new WP_Error( 'license_server', __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) );
+		foreach ( $this->servers() as $server ) {
+			$response = wp_remote_post(
+				$server . $action,
+				array(
+					'timeout' => 15,
+					'headers' => array(
+						'Content-Type' => 'application/json',
+						'Accept'       => 'application/json',
+					),
+					'body'    => wp_json_encode(
+						array(
+							'license_key' => $license['key'],
+							'email'       => $license['email'],
+							'domain'      => $this->site(),
+							'plugin'      => $this->args['product'],
+							'version'     => $this->version(),
+						)
+					),
+				)
+			);
+			if ( is_wp_error( $response ) || (int) wp_remote_retrieve_response_code( $response ) >= 500 ) {
+				continue; // Can't be reached: try the next address.
+			}
+			$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+			if ( ! is_array( $data ) || empty( $data['status'] ) || ! $this->signed( $action, $data ) ) {
+				continue; // Not an answer from our store: treat it like an unreachable server.
+			}
+			if ( 'rate_limited' === $data['status'] ) {
+				return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
+			}
+			return $data;
 		}
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
-		if ( ! is_array( $data ) || empty( $data['status'] ) || ( 200 !== $code && 'rate_limited' !== $data['status'] ) ) {
-			return new WP_Error( 'license_server', __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) );
+		return $error;
+	}
+
+	/**
+	 * Whether an answer carries a good signature: by a built-in key, for this
+	 * call, this site and this plugin, and made within a day of this site's clock.
+	 */
+	public function signed( $action, array $data ) {
+		$sig = isset( $data['signature'] ) && is_array( $data['signature'] ) ? $data['signature'] : array();
+		$kid = isset( $sig['kid'] ) ? (string) $sig['kid'] : '';
+		if ( '' === $kid || empty( $this->args['public_keys'][ $kid ] ) || empty( $sig['sig'] ) || ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
+			return false;
 		}
-		if ( 'rate_limited' === $data['status'] ) {
-			return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
+		$site = isset( $sig['site'] ) ? (string) $sig['site'] : '';
+		$ts   = isset( $sig['ts'] ) ? (int) $sig['ts'] : 0;
+		if ( $site !== $this->site() || abs( time() - $ts ) > self::MAX_SKEW ) {
+			return false;
 		}
-		return $data;
+		$lines = array( 'cls-sig-v1', $action, $site, $this->args['product'] );
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256' ) as $field ) {
+			$lines[] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
+		}
+		$lines[] = (string) $ts;
+		$signature = base64_decode( (string) $sig['sig'], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A signature, not code.
+		$public    = base64_decode( (string) $this->args['public_keys'][ $kid ], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A key, not code.
+		if ( false === $signature || false === $public || 64 !== strlen( $signature ) || 32 !== strlen( $public ) ) {
+			return false;
+		}
+		try {
+			return sodium_crypto_sign_verify_detached( $signature, implode( "\n", $lines ), $public );
+		} catch ( Throwable $e ) {
+			return false;
+		}
 	}
 
 	/** The installed version, from the plugin header. */
@@ -187,6 +267,7 @@ class Cielo_License_Client {
 		$license['expires'] = isset( $data['expires'] ) ? sanitize_text_field( (string) $data['expires'] ) : $license['expires'];
 		$license['notice']  = isset( $data['notice'] ) ? sanitize_text_field( (string) $data['notice'] ) : '';
 		$license['checked'] = time();
+		$license['ok']      = time(); // Only signed answers get here.
 		if ( isset( $data['new_version'] ) ) {
 			$license['new_version'] = sanitize_text_field( (string) $data['new_version'] );
 		}
@@ -306,6 +387,40 @@ class Cielo_License_Client {
 		return $transient;
 	}
 
+	/**
+	 * Downloads this plugin's update from a fresh signed answer instead of the
+	 * link saved in WordPress's update list (which lasts an hour), and refuses a
+	 * zip that does not match the answer's package_sha256.
+	 *
+	 * @param false|string|WP_Error $reply      Another filter's answer.
+	 * @param string                $package    The package WordPress would download.
+	 * @param WP_Upgrader           $upgrader   The upgrader.
+	 * @param array                 $hook_extra Which plugin is being updated.
+	 * @return false|string|WP_Error The downloaded file, an error, or $reply for other plugins.
+	 */
+	public function download_package( $reply, $package, $upgrader = null, $hook_extra = array() ) {
+		if ( false !== $reply || ! is_array( $hook_extra ) || ! isset( $hook_extra['plugin'] ) || $this->basename !== $hook_extra['plugin'] ) {
+			return $reply;
+		}
+		$data = $this->check( true );
+		if ( ! is_array( $data ) || 'valid' !== $data['status'] || empty( $data['package'] ) ) {
+			return new WP_Error( 'license_package', $this->status_text( is_array( $data ) && ! empty( $data['status'] ) ? $data['status'] : 'unreachable' ) );
+		}
+		if ( ! function_exists( 'download_url' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$file = download_url( esc_url_raw( (string) $data['package'] ) );
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+		$expected = isset( $data['package_sha256'] ) ? strtolower( (string) $data['package_sha256'] ) : '';
+		if ( '' !== $expected && ! hash_equals( $expected, (string) hash_file( 'sha256', $file ) ) ) {
+			wp_delete_file( $file );
+			return new WP_Error( 'license_package_mismatch', __( 'The downloaded update does not match the one the license server announced, so it was not installed.', 'cielo-license-client' ) );
+		}
+		return $file;
+	}
+
 	/** Under "There is a new version…" on the Plugins screen: why there is no "update now" link. */
 	public function update_message( $plugin_data, $response ) {
 		if ( ! empty( $response->package ) ) {
@@ -321,6 +436,8 @@ class Cielo_License_Client {
 		switch ( $status ) {
 			case 'valid':
 				return __( 'Active on this site. Updates are on.', 'cielo-license-client' );
+			case 'unreachable':
+				return __( 'The license server did not answer. Please try again later.', 'cielo-license-client' );
 			case 'site_inactive':
 				return __( 'Not active on this site. Click Activate.', 'cielo-license-client' );
 			case 'domain_limit':
@@ -355,6 +472,9 @@ class Cielo_License_Client {
 			<h2 class="title"><?php esc_html_e( 'License', 'cielo-license-client' ); ?></h2>
 			<?php if ( '' !== $message ) : ?>
 				<div class="notice notice-info inline"><p><?php echo esc_html( $message ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( '' !== $license['key'] && $license['ok'] && time() - (int) $license['ok'] > self::GRACE ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'The license server has not answered for more than 30 days. The plugin keeps working; updates resume once it answers again.', 'cielo-license-client' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( '' !== $license['notice'] ) : ?>
 				<div class="notice notice-warning inline"><p><?php echo esc_html( $license['notice'] ); ?></p></div>

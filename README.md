@@ -48,7 +48,7 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
 python3 tests/api_test.py    # 97 checks: plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 25 checks with WooCommerce: plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
-tests/client_test.sh         # 15 checks: the drop-in client in examples/ against the server (activate, update link, copies, domain limit, revoked, deactivate)
+tests/client_test.sh         # 24 checks: the drop-in client in examples/ against the server (signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
 ```
 
 Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every merge request, with WooCommerce 10.4.2 from its GitHub release.

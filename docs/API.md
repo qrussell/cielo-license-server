@@ -14,7 +14,7 @@ Example:
 curl -s -X POST https://store.example.com/wp-json/cielo-licenses/v1/activate \
   -H 'Content-Type: application/json' \
   -d '{"license_key":"CIELO-ABCDEFGHIJKLMNOPQRST","email":"owner@example.com","domain":"example.com","plugin":"acme-widgets","version":"1.0.0"}'
-# {"status":"valid","expires":"lifetime","plugin":"acme-widgets"}
+# {"status":"valid","expires":"lifetime","plugin":"acme-widgets","signature":{"v":1,"alg":"ed25519",…}}
 ```
 
 A ready-made PHP client is in [examples/license-client/](../examples/license-client/); the developer guide is [GUIDE.md](GUIDE.md).

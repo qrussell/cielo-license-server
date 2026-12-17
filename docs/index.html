@@ -371,7 +371,8 @@ POST /wp-json/cielo-licenses/v1/activate
  "domain":"shop.example.net","plugin":"acme-widgets","version":"1.0.0"}
 
 <span class="lk-c"># answer</span>
-{"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"acme-widgets"}</pre>
+{"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"acme-widgets",
+ "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}</pre>
           <p class="lk-note lk-nojs">With JavaScript on, you can switch between server answers here.</p>
         </div>
       </div>
@@ -391,7 +392,7 @@ POST /wp-json/cielo-licenses/v1/activate
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Updates from GitHub releases</h3><p>The latest release's zip, behind a download link signed for one license, one site and one hour. Keeps working on the last known release if GitHub doesn't answer.</p></article>
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Active installations</h3><p>Licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called.</p></article>
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9h16M9 2v4M15 2v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>Honest end of support</h3><p>A "Support ends" date must be at least a year away. Saving it emails every license holder and shows the notice in their plugin. After it, plugins keep working.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Built to be left alone</h3><p>Rate limits per address, site and key (Cloudflare aware), HMAC-signed links, no IP addresses kept, and WordPress's privacy export and erase tools.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Signed, so it can't be faked</h3><p>Every answer is signed with your store's Ed25519 key, which your plugin carries. Even if a domain were lost, nobody else could hand your sites an update. Plus rate limits per address, site and key, and no IP addresses kept.</p></article>
       </div>
     </div>
   </section>
@@ -399,18 +400,19 @@ POST /wp-json/cielo-licenses/v1/activate
   <section id="developers" class="lk-sec">
     <div class="lk-wrap">
       <p class="lk-num">FOR DEVELOPERS</p>
-      <h2>Add licensing to your plugin in four lines</h2>
-      <p class="lk-lead">Copy the drop-in client class into your plugin, rename it with your prefix, and connect it. It adds the License box, puts your updates into WordPress's update list, and follows the client rules: nothing sent before a license is saved, at most every 12 hours, never switches features off.</p>
+      <h2>Add licensing to your plugin in a few lines</h2>
+      <p class="lk-lead">Copy the drop-in client class into your plugin, rename it with your prefix, and connect it. It adds the License box, puts your updates into WordPress's update list, and follows the client rules: only answers signed by your store, fallback addresses, zips checked against their SHA-256, nothing sent before a license is saved, at most every 12 hours, never switches features off.</p>
       <div class="lk-dev">
         <div class="lk-codecard">
           <button type="button" class="lk-copy lk-js-only" data-copy="lk-snippet">Copy</button>
 <pre class="lk-term" id="lk-snippet">require_once __DIR__ . '/includes/class-acme-license-client.php';
 
 $acme_license = new Acme_License_Client( array(
-	'server'  => 'https://store.example.com/wp-json/cielo-licenses/v1/',
-	'product' => 'acme-widgets',
-	'file'    => __FILE__,
-	'get_url' => 'https://store.example.com/acme-widgets/license/',
+	'servers'     => array( 'https://licenses.example.com/wp-json/cielo-licenses/v1/' ),
+	'public_keys' => array( '3f9a0c1d2e4b5a69' => 'kq3…=' ),
+	'product'     => 'acme-widgets',
+	'file'        => __FILE__,
+	'get_url'     => 'https://store.example.com/acme-widgets/license/',
 ) );
 
 // On your settings page:
@@ -443,7 +445,7 @@ $acme_license->render_box();</pre>
           </tbody>
         </table>
       </div>
-      <p class="lk-small">Every call takes JSON <code>{license_key, email, domain, plugin, version}</code> under <code>/wp-json/cielo-licenses/v1/</code>. Refusals: <code>invalid</code>, <code>email_mismatch</code>, <code>wrong_plugin</code>, <code>revoked</code>, <code>expired</code>, and <code>rate_limited</code> (HTTP 429).</p>
+      <p class="lk-small">Every call takes JSON <code>{license_key, email, domain, plugin, version}</code> under <code>/wp-json/cielo-licenses/v1/</code>, and every answer carries an Ed25519 <code>signature</code>; <code>GET public-key</code> shows the key to build into your plugin. Refusals: <code>invalid</code>, <code>email_mismatch</code>, <code>wrong_plugin</code>, <code>revoked</code>, <code>expired</code>, and <code>rate_limited</code> (HTTP 429).</p>
 
       <h3 class="lk-h3">Hooks</h3>
       <div class="lk-tblwrap">
@@ -594,7 +596,7 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
     deactivated: 'License deactivated on this site. You can now activate it on another site.'
   };
   var ANSWER = {
-    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets"}',
+    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
     domain_limit: '{"status":<s>"domain_limit"</s>,"domain":"old.example.org",\n "error":"This license is active on another site. ..."}',
     email_mismatch: '{"status":<s>"email_mismatch"</s>,\n "error":"This key belongs to a different email address."}',
     expired: '{"status":<s>"expired"</s>,"expires":"2026-06-30",\n "error":"License has expired."}'
