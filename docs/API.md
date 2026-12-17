@@ -8,6 +8,17 @@ Base: the store's **License API address** (Licenses > Settings), such as `https:
 
 `domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, 60 in 10 minutes for one site or one key, or 30 unknown keys in an hour from one address). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
 
+Example:
+
+```bash
+curl -s -X POST https://store.example.com/wp-json/cielo-licenses/v1/activate \
+  -H 'Content-Type: application/json' \
+  -d '{"license_key":"CIELO-ABCDEFGHIJKLMNOPQRST","email":"owner@example.com","domain":"example.com","plugin":"acme-widgets","version":"1.0.0"}'
+# {"status":"valid","expires":"lifetime","plugin":"acme-widgets"}
+```
+
+A ready-made PHP client is in [examples/license-client/](../examples/license-client/); the developer guide is [GUIDE.md](GUIDE.md).
+
 | Endpoint | Answers |
 | --- | --- |
 | `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain`: where it is active) · refusals |
