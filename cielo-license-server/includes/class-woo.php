@@ -3,9 +3,9 @@
  * WooCommerce: a paid order for a licensed product gives the buyer a license.
  *
  * Products are matched by "WooCommerce product id" on Licenses > Settings. A
- * buyer who already has a license for that plugin (a free one, or an older
- * paid one) keeps the same key: it becomes paid with the product's paid end
- * date. Works with WooCommerce's order tables (HPOS) and with posts.
+ * buyer whose license for that plugin has ended keeps the same key (renewal):
+ * it becomes paid with the product's paid end date. Otherwise the order makes a
+ * new license. Works with WooCommerce's order tables (HPOS) and with posts.
  *
  * @package Cielo_License_Server
  */
@@ -56,8 +56,11 @@ class CLS_Woo {
 			$product = cls_product( $slug );
 			$expires = cls_expiry_from_rule( $product['paid_expires'] );
 			$id      = 0;
+			// Renewal: a buyer whose license for this plugin has ended keeps the same
+			// key. Anyone else (no license, or one still running) gets a new license,
+			// for example for a second site.
 			foreach ( $user ? cls_user_licenses( $user ) : array() as $license ) {
-				if ( $license['plugin'] === $slug && 'revoked' !== $license['status'] ) {
+				if ( $license['plugin'] === $slug && 'revoked' !== $license['status'] && cls_is_past( $license['expires'] ) ) {
 					$id = $license['id'];
 					break;
 				}

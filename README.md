@@ -3,7 +3,7 @@
 A WordPress plugin for cielocloud.org that sells and checks license keys for Cielo Cloud's own plugins. **Private**: this project is not mirrored to GitHub.
 
 - **Free licenses by email**: `[cielo_license_signup product="slug"]` creates a subscriber account (with a choose-password email) and emails the key. One free license per person and product; open only between the product's "Free from" and "Free until" dates. An unticked box records news consent with its text and time.
-- **Paid licenses from WooCommerce**: a paid order for the product's WooCommerce product id gives a license; a buyer who already has one keeps the same key, now paid with the product's paid end date. Works with WooCommerce order tables (HPOS).
+- **Paid licenses from WooCommerce**: a paid order for the product's WooCommerce product id gives a license; a buyer whose license has ended keeps the same key (renewal); otherwise each order makes a new license. Works with WooCommerce order tables (HPOS).
 - **One site at a time** (per product setting): a license is tied to its owner's email and to the domain it is activated on. Moving: deactivate in the client plugin, or free the old site under My licenses.
 - **My licenses**: `[cielo_my_licenses]` shows a signed-in subscriber their keys, end dates and active sites, with **Free this site** and **Email it to me**.
 - **Updates**: the client's `update` call gets the latest GitHub release version and a one-hour signed download link.
@@ -14,11 +14,11 @@ API: [docs/API.md](docs/API.md).
 ## Setting it up on cielocloud.org
 
 1. Install and activate the plugin (zip the `cielo-license-server` folder).
-2. Licenses > Settings, one product row each:
+2. Licenses > Settings, one product row each. Professional Notebook (Quentin, 2026-12-17): early adopters who claim a free key during 2027 get lifetime updates; from 2028 a key is $59 with lifetime updates.
 
    | Slug | Name | GitHub repo | WooCommerce product id | Free from | Free until | Free updates end | Paid updates end | Sites |
    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-   | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 product, from 2028) | 2027-01-01 | 2027-12-31 | 2027-12-31 | (blank = lifetime) | 1 |
+   | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 |
    | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 |
 
 3. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
