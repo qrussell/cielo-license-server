@@ -1,0 +1,154 @@
+"""Cielo License Server checks: free sign-up, the client API (activate, deactivate, verify,
+update, download), one site at a time, older clients, My licenses. Run after setup-site.sh."""
+import html, json, os, re, subprocess, sys, requests
+
+SITE = 'http://localhost:8098'
+ROOT = os.environ.get('SITE_ROOT', '/tmp/cls-site')
+MAIL = ROOT + '/site/wp-content/mail.log'
+API = SITE + '/wp-json/cielo-licenses/v1/'
+results = []
+def check(name, cond, info=''):
+    results.append((name, bool(cond))); print(('PASS' if cond else 'FAIL'), name, '' if cond else info)
+
+def php(code):
+    open('/tmp/cls-t.php', 'w').write("<?php $_SERVER['HTTP_HOST']='localhost:8098'; $_SERVER['REQUEST_URI']='/'; require '%s/site/wp-load.php'; %s" % (ROOT, code))
+    return subprocess.run(['php', '/tmp/cls-t.php'], capture_output=True, text=True).stdout.strip()
+
+def mails(to):
+    if not os.path.exists(MAIL): return []
+    return [m for m in map(json.loads, open(MAIL).read().splitlines()) if to in (m['to'] if isinstance(m['to'], list) else [m['to']])]
+
+def api(action, **body):
+    r = requests.post(API + action, json=body)
+    try: return r.status_code, r.json()
+    except Exception: return r.status_code, {}
+
+def signup(email, news=False, website='', product='notebook'):
+    s = requests.Session()
+    page = s.get(SITE + '/free/').text
+    nonce = re.search(r'name="cls_nonce" value="([^"]+)"', page).group(1)
+    data = {'action': 'cls_signup', 'product': product, 'cls_nonce': nonce, 'email': email, 'name': 'Pat', 'website': website}
+    if news: data['news'] = '1'
+    r = s.post(SITE + '/wp-admin/admin-post.php', data=data, headers={'Referer': SITE + '/free/'}, allow_redirects=False)
+    return r.headers.get('Location', '')
+
+def login(user, pw):
+    s = requests.Session()
+    s.post(SITE + '/wp-login.php', data={'log': user, 'pwd': pw, 'wp-submit': 'Log In', 'testcookie': '1'}, cookies={'wordpress_test_cookie': 'WP Cookie check'})
+    return s
+
+def key_from_mail(email):
+    m = [x for x in mails(email) if 'license key' in x['subject'].lower()]
+    k = re.search(r'License key: (CIELO-[A-Z0-9]{20})', m[-1]['message']) if m else None
+    return k.group(1) if k else None
+
+# ---- Free sign-up ----
+page = requests.get(SITE + '/free/').text
+check('the sign-up page shows the form with an unticked news box', 'name="email"' in page and 'name="news" value="1">' in page and 'checked' not in page.split('name="news"')[1][:30], '')
+loc = signup('Pat@Example.test')
+check('signing up answers "check your email"', 'cls_signup=sent' in loc, loc)
+KEY = key_from_mail('pat@example.test')
+check('the key is emailed to that address', KEY, mails('pat@example.test'))
+check('a new account gets a choose-password email', any('Login Details' in m['subject'] or 'password' in m['message'].lower() for m in mails('pat@example.test')), '')
+info = json.loads(php("$u = get_user_by('email','pat@example.test'); $l = cls_license(cls_find_license('%s')); echo wp_json_encode(array('roles'=>$u->roles,'consent'=>get_user_meta($u->ID,'cls_news_consent',true),'l'=>$l,'uid'=>$u->ID));" % KEY))
+check('the account is a subscriber', info['roles'] == ['subscriber'], info['roles'])
+check('no news consent when the box is left unticked', info['consent'] == '', info['consent'])
+check('the license is free, one site, the product\'s end date, owned by the account', info['l']['kind'] == 'free' and info['l']['max_domains'] == 1 and info['l']['expires'] != '' and info['l']['owner'] == info['uid'] and info['l']['email'] == 'pat@example.test', info['l'])
+n = int(php("echo count(get_posts(array('post_type'=>'cielo_license','posts_per_page'=>-1,'fields'=>'ids')));"))
+signup('pat@example.test')
+check('signing up again resends the same key, no second license', key_from_mail('pat@example.test') == KEY and int(php("echo count(get_posts(array('post_type'=>'cielo_license','posts_per_page'=>-1,'fields'=>'ids')));")) == n, '')
+signup('sam@example.test', news=True)
+c = json.loads(php("echo wp_json_encode(get_user_meta(get_user_by('email','sam@example.test')->ID,'cls_news_consent',true));"))
+check('ticking the box saves consent with its text and time', c.get('granted') is True and c.get('text') and c.get('at'), c)
+SAM = key_from_mail('sam@example.test')
+signup('bot@example.test', website='http://spam')
+check('the hidden field stops bots without telling them', php("echo get_user_by('email','bot@example.test') ? 'user' : 'none';") == 'none', '')
+
+php("wp_update_post(array('ID'=>get_page_by_path('free')->ID,'post_content'=>'[cielo_license_signup product=\"later\"]'));")
+check('a product whose free window has not opened says when it opens', 'licenses open on' in requests.get(SITE + '/free/').text, '')
+php("wp_update_post(array('ID'=>get_page_by_path('free')->ID,'post_content'=>'[cielo_license_signup product=\"notebook\"]'));")
+
+
+# ---- API ----
+base = dict(license_key=KEY, email='pat@example.test', domain='https://www.Shop.example/notebook', plugin='notebook', version='1.0.0')
+code, r = api('activate', **dict(base, email='eve@example.test'))
+check('activate with another email is refused', r.get('status') == 'email_mismatch', r)
+code, r = api('activate', **dict(base, plugin='other-plugin'))
+check('activate for another plugin is refused', r.get('status') == 'wrong_plugin', r)
+code, r = api('activate', **dict(base, license_key='CIELO-NOPE'))
+check('an unknown key is refused', r.get('status') == 'invalid', r)
+code, r = api('activate', **base)
+check('the right email and key activate', r.get('status') == 'valid' and r.get('expires') == info['l']['expires'], r)
+check('the domain is stored as host only, without www', php("echo implode(',', cls_license(cls_find_license('%s'))['domains']);" % KEY) == 'shop.example', '')
+code, r = api('activate', **dict(base, domain='other.example'))
+check('a second domain is refused and the answer names the first', r.get('status') == 'domain_limit' and r.get('domain') == 'shop.example', r)
+code, r = api('verify', **dict(base, domain='other.example'))
+check('verify from a domain that is not active says site_inactive', r.get('status') == 'site_inactive', r)
+code, r = api('verify', **dict(base, domain='shop.example'))
+check('verify from the active domain is valid', r.get('status') == 'valid', r)
+code, r = api('update', **dict(base, domain='shop.example'))
+check('update gives the latest version and a download link', r.get('new_version') == '2.0.0' and '/cielo-licenses/v1/download' in r.get('package', '') and KEY not in r.get('package', ''), r)
+pkg = r.get('package', '')
+d = requests.get(pkg, allow_redirects=False)
+check('the download link sends the release zip', d.status_code == 302 and d.headers.get('Location', '').endswith('/notebook.zip'), (d.status_code, d.headers.get('Location')))
+d = requests.get(pkg.replace('d=shop.example', 'd=other.example'), allow_redirects=False)
+check('a changed download link is refused', d.status_code == 403, d.status_code)
+code, r = api('update', **dict(base, domain='other.example'))
+check('update from an inactive domain gives the version but no download', r.get('new_version') == '2.0.0' and r.get('package') == '' and r.get('status') == 'site_inactive', r)
+code, r = api('deactivate', **dict(base, domain='shop.example'))
+check('deactivate frees the domain', r.get('status') == 'deactivated' and php("echo count(cls_license(cls_find_license('%s'))['domains']);" % KEY) == '0', r)
+d = requests.get(pkg, allow_redirects=False)
+check('an old download link stops working once the site is freed', d.status_code == 403, d.status_code)
+code, r = api('activate', **dict(base, domain='other.example'))
+check('then the license activates on the new domain', r.get('status') == 'valid', r)
+
+# Older clients (key + domain only, 1.0.x behaviour)
+legacy = php("$id = wp_insert_post(array('post_type'=>'cielo_license','post_status'=>'publish','post_title'=>'old')); update_post_meta($id,'_license_key','CIELO-LEGACY0000000000000'); update_post_meta($id,'_license_status','active'); update_post_meta($id,'_license_plugin','cielo-product-fields'); echo $id;")
+code, r = api('verify', license_key='CIELO-LEGACY0000000000000', domain='https://a.example')
+code2, r2 = api('verify', license_key='CIELO-LEGACY0000000000000', domain='https://b.example')
+check('an older client still verifies with key and domain (licenses from 1.0.x have no site limit)', r.get('status') == 'valid' and r2.get('status') == 'valid' and r.get('expires') == 'lifetime', (r, r2))
+code, r = api('verify', license_key=SAM, domain='https://c.example')
+code2, r2 = api('verify', license_key=SAM, domain='https://d.example')
+check('an older client is held to the one-site limit on new licenses', r.get('status') == 'valid' and r2.get('status') == 'domain_limit', (r, r2))
+
+php("update_post_meta(cls_find_license('%s'),'_license_status','revoked');" % SAM)
+code, r = api('verify', license_key=SAM, email='sam@example.test', domain='c.example', plugin='notebook')
+check('a revoked license is refused', r.get('status') == 'revoked', r)
+php("$id = cls_find_license('%s'); update_post_meta($id,'_license_status','active'); update_post_meta($id,'_license_expires','2020-01-01');" % SAM)
+code, r = api('update', license_key=SAM, email='sam@example.test', domain='c.example', plugin='notebook')
+check('an expired license gets no download', r.get('status') == 'expired' and r.get('package') == '', r)
+php("update_post_meta(cls_find_license('%s'),'_license_expires', gmdate('Y-m-d'));" % SAM)
+code, r = api('verify', license_key=SAM, email='sam@example.test', domain='c.example', plugin='notebook')
+check('a license ending today still works today', r.get('status') == 'valid', r)
+
+# ---- My licenses ----
+php("wp_set_password('pat-pass-123', get_user_by('email','pat@example.test')->ID); wp_set_password('sam-pass-123', get_user_by('email','sam@example.test')->ID);")
+pat = login('pat', 'pat-pass-123')
+page = pat.get(SITE + '/my-licenses/').text
+check('My licenses shows the key, end date and the active site', KEY in page and 'other.example' in page and 'Updates through' in page, '')
+check('it does not show other people\'s licenses', SAM not in page, '')
+lid = re.search(r'name="license" value="(\d+)">\s*<input type="hidden" name="domain" value="other.example"', page)
+form = page[:lid.end()] if lid else ''
+nonce = re.findall(r'name="cls_nonce" value="([^"]+)"', form)[-1] if form else ''
+sam = login('sam', 'sam-pass-123')
+r = sam.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_account', 'do': 'free', 'license': lid.group(1) if lid else '', 'domain': 'other.example', 'cls_nonce': nonce}, allow_redirects=False)
+check('someone else cannot free your site', r.status_code == 403 and 'other.example' in php("echo implode(',', cls_license(cls_find_license('%s'))['domains']);" % KEY), r.status_code)
+r = pat.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_account', 'do': 'free', 'license': lid.group(1) if lid else '', 'domain': 'other.example', 'cls_nonce': nonce}, headers={'Referer': SITE + '/my-licenses/'}, allow_redirects=False)
+check('the owner frees a site from My licenses', 'cls_account=freed' in r.headers.get('Location', '') and php("echo count(cls_license(cls_find_license('%s'))['domains']);" % KEY) == '0', r.headers.get('Location'))
+check('signed out, My licenses shows a sign-in form', 'name="log"' in requests.get(SITE + '/my-licenses/').text, '')
+
+# ---- Admin ----
+r = pat.get(SITE + '/wp-admin/post-new.php?post_type=cielo_license', allow_redirects=False)
+check('subscribers cannot add licenses', r.status_code in (302, 403) or 'not allowed' in r.text, r.status_code)
+admin = login('admin', 'admin-pass-123')
+p = admin.get(SITE + '/wp-admin/post-new.php?post_type=cielo_license').text
+check('the admin license screen loads with a generated key', re.search(r'id="cielo_license_key" name="cielo_license_key" value="CIELO-[A-Z0-9]{20}"', p), '')
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
+check('the settings page lists the products', 'acme/notebook' in p, '')
+
+log = ROOT + '/site/wp-content/debug.log'
+errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]
+check('no PHP errors, warnings or notices from the plugin', not errs, errs[:5])
+ok = sum(1 for _, c in results if c)
+print(f'{ok}/{len(results)} passed')
+sys.exit(0 if ok == len(results) else 1)
