@@ -53,7 +53,12 @@ class CLS_Frontend {
 				echo '<p>' . esc_html( sprintf( __( 'Free %1$s licenses open on %2$s.', 'cielo-license-server' ), $product['name'], date_i18n( get_option( 'date_format' ), strtotime( $product['free_from'] . ' 12:00:00 UTC' ) ) ) ) . '</p>';
 			} else {
 				/* translators: %s: product name */
-				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) ) . '</p>';
+				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) );
+				if ( '' !== $product['buy_url'] ) {
+					/* translators: %s: product name */
+					echo ' <a href="' . esc_url( $product['buy_url'] ) . '">' . esc_html( sprintf( __( 'Buy a %s license', 'cielo-license-server' ), $product['name'] ) ) . '</a>';
+				}
+				echo '</p>';
 			}
 			echo '</div>';
 			return ob_get_clean();
@@ -106,29 +111,9 @@ class CLS_Frontend {
 		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
 		$news = ! empty( $_POST['news'] );
 
-		$user = get_user_by( 'email', $email );
+		$user = cls_get_or_create_customer( $email, $name );
 		if ( ! $user ) {
-			$login = sanitize_user( current( explode( '@', $email ) ), true );
-			$login = $login ? $login : 'user';
-			$base  = $login;
-			for ( $i = 2; username_exists( $login ); $i++ ) {
-				$login = $base . $i;
-			}
-			$user_id = wp_insert_user(
-				array(
-					'user_login'   => $login,
-					'user_email'   => $email,
-					'user_pass'    => wp_generate_password( 24 ),
-					'display_name' => $name ? $name : $login,
-					'first_name'   => $name,
-					'role'         => 'subscriber',
-				)
-			);
-			if ( is_wp_error( $user_id ) ) {
-				self::back( array( 'cls_signup' => 'email' ) );
-			}
-			wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
-			$user = get_userdata( $user_id );
+			self::back( array( 'cls_signup' => 'email' ) );
 		}
 		if ( $news ) {
 			update_user_meta(
@@ -249,7 +234,7 @@ class CLS_Frontend {
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		if ( 'free' === $do ) {
 			$domain = isset( $_POST['domain'] ) ? cls_normalize_domain( sanitize_text_field( wp_unslash( $_POST['domain'] ) ) ) : '';
-			cls_remove_domain( $id, $domain );
+			cls_remove_domain( $id, $domain, 'freed_account' );
 			self::back( array( 'cls_account' => 'freed' ) );
 		}
 		if ( 'resend' === $do && cls_rate_limit( 'resend-' . $id, 5, HOUR_IN_SECONDS ) ) {

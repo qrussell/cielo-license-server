@@ -2,6 +2,7 @@
 # Builds a throwaway WordPress (SQLite, php -S on localhost:8098) with this plugin, for api_test.py.
 #   tests/setup-site.sh        # site in /tmp/cls-site
 # Needs php 8 with sqlite3, git. WordPress comes from its GitHub mirror.
+# WC_ZIP=/path/woocommerce.zip also installs WooCommerce, for woo_test.py.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
 ROOT="${SITE_ROOT:-/tmp/cls-site}"; WP_TAG="${WP_TAG:-6.8.3}"; SQLITE_TAG="${SQLITE_TAG:-v2.2.15}"
@@ -17,6 +18,10 @@ sed "s#__ROOT__#$ROOT/site#" "$HERE/wp-config.php" > site/wp-config.php
 sed "s#__ROOT__#$ROOT/site#" "$HERE/router.php" > router.php
 cp -R "$REPO/cielo-license-server" site/wp-content/plugins/
 SITE="$ROOT/site" php "$HERE/install.php"
+if [ -n "${WC_ZIP:-}" ]; then
+  unzip -q "$WC_ZIP" -d site/wp-content/plugins
+  SITE="$ROOT/site" php -r '$_SERVER["HTTP_HOST"]="localhost:8098"; $_SERVER["REQUEST_URI"]="/"; require getenv("SITE")."/wp-load.php"; require_once ABSPATH."wp-admin/includes/plugin.php"; $r = activate_plugin("woocommerce/woocommerce.php"); if (is_wp_error($r)) { fwrite(STDERR, $r->get_error_message()); exit(1); } WC_Install::install(); echo "WooCommerce on\n";'
+fi
 SITE="$ROOT/site" php -r '$_SERVER["HTTP_HOST"]="localhost:8098"; $_SERVER["REQUEST_URI"]="/"; require getenv("SITE")."/wp-load.php"; require_once ABSPATH."wp-admin/includes/plugin.php";
   activate_plugin("cielo-license-server/cielo_license_server.php");
   update_option("permalink_structure", "/%postname%/"); update_option("users_can_register", 0);

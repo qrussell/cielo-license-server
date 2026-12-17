@@ -5,7 +5,9 @@
  * Products are matched by "WooCommerce product id" on Licenses > Settings. A
  * buyer whose license for that plugin has ended keeps the same key (renewal):
  * it becomes paid with the product's paid end date. Otherwise the order makes a
- * new license. Works with WooCommerce's order tables (HPOS) and with posts.
+ * new license, one per unit bought. A guest buyer gets a subscriber account. A
+ * full refund or cancellation takes the licenses back. Works with WooCommerce's
+ * order tables (HPOS) and with posts.
  *
  * @package Cielo_License_Server
  */
@@ -20,6 +22,8 @@ class CLS_Woo {
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'order_paid' ) );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'order_paid' ) );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'order_paid' ) );
+		add_action( 'woocommerce_order_status_refunded', array( __CLASS__, 'order_reversed' ) );
+		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'order_reversed' ) );
 		add_action( 'woocommerce_order_item_meta_end', array( __CLASS__, 'show_key' ), 10, 4 );
 		add_action( 'before_woocommerce_init', array( __CLASS__, 'declare_hpos' ) );
 		add_action( 'woocommerce_before_add_to_cart_form', array( __CLASS__, 'product_terms' ) );
@@ -46,72 +50,156 @@ class CLS_Woo {
 		if ( ! $order || ! $order->is_paid() || $order->get_meta( '_cielo_license_generated' ) ) {
 			return;
 		}
-		$email = strtolower( (string) $order->get_billing_email() );
-		$user  = $order->get_customer_id() ? get_userdata( $order->get_customer_id() ) : get_user_by( 'email', $email );
-		$given = false;
+		$items = array();
 		foreach ( $order->get_items() as $item_id => $item ) {
 			$slug = self::slug_for( $item->get_product_id() );
-			if ( '' === $slug ) {
-				continue;
-			}
-			$product = cls_product( $slug );
-			$expires = cls_expiry_from_rule( $product['paid_expires'] );
-			$id      = 0;
-			// Renewal: a buyer whose license for this plugin has ended keeps the same
-			// key. Anyone else (no license, or one still running) gets a new license,
-			// for example for a second site.
-			foreach ( $user ? cls_user_licenses( $user ) : array() as $license ) {
-				if ( $license['plugin'] === $slug && 'revoked' !== $license['status'] && cls_is_past( $license['expires'] ) ) {
-					$id = $license['id'];
-					break;
-				}
-			}
-			if ( $id ) {
-				update_post_meta( $id, '_license_kind', 'paid' );
-				update_post_meta( $id, '_license_status', 'active' );
-				if ( '' === $expires ) {
-					delete_post_meta( $id, '_license_expires' );
-				} else {
-					update_post_meta( $id, '_license_expires', $expires );
-				}
-			} else {
-				$id = cls_create_license(
-					array(
-						'plugin'      => $slug,
-						'email'       => $user ? $user->user_email : $email,
-						'kind'        => 'paid',
-						'expires'     => $expires,
-						'max_domains' => (int) $product['max_domains'],
-						'owner'       => $user ? $user->ID : 0,
-						/* translators: 1: email, 2: order number */
-						'title'       => sprintf( __( '%1$s (order #%2$s)', 'cielo-license-server' ), $email, $order->get_order_number() ),
-					)
-				);
-			}
-			if ( $id ) {
-				wc_update_order_item_meta( $item_id, '_cielo_license_id', $id );
-				$given = true;
+			if ( '' !== $slug ) {
+				$items[ $item_id ] = array( $item, $slug );
 			}
 		}
-		if ( $given ) {
-			$order->update_meta_data( '_cielo_license_generated', 'yes' );
-			$order->save();
+		if ( ! $items ) {
+			return;
+		}
+		// Mark first, so the several "paid" hooks WooCommerce fires never make two sets.
+		$order->update_meta_data( '_cielo_license_generated', 'yes' );
+		$order->save();
+		$email = strtolower( (string) $order->get_billing_email() );
+		$user  = $order->get_customer_id() ? get_userdata( $order->get_customer_id() ) : null;
+		if ( ! $user ) {
+			// Guest checkout: licenses are managed from an account, so find or make one.
+			$user = cls_get_or_create_customer( $email, trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) );
+		}
+		foreach ( $items as $item_id => list( $item, $slug ) ) {
+			$product = cls_product( $slug );
+			$expires = cls_expiry_from_rule( $product['paid_expires'] );
+			$ids     = array();
+			// One license per unit bought.
+			for ( $n = 0; $n < max( 1, (int) $item->get_quantity() ); $n++ ) {
+				$id = 0;
+				// Renewal: a buyer whose license for this plugin has ended keeps the same
+				// key. Anyone else (no license, or one still running) gets a new license.
+				foreach ( $user ? cls_user_licenses( $user ) : array() as $license ) {
+					if ( $license['plugin'] === $slug && 'revoked' !== $license['status'] && cls_is_past( $license['expires'] ) && ! in_array( $license['id'], $ids, true ) ) {
+						$id = $license['id'];
+						break;
+					}
+				}
+				if ( $id ) {
+					$renewed = get_post_meta( $id, '_cls_renewed', true );
+					$renewed = is_array( $renewed ) ? $renewed : array();
+					// Kept so a refund can put the license back as it was.
+					$renewed[ $order->get_id() ] = array(
+						'expires' => (string) get_post_meta( $id, '_license_expires', true ),
+						'kind'    => (string) get_post_meta( $id, '_license_kind', true ),
+					);
+					update_post_meta( $id, '_cls_renewed', $renewed );
+					update_post_meta( $id, '_license_kind', 'paid' );
+					update_post_meta( $id, '_license_status', 'active' );
+					if ( '' === $expires ) {
+						delete_post_meta( $id, '_license_expires' );
+					} else {
+						update_post_meta( $id, '_license_expires', $expires );
+					}
+				} else {
+					$id = cls_create_license(
+						array(
+							'plugin'      => $slug,
+							'email'       => $user ? $user->user_email : $email,
+							'kind'        => 'paid',
+							'expires'     => $expires,
+							'max_domains' => (int) $product['max_domains'],
+							'owner'       => $user ? $user->ID : 0,
+							/* translators: 1: email, 2: order number */
+							'title'       => sprintf( __( '%1$s (order #%2$s)', 'cielo-license-server' ), $email, $order->get_order_number() ),
+						)
+					);
+				}
+				if ( $id ) {
+					$ids[] = $id;
+					cls_log( $id, 'order', '#' . $order->get_order_number() );
+				}
+			}
+			if ( $ids ) {
+				wc_update_order_item_meta( $item_id, '_cielo_license_id', $ids[0] );
+				wc_update_order_item_meta( $item_id, '_cielo_license_ids', $ids );
+			}
 		}
 	}
 
-	/** The key on the order screen, receipt and order emails. */
-	public static function show_key( $item_id, $item, $order, $plain_text ) {
-		$id  = (int) wc_get_order_item_meta( $item_id, '_cielo_license_id', true );
-		$key = $id ? (string) get_post_meta( $id, '_license_key', true ) : (string) wc_get_order_item_meta( $item_id, 'Your Pro License Key', true ); // 1.0.x orders.
-		if ( '' === $key ) {
+	/** License ids given by an order item. */
+	private static function item_license_ids( $item_id ) {
+		$ids = wc_get_order_item_meta( $item_id, '_cielo_license_ids', true );
+		if ( is_array( $ids ) && $ids ) {
+			return array_map( 'intval', $ids );
+		}
+		$id = (int) wc_get_order_item_meta( $item_id, '_cielo_license_id', true );
+		return $id ? array( $id ) : array();
+	}
+
+	/**
+	 * A fully refunded or cancelled order takes its licenses back: new ones are
+	 * revoked and their sites freed; a renewed one goes back to how it was.
+	 */
+	public static function order_reversed( $order_id ) {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+		if ( ! $order || 'yes' !== $order->get_meta( '_cielo_license_generated' ) || $order->get_meta( '_cielo_license_reversed' ) ) {
 			return;
 		}
+		$order->update_meta_data( '_cielo_license_reversed', 'yes' );
+		$order->save();
+		$keys = array();
+		foreach ( $order->get_items() as $item_id => $item ) {
+			foreach ( self::item_license_ids( $item_id ) as $id ) {
+				if ( 'cielo_license' !== get_post_type( $id ) ) {
+					continue;
+				}
+				$renewed = get_post_meta( $id, '_cls_renewed', true );
+				if ( is_array( $renewed ) && isset( $renewed[ $order->get_id() ] ) ) {
+					$before = $renewed[ $order->get_id() ];
+					update_post_meta( $id, '_license_kind', $before['kind'] ? $before['kind'] : 'paid' );
+					update_post_meta( $id, '_license_expires', $before['expires'] );
+					update_post_meta( $id, '_license_status', 'expired' );
+				} else {
+					foreach ( cls_license( $id )['domains'] as $domain ) {
+						cls_remove_domain( $id, $domain, 'refunded' );
+					}
+					update_post_meta( $id, '_license_status', 'revoked' );
+				}
+				cls_log( $id, 'refunded', '#' . $order->get_order_number() );
+				$keys[] = (string) get_post_meta( $id, '_license_key', true );
+			}
+		}
+		if ( $keys ) {
+			/* translators: %s: license keys */
+			$order->add_order_note( sprintf( __( 'Licenses taken back: %s', 'cielo-license-server' ), implode( ', ', $keys ) ) );
+		}
+	}
+
+	/** The keys on the order screen, receipt and order emails. */
+	public static function show_key( $item_id, $item, $order, $plain_text ) {
+		$keys = array();
+		foreach ( self::item_license_ids( $item_id ) as $id ) {
+			$keys[] = (string) get_post_meta( $id, '_license_key', true );
+		}
+		if ( ! $keys ) {
+			$old  = (string) wc_get_order_item_meta( $item_id, 'Your Pro License Key', true ); // 1.0.x orders.
+			$keys = '' === $old ? array() : array( $old );
+		}
+		$keys = array_filter( $keys );
+		if ( ! $keys ) {
+			return;
+		}
+		$label = count( $keys ) > 1 ? __( 'License keys:', 'cielo-license-server' ) : __( 'License key:', 'cielo-license-server' );
 		if ( $plain_text ) {
-			echo "\n" . esc_html__( 'License key:', 'cielo-license-server' ) . ' ' . esc_html( $key ) . "\n" . esc_html( cls_terms_text() ) . "\n";
+			echo "\n" . esc_html( $label ) . ' ' . esc_html( implode( ', ', $keys ) ) . "\n" . esc_html( cls_terms_text() ) . "\n";
 			return;
 		}
 		echo '<div style="margin-top:10px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:4px">';
-		echo '<strong>' . esc_html__( 'License key:', 'cielo-license-server' ) . '</strong><br><code style="font-size:14px">' . esc_html( $key ) . '</code><br>';
+		echo '<strong>' . esc_html( $label ) . '</strong>';
+		foreach ( $keys as $key ) {
+			echo '<br><code style="font-size:14px">' . esc_html( $key ) . '</code>';
+		}
+		echo '<br>';
 		/* translators: %s: link to the My licenses page */
 		echo wp_kses( sprintf( __( 'Activate it in the plugin\'s settings with your order email. Manage it under <a href="%s">My licenses</a>.', 'cielo-license-server' ), esc_url( cls_account_url() ) ), array( 'a' => array( 'href' => array() ) ) );
 		echo '<br><small>' . esc_html( cls_terms_text() ) . '</small></div>';

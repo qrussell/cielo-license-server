@@ -29,7 +29,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * free_from / free_until (Y-m-d, empty = no free licenses), free_expires and
  * paid_expires (Y-m-d, a relative time such as "+1 year", or empty = lifetime),
  * max_domains (default 1), updates_end (Y-m-d: last day of support and updates,
- * announced at least a year ahead; empty = no end announced).
+ * announced at least a year ahead; empty = no end announced), buy_url (where
+ * to buy once free licenses are no longer offered).
  *
  * @return array<string, array>
  */
@@ -49,6 +50,7 @@ function cls_products() {
 				'paid_expires'   => '',
 				'max_domains'    => 1,
 				'updates_end'    => '',
+				'buy_url'        => '',
 			)
 		);
 	}
@@ -362,10 +364,195 @@ function cls_rate_limit( $bucket, $max, $window ) {
 	return true;
 }
 
-/** The visitor's IP address (REMOTE_ADDR only: forwarded headers can be forged). */
-function cls_client_ip() {
-	return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+/**
+ * Whether a bucket is already at its limit, without counting a hit.
+ *
+ * @param string $bucket Name, as given to cls_rate_limit().
+ * @param int    $max    Hits allowed in the window.
+ */
+function cls_rate_limited( $bucket, $max ) {
+	return (int) get_transient( 'cls_rl_' . md5( $bucket ) ) >= $max;
 }
+
+/** Headers a proxy in front of the store may be trusted to set (Licenses > Settings). */
+function cls_ip_headers() {
+	return array(
+		'CF-Connecting-IP' => 'HTTP_CF_CONNECTING_IP',
+		'X-Real-IP'        => 'HTTP_X_REAL_IP',
+		'X-Forwarded-For'  => 'HTTP_X_FORWARDED_FOR',
+	);
+}
+
+/**
+ * The visitor's IP address. REMOTE_ADDR, unless Licenses > Settings names a
+ * header set by a proxy the store sits behind (Cloudflare, a load balancer).
+ * Off by default: a header from anyone else can be forged.
+ */
+function cls_client_ip() {
+	$remote  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$header  = (string) get_option( 'cls_ip_header', '' );
+	$headers = cls_ip_headers();
+	if ( '' === $header || ! isset( $headers[ $header ] ) || empty( $_SERVER[ $headers[ $header ] ] ) ) {
+		return $remote;
+	}
+	$values = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $headers[ $header ] ] ) ) ) );
+	$ip     = end( $values ); // The address the trusted proxy saw; earlier ones can be forged.
+	return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : $remote;
+}
+
+/**
+ * Whether a domain is a local or test site, which does not count toward a
+ * license's site limit: localhost, *.localhost, *.local, *.test, *.example and
+ * IP addresses (Quentin, 2026-12-17). Staging subdomains of real domains count.
+ */
+function cls_is_dev_domain( $domain ) {
+	$host = preg_replace( '/:\d+$/', '', (string) $domain );
+	if ( '' === $host ) {
+		return false;
+	}
+	if ( filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
+		return true;
+	}
+	$dev = 'localhost' === $host || (bool) preg_match( '/\.(localhost|local|test|example)$/', $host );
+	/**
+	 * Filters whether a domain is a local or test site that does not use up a license.
+	 *
+	 * @param bool   $dev    Whether it is.
+	 * @param string $domain The domain, as stored.
+	 */
+	return (bool) apply_filters( 'cls_is_dev_domain', $dev, $domain );
+}
+
+/** Sites that count toward the limit (all but local and test sites). */
+function cls_counted_domains( $domains ) {
+	return array_values( array_filter( $domains, function ( $d ) {
+		return ! cls_is_dev_domain( $d );
+	} ) );
+}
+
+/* ---------- Activity: last check per site and a short log ---------- */
+
+/** Most log entries kept per license. */
+define( 'CLS_LOG_MAX', 50 );
+
+/**
+ * Adds an entry to a license's log (newest first). No IP addresses are kept.
+ *
+ * @param int    $license_id License post id.
+ * @param string $event      activated | deactivated | freed_account | freed_admin | revoked | erased | order | refunded.
+ * @param string $domain     Domain, or ''.
+ */
+function cls_log( $license_id, $event, $domain = '' ) {
+	$log = get_post_meta( $license_id, '_license_log', true );
+	$log = is_array( $log ) ? $log : array();
+	array_unshift(
+		$log,
+		array(
+			't'      => time(),
+			'event'  => sanitize_key( $event ),
+			'domain' => (string) $domain,
+		)
+	);
+	update_post_meta( $license_id, '_license_log', array_slice( $log, 0, CLS_LOG_MAX ) );
+}
+
+/** A license's log entries, newest first. */
+function cls_license_log( $license_id ) {
+	$log = get_post_meta( $license_id, '_license_log', true );
+	return is_array( $log ) ? $log : array();
+}
+
+/** Records that a site checked in (at most once an hour per site, to save writes). */
+function cls_mark_seen( $license_id, $domain ) {
+	if ( '' === $domain ) {
+		return;
+	}
+	$seen = get_post_meta( $license_id, '_license_seen', true );
+	$seen = is_array( $seen ) ? $seen : array();
+	if ( isset( $seen[ $domain ] ) && $seen[ $domain ] > time() - HOUR_IN_SECONDS ) {
+		return;
+	}
+	$seen[ $domain ] = time();
+	update_post_meta( $license_id, '_license_seen', $seen );
+}
+
+/** When each site last checked in: domain => Unix time. */
+function cls_license_seen( $license_id ) {
+	$seen = get_post_meta( $license_id, '_license_seen', true );
+	return is_array( $seen ) ? $seen : array();
+}
+
+/* ---------- Accounts ---------- */
+
+/**
+ * The account for an email, made as a subscriber (with WordPress's "choose a
+ * password" email) when there is none yet.
+ *
+ * @param string $email Email address.
+ * @param string $name  Display name, optional.
+ * @return WP_User|null
+ */
+function cls_get_or_create_customer( $email, $name = '' ) {
+	$email = strtolower( sanitize_email( $email ) );
+	if ( ! is_email( $email ) ) {
+		return null;
+	}
+	$user = get_user_by( 'email', $email );
+	if ( $user ) {
+		return $user;
+	}
+	$login = sanitize_user( current( explode( '@', $email ) ), true );
+	$login = $login ? $login : 'user';
+	$base  = $login;
+	for ( $i = 2; username_exists( $login ); $i++ ) {
+		$login = $base . $i;
+	}
+	$user_id = wp_insert_user(
+		array(
+			'user_login'   => $login,
+			'user_email'   => $email,
+			'user_pass'    => wp_generate_password( 24 ),
+			'display_name' => $name ? $name : $login,
+			'first_name'   => $name,
+			'role'         => 'subscriber',
+		)
+	);
+	if ( is_wp_error( $user_id ) ) {
+		return null;
+	}
+	wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
+	return get_userdata( $user_id );
+}
+
+/* ---------- Upgrades ---------- */
+
+/** Settings version; raise it and add a step in cls_upgrade(). */
+define( 'CLS_DATA_VERSION', 2 );
+
+/** Runs once after an update (and on activation). */
+function cls_upgrade() {
+	$from = (int) get_option( 'cls_data_version', 1 );
+	if ( $from >= CLS_DATA_VERSION ) {
+		return;
+	}
+	if ( $from < 2 && false === get_option( 'cls_legacy_product', false ) ) {
+		// 1.0.x clients send no "plugin". 1.0.2 gave every license the plugin
+		// "cielo-product-fields" by default, so those calls meant that product.
+		$found = get_posts(
+			array(
+				'post_type'      => 'cielo_license',
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_key'       => '_license_plugin', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Once, on upgrade.
+				'meta_value'     => 'cielo-product-fields', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Once, on upgrade.
+			)
+		);
+		update_option( 'cls_legacy_product', $found ? 'cielo-product-fields' : '' );
+	}
+	update_option( 'cls_data_version', CLS_DATA_VERSION );
+}
+add_action( 'init', 'cls_upgrade', 5 );
 
 /* ---------- Pages and emails ---------- */
 

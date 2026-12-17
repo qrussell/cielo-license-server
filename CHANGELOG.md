@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+Ready for launch on cielocloud.org and for paid sales.
+
+### Security
+- **Keys for one plugin no longer unlock another through older clients.** Calls without a product (1.0.x clients such as Cielo Product Fields) count as the product chosen in Settings > Product for older clients; upgrading sets it from your 1.0.2 licenses.
+- **Guessing keys is really slowed now:** after 30 unknown keys in an hour, that address waits.
+- **Rate limits behind a proxy:** Settings > Visitor address from takes the visitor's address from Cloudflare's or your proxy's header, so all sites no longer share the proxy's addresses. Off by default.
+
+### New
+- **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
+- **History on the license screen:** when each site last checked in, and every activation and freed site (no IP addresses kept).
+- **Privacy tools:** Tools > Export and Erase Personal Data cover licenses, sites, history and news consent; suggested privacy policy text.
+- **Guest buyers get an account** to manage their licenses, with a choose-password email.
+- **One license per unit bought;** all keys on the receipt and in the order emails.
+- **Refunds and cancellations take licenses back:** new licenses are revoked and their sites freed; a renewed license goes back to how it was. The order notes list the keys.
+- **Buy page per product:** once free licenses end, the sign-up page links to it.
+- **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
+
+### Under the hood
+- CI: PHP lint on 7.4 and 8.4, the API tests (70 checks) and the new WooCommerce tests (18 checks).
+
 ## 1.1.0 (unreleased)
 
 - **Fix:** the plugin no longer fails to load (`endfor` closing a `foreach` in the license screen).

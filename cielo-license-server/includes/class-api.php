@@ -69,7 +69,9 @@ class CLS_API {
 			'key'     => isset( $p['license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', (string) $p['license_key'] ) : '',
 			'email'   => isset( $p['email'] ) ? strtolower( sanitize_email( (string) $p['email'] ) ) : null,
 			'domain'  => isset( $p['domain'] ) ? cls_normalize_domain( (string) $p['domain'] ) : '',
-			'plugin'  => isset( $p['plugin'] ) ? sanitize_key( (string) $p['plugin'] ) : '',
+			// Calls without "plugin" (1.0.x clients) are for the product set as
+			// "Product for older clients", so other products' keys are refused.
+			'plugin'  => isset( $p['plugin'] ) && '' !== $p['plugin'] ? sanitize_key( (string) $p['plugin'] ) : (string) get_option( 'cls_legacy_product', '' ),
 			'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
 		);
 	}
@@ -84,9 +86,12 @@ class CLS_API {
 		if ( ! cls_rate_limit( 'api-' . cls_client_ip(), 120, 10 * MINUTE_IN_SECONDS ) ) {
 			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
 		}
+		// Unknown keys are counted apart: 30 an hour from one address, then wait.
+		if ( cls_rate_limited( 'miss-' . cls_client_ip(), 30 ) ) {
+			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
+		}
 		$id = cls_find_license( $p['key'] );
 		if ( ! $id ) {
-			// Count misses separately, so guessing keys is slow.
 			cls_rate_limit( 'miss-' . cls_client_ip(), 30, HOUR_IN_SECONDS );
 			return array( null, self::answer( array( 'status' => 'invalid', 'error' => __( 'License key not found.', 'cielo-license-server' ) ) ) );
 		}
@@ -127,19 +132,24 @@ class CLS_API {
 	/** Adds a domain if the license has room. Returns null or a domain_limit answer. */
 	private static function add_domain( $license, $domain ) {
 		if ( in_array( $domain, $license['domains'], true ) ) {
+			cls_mark_seen( $license['id'], $domain );
 			return null;
 		}
-		if ( $license['max_domains'] > 0 && count( $license['domains'] ) >= $license['max_domains'] ) {
+		// Local and test sites (localhost, .local, .test, IPs) never use up the limit.
+		$counted = cls_counted_domains( $license['domains'] );
+		if ( ! cls_is_dev_domain( $domain ) && $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
 			return self::answer(
 				array(
 					'status' => 'domain_limit',
-					'domain' => implode( ', ', $license['domains'] ),
+					'domain' => implode( ', ', $counted ),
 					'error'  => __( 'This license is active on another site. Deactivate it there first, or free it under My licenses.', 'cielo-license-server' ),
 				)
 			);
 		}
 		$license['domains'][] = $domain;
 		update_post_meta( $license['id'], '_license_domains', $license['domains'] );
+		cls_log( $license['id'], 'activated', $domain );
+		cls_mark_seen( $license['id'], $domain );
 		/**
 		 * Fires when a license is activated on a domain.
 		 *
@@ -175,7 +185,7 @@ class CLS_API {
 		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
 			return self::answer( array( 'status' => 'not_active' ) );
 		}
-		cls_remove_domain( $license['id'], $p['domain'] );
+		cls_remove_domain( $license['id'], $p['domain'], 'deactivated' );
 		return self::answer( array( 'status' => 'deactivated' ) );
 	}
 
@@ -194,11 +204,12 @@ class CLS_API {
 					return $limit;
 				}
 			}
-			return self::answer( self::valid( $license ) );
+			return self::answer( self::valid( $license, $p['plugin'] ) );
 		}
 		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'expires' => '' === $license['expires'] ? 'lifetime' : $license['expires'] ) );
 		}
+		cls_mark_seen( $license['id'], $p['domain'] );
 		return self::answer( self::valid( $license, $p['plugin'] ) );
 	}
 
@@ -217,6 +228,7 @@ class CLS_API {
 		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ) );
 		}
+		cls_mark_seen( $license['id'], $p['domain'] );
 		$out                = self::valid( $license, $p['plugin'] );
 		$out['new_version'] = $version;
 		$out['package']     = ( $release && ! cls_updates_ended( $product ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
@@ -277,6 +289,8 @@ class CLS_API {
 
 	/**
 	 * Latest GitHub release of owner/name: version and first asset's URL. Cached for an hour.
+	 * When GitHub cannot be reached or refuses (60 calls an hour without a token),
+	 * the last release seen is used and GitHub is asked again after 5 minutes.
 	 *
 	 * @return array|null { version, zip }
 	 */
@@ -289,37 +303,55 @@ class CLS_API {
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
+		$last    = get_option( 'cls_last_release_' . md5( $repo ) );
+		$last    = is_array( $last ) && ! empty( $last['version'] ) ? $last : null;
+		$headers = array(
+			'Accept'     => 'application/vnd.github+json',
+			'User-Agent' => 'Cielo-License-Server',
+		);
+		$token   = (string) get_option( 'cls_github_token', '' );
+		if ( '' !== $token ) {
+			$headers['Authorization'] = 'Bearer ' . $token;
+		}
 		$response = wp_remote_get(
 			'https://api.github.com/repos/' . $repo . '/releases/latest',
 			array(
 				'timeout' => 10,
-				'headers' => array(
-					'Accept'     => 'application/vnd.github+json',
-					'User-Agent' => 'Cielo-License-Server',
-				),
+				'headers' => $headers,
 			)
 		);
-		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			return null;
-		}
-		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$data = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
 		if ( empty( $data['tag_name'] ) ) {
-			return null;
+			if ( $last ) {
+				set_transient( $cache_key, $last, 5 * MINUTE_IN_SECONDS );
+			}
+			return $last;
 		}
 		$release = array(
 			'version' => ltrim( (string) $data['tag_name'], 'v' ),
 			'zip'     => isset( $data['assets'][0]['browser_download_url'] ) ? (string) $data['assets'][0]['browser_download_url'] : '',
 		);
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
+		update_option( 'cls_last_release_' . md5( $repo ), $release, false );
 		return $release;
 	}
 }
 
-/** Frees a domain from a license. */
-function cls_remove_domain( $license_id, $domain ) {
+/**
+ * Frees a domain from a license.
+ *
+ * @param int    $license_id License post id.
+ * @param string $domain     Domain.
+ * @param string $how        For the log: deactivated (by the plugin), freed_account, freed_admin, refunded, erased.
+ */
+function cls_remove_domain( $license_id, $domain, $how = 'deactivated' ) {
 	$license = cls_license( $license_id );
+	if ( ! in_array( $domain, $license['domains'], true ) ) {
+		return;
+	}
 	$domains = array_values( array_diff( $license['domains'], array( $domain ) ) );
 	update_post_meta( $license_id, '_license_domains', $domains );
+	cls_log( $license_id, $how, $domain );
 	/**
 	 * Fires when a domain is freed from a license.
 	 *
