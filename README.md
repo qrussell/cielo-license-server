@@ -7,6 +7,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **One site at a time** (per product setting): a license is tied to its owner's email and to the domain it is activated on. Moving: deactivate in the client plugin, or free the old site under My licenses.
 - **My licenses**: `[cielo_my_licenses]` shows a signed-in subscriber their keys, end dates and active sites, with **Free this site** and **Email it to me**.
 - **Updates**: the client's `update` call gets the latest GitHub release version and a one-hour signed download link.
+- **Ending support** (per product, "Support ends" in Settings): the date must be at least 365 days away when set or moved earlier. Saving it emails every license holder once (WP-Cron, 50 at a time), shows it on My licenses and in license emails, and sends `updates_end` + `notice` to client plugins. After that day licenses still verify but get no downloads.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key), Licenses > Settings (products, store name, My licenses page, news box text).
 
 API: [docs/API.md](docs/API.md).
@@ -21,7 +22,7 @@ API: [docs/API.md](docs/API.md).
    | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 |
    | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 |
 
-3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
+3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
 4. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
 5. Make sure the site sends email (keys and password links go by email).
 

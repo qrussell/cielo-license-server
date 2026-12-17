@@ -10,7 +10,9 @@
  *   verify      valid | site_inactive | (the same refusals). Without `email` it keeps
  *               1.0.x behaviour for older clients: the domain is added if the
  *               license has room.
- *   update      verify's answer + new_version, package (signed link, 1 hour)
+ *   update      verify's answer + new_version, package (signed link, 1 hour; none
+ *               after the product's announced updates_end)
+ *   valid answers carry updates_end + notice once an end has been announced
  *   download    GET ?l=&d=&e=&s= : redirects to the release zip
  *
  * See docs/API.md.
@@ -107,12 +109,19 @@ class CLS_API {
 		return array( $license, null );
 	}
 
-	private static function valid( $license ) {
-		return array(
+	private static function valid( $license, $plugin = '' ) {
+		$out     = array(
 			'status'  => 'valid',
 			'expires' => '' === $license['expires'] ? 'lifetime' : $license['expires'],
 			'plugin'  => $license['plugin'],
 		);
+		$product = cls_product( $plugin ? $plugin : $license['plugin'] );
+		if ( $product && '' !== $product['updates_end'] ) {
+			// Announced end of support and updates (at least a year ahead).
+			$out['updates_end'] = $product['updates_end'];
+			$out['notice']      = cls_updates_end_text( $product );
+		}
+		return $out;
 	}
 
 	/** Adds a domain if the license has room. Returns null or a domain_limit answer. */
@@ -151,7 +160,7 @@ class CLS_API {
 			return self::answer( array( 'status' => 'invalid', 'error' => __( 'No domain given.', 'cielo-license-server' ) ) );
 		}
 		$limit = self::add_domain( $license, $p['domain'] );
-		return $limit ? $limit : self::answer( self::valid( $license ) );
+		return $limit ? $limit : self::answer( self::valid( $license, $p['plugin'] ) );
 	}
 
 	public static function deactivate( WP_REST_Request $request ) {
@@ -190,7 +199,7 @@ class CLS_API {
 		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'expires' => '' === $license['expires'] ? 'lifetime' : $license['expires'] ) );
 		}
-		return self::answer( self::valid( $license ) );
+		return self::answer( self::valid( $license, $p['plugin'] ) );
 	}
 
 	public static function update( WP_REST_Request $request ) {
@@ -208,9 +217,9 @@ class CLS_API {
 		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ) );
 		}
-		$out                = self::valid( $license );
+		$out                = self::valid( $license, $p['plugin'] );
 		$out['new_version'] = $version;
-		$out['package']     = $release ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
+		$out['package']     = ( $release && ! cls_updates_ended( $product ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
 		return self::answer( $out );
 	}
 
@@ -247,7 +256,7 @@ class CLS_API {
 			return self::answer( array( 'status' => 'invalid' ), 403 );
 		}
 		$product = cls_product( $args['p'] );
-		$release = $product ? self::latest_release( $product['repo'] ) : null;
+		$release = ( $product && ! cls_updates_ended( $product ) ) ? self::latest_release( $product['repo'] ) : null;
 		if ( ! $release || '' === $release['zip'] ) {
 			return self::answer( array( 'status' => 'unavailable' ), 503 );
 		}

@@ -28,7 +28,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Each: name, repo (GitHub owner/name for update downloads), woo_product_id,
  * free_from / free_until (Y-m-d, empty = no free licenses), free_expires and
  * paid_expires (Y-m-d, a relative time such as "+1 year", or empty = lifetime),
- * max_domains (default 1).
+ * max_domains (default 1), updates_end (Y-m-d: last day of support and updates,
+ * announced at least a year ahead; empty = no end announced).
  *
  * @return array<string, array>
  */
@@ -47,6 +48,7 @@ function cls_products() {
 				'free_expires'   => '',
 				'paid_expires'   => '',
 				'max_domains'    => 1,
+				'updates_end'    => '',
 			)
 		);
 	}
@@ -78,6 +80,92 @@ function cls_expiry_from_rule( $rule ) {
 	$time = strtotime( $rule );
 	return $time ? gmdate( 'Y-m-d', $time ) : '';
 }
+
+/** Days of notice required before support and updates for a product end. */
+define( 'CLS_END_NOTICE_DAYS', 365 );
+
+/** Whether support and updates for a product have ended (after its updates_end day, UTC). */
+function cls_updates_ended( $product ) {
+	return $product && '' !== $product['updates_end'] && cls_is_past( $product['updates_end'] );
+}
+
+/** The announced end of support and updates, as words, or ''. */
+function cls_updates_end_text( $product ) {
+	if ( ! $product || '' === $product['updates_end'] ) {
+		return '';
+	}
+	/* translators: 1: store name, 2: product name, 3: date */
+	return sprintf( __( '%1$s will stop support and updates for %2$s after %3$s. The plugin keeps working on your site.', 'cielo-license-server' ), cls_store_name(), $product['name'], date_i18n( get_option( 'date_format' ), strtotime( $product['updates_end'] . ' 12:00:00 UTC' ) ) );
+}
+
+/**
+ * Emails every holder of a license for a product about the announced end date,
+ * 50 at a time through WP-Cron, once per license.
+ */
+function cls_send_end_notices( $slug ) {
+	$product = cls_product( $slug );
+	if ( ! $product || '' === $product['updates_end'] ) {
+		return;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'cielo_license',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Runs in the background, 50 at a time.
+				'relation' => 'AND',
+				array(
+					'key'     => '_license_plugin',
+					'value'   => array( $slug, 'all-access' ),
+					'compare' => 'IN',
+				),
+				array(
+					'key'     => '_cls_end_notice',
+					'value'   => $product['updates_end'],
+					'compare' => '!=',
+				),
+			),
+		)
+	);
+	$more = get_posts(
+		array(
+			'post_type'      => 'cielo_license',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'post__not_in'   => $ids ? $ids : array( 0 ),
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Licenses never notified (no _cls_end_notice yet).
+				'relation' => 'AND',
+				array(
+					'key'     => '_license_plugin',
+					'value'   => array( $slug, 'all-access' ),
+					'compare' => 'IN',
+				),
+				array(
+					'key'     => '_cls_end_notice',
+					'compare' => 'NOT EXISTS',
+				),
+			),
+		)
+	);
+	$batch = array_slice( array_merge( $ids, $more ), 0, 50 );
+	foreach ( $batch as $id ) {
+		$license = cls_license( $id );
+		update_post_meta( $id, '_cls_end_notice', $product['updates_end'] );
+		if ( '' === $license['email'] || 'revoked' === $license['status'] ) {
+			continue;
+		}
+		/* translators: 1: product name, 2: store name */
+		$subject = sprintf( __( 'Notice: %2$s will stop updates for %1$s', 'cielo-license-server' ), $product['name'], cls_store_name() );
+		$body    = cls_updates_end_text( $product ) . "\n\n" . sprintf( /* translators: %s: license key */ __( 'Your license key: %s', 'cielo-license-server' ), $license['key'] ) . "\n" . cls_account_url() . "\n\n" . cls_terms_text();
+		wp_mail( $license['email'], $subject, $body );
+	}
+	if ( count( $batch ) >= 50 ) {
+		wp_schedule_single_event( time() + 60, 'cls_send_end_notices', array( $slug ) );
+	}
+}
+add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
 
 /** Whether free licenses for a product can be claimed today (UTC). */
 function cls_free_window_open( $product ) {
@@ -301,7 +389,7 @@ function cls_terms_text() {
 	$text = (string) get_option( 'cls_terms_text', '' );
 	return $text ? $text : sprintf(
 		/* translators: %s: store name */
-		__( '"Lifetime updates" means updates for as long as %1$s offers them for that plugin. %1$s may stop support or updates for any plugin at any time, at its sole discretion. The plugin keeps working on your site either way.', 'cielo-license-server' ),
+		__( '"Lifetime updates" means updates for as long as %1$s offers them for that plugin. %1$s may stop support or updates for a plugin at its sole discretion, after giving license holders at least one year\'s notice by email and on their My licenses page. The plugin keeps working on your site either way.', 'cielo-license-server' ),
 		cls_store_name()
 	);
 }
@@ -332,6 +420,7 @@ function cls_send_license_email( $license_id ) {
 		/* translators: %s: email address */
 		sprintf( __( 'License email: %s', 'cielo-license-server' ), $license['email'] ),
 		cls_expiry_text( $license['expires'] ),
+		cls_updates_end_text( $product ),
 		'',
 		/* translators: %s: product name */
 		sprintf( __( 'To activate it, open %s\'s settings page in WordPress, enter this email and key, and click Activate. A license works on one site at a time.', 'cielo-license-server' ), $name ),

@@ -225,20 +225,27 @@ class CLS_Admin {
 			'free_expires'   => __( 'Free updates end', 'cielo-license-server' ),
 			'paid_expires'   => __( 'Paid updates end', 'cielo-license-server' ),
 			'max_domains'    => __( 'Sites', 'cielo-license-server' ),
+			'updates_end'    => __( 'Support ends', 'cielo-license-server' ),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
 		$saved = ! empty( $_GET['saved'] );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
+		$too_soon = isset( $_GET['too_soon'] ) ? sanitize_text_field( wp_unslash( $_GET['too_soon'] ) ) : '';
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'License settings', 'cielo-license-server' ); ?></h1>
 			<?php if ( $saved ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'cielo-license-server' ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( $too_soon ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: 1: product slugs, 2: days */ __( 'Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept.', 'cielo-license-server' ), $too_soon, CLS_END_NOTICE_DAYS ) ); ?></p></div>
+			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cls_settings">
 				<?php wp_nonce_field( 'cls_settings', 'cls_nonce' ); ?>
 				<h2><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></h2>
 				<p><?php esc_html_e( 'One row per plugin. The slug is what the plugin sends as "plugin". Dates are YYYY-MM-DD (UTC). "Updates end" takes a date, a time such as +1 year, or blank for lifetime. Clear the slug to remove a row.', 'cielo-license-server' ); ?></p>
+				<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( '"Support ends" announces the last day of support and updates. It must be at least %d days away. Saving a new date emails every holder of a license for that plugin and shows the notice on My licenses and in the plugin. Leave empty while support continues.', 'cielo-license-server' ), CLS_END_NOTICE_DAYS ) ); ?></p>
 				<table class="widefat striped">
 					<thead><tr><?php foreach ( $fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
 					<tbody>
@@ -278,6 +285,9 @@ class CLS_Admin {
 		}
 		check_admin_referer( 'cls_settings', 'cls_nonce' );
 		$products = array();
+		$old      = cls_products();
+		$too_soon = array();
+		$notify   = array();
 		$rows     = isset( $_POST['products'] ) && is_array( $_POST['products'] ) ? wp_unslash( $_POST['products'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
 		foreach ( $rows as $row ) {
 			$slug = isset( $row['slug'] ) ? sanitize_key( $row['slug'] ) : '';
@@ -302,14 +312,35 @@ class CLS_Admin {
 				'free_expires'   => $rule( isset( $row['free_expires'] ) ? $row['free_expires'] : '' ),
 				'paid_expires'   => $rule( isset( $row['paid_expires'] ) ? $row['paid_expires'] : '' ),
 				'max_domains'    => isset( $row['max_domains'] ) && '' !== $row['max_domains'] ? absint( $row['max_domains'] ) : 1,
+				'updates_end'    => '',
 			);
+			// Support can only end with at least a year's notice: a new or earlier date
+			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.
+			$old_end = isset( $old[ $slug ]['updates_end'] ) ? (string) $old[ $slug ]['updates_end'] : '';
+			$new_end = $date( isset( $row['updates_end'] ) ? $row['updates_end'] : '' );
+			$soonest = gmdate( 'Y-m-d', time() + CLS_END_NOTICE_DAYS * DAY_IN_SECONDS );
+			if ( '' !== $new_end && $new_end !== $old_end && ( '' === $old_end || $new_end < $old_end ) && $new_end < $soonest ) {
+				$too_soon[] = $slug;
+				$new_end    = $old_end;
+			}
+			$products[ $slug ]['updates_end'] = $new_end;
+			if ( '' !== $new_end && $new_end !== $old_end ) {
+				$notify[] = $slug;
+			}
 		}
 		update_option( 'cls_products', $products );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&saved=1' ) );
+		foreach ( $notify as $slug ) {
+			wp_schedule_single_event( time(), 'cls_send_end_notices', array( $slug ) );
+		}
+		$args = array( 'saved' => 1 );
+		if ( $too_soon ) {
+			$args['too_soon'] = rawurlencode( implode( ', ', $too_soon ) );
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' ) ) );
 		exit;
 	}
 }

@@ -208,7 +208,8 @@ class CLS_Frontend {
 			echo '<tr><td>' . esc_html( $name ) . ( 'free' === $license['kind'] ? ' <small>(' . esc_html__( 'free', 'cielo-license-server' ) . ')</small>' : '' ) . '</td>';
 			echo '<td><code>' . esc_html( $license['key'] ) . '</code><br>';
 			self::account_button( $license['id'], 'resend', '', __( 'Email it to me', 'cielo-license-server' ) );
-			echo '</td><td>' . esc_html( $updates ) . '</td><td>';
+			$end = cls_updates_end_text( $product );
+			echo '</td><td>' . esc_html( $updates ) . ( $end ? '<br><strong>' . esc_html( $end ) . '</strong>' : '' ) . '</td><td>';
 			if ( ! $license['domains'] ) {
 				esc_html_e( 'Not active on any site', 'cielo-license-server' );
 			}

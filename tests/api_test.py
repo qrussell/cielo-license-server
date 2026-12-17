@@ -148,6 +148,39 @@ p = admin.get(SITE + '/wp-admin/post-new.php?post_type=cielo_license').text
 check('the admin license screen loads with a generated key', re.search(r'id="cielo_license_key" name="cielo_license_key" value="CIELO-[A-Z0-9]{20}"', p), '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('the settings page lists the products', 'acme/notebook' in p, '')
+check('the terms promise at least a year\'s notice', "at least one year" in requests.get(SITE + '/free/').text.replace('&#039;', "'"), '')
+
+# ---- Ending support needs a year's notice ----
+def save_end(date):
+    page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
+    nonce = re.search(r'name="cls_nonce" value="([^"]+)"', page).group(1)
+    data = {'action': 'cls_settings', 'cls_nonce': nonce, 'store_name': '', 'account_url': php("echo get_option('cls_account_url');"), 'news_text': '', 'terms_text': ''}
+    for i, m in enumerate(re.finditer(r'<tr>\s*((?:<td><input[^>]+></td>\s*)+)</tr>', page)):
+        for f, v in re.findall(r'name="products\[\d+\]\[(\w+)\]" value="([^"]*)"', m.group(1)):
+            data[f'products[{i}][{f}]'] = html.unescape(v)
+        if data.get(f'products[{i}][slug]') == 'notebook':
+            data[f'products[{i}][updates_end]'] = date
+    return admin.post(SITE + '/wp-admin/admin-post.php', data=data, allow_redirects=False).headers.get('Location', '')
+soon = php("echo gmdate('Y-m-d', time() + 200*86400);")
+later = php("echo gmdate('Y-m-d', time() + 400*86400);")
+loc = save_end(soon)
+check('an end of support less than a year away is refused', 'too_soon' in loc and php("echo cls_product('notebook')['updates_end'];") == '', loc)
+before = len(mails('pat@example.test'))
+loc = save_end(later)
+check('an end of support a year or more away is saved', 'too_soon' not in loc and php("echo cls_product('notebook')['updates_end'];") == later, loc)
+php("do_action('cls_send_end_notices', 'notebook');")
+check('every license holder is emailed the notice once', len([m for m in mails('pat@example.test')[before:] if 'Notice' in m['subject']]) == 1 and any('Notice' in m['subject'] for m in mails('sam@example.test')), '')
+php("do_action('cls_send_end_notices', 'notebook');")
+check('running it again sends no second notice', len([m for m in mails('pat@example.test')[before:] if 'Notice' in m['subject']]) == 1, '')
+api('activate', **dict(base, domain='shop.example'))
+code, r = api('verify', **dict(base, domain='shop.example'))
+check('the plugin is told the end date', r.get('updates_end') == later and 'will stop support' in r.get('notice', ''), r)
+check('My licenses shows the end date', 'will stop support' in pat.get(SITE + '/my-licenses/').text, '')
+loc = save_end(php("echo gmdate('Y-m-d', time() + 380*86400);"))
+check('moving the end earlier still needs a year\'s notice (380 days is fine)', 'too_soon' not in loc, loc)
+php("$p = get_option('cls_products'); $p['notebook']['updates_end'] = '2020-01-01'; update_option('cls_products', $p);")
+code, r = api('update', **dict(base, domain='shop.example'))
+check('after the end date the license still verifies but gets no downloads', r.get('status') == 'valid' and r.get('package') == '', r)
 
 log = ROOT + '/site/wp-content/debug.log'
 errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]
