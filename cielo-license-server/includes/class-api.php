@@ -65,6 +65,12 @@ class CLS_API {
 		if ( ! is_array( $p ) ) {
 			$p = $request->get_body_params();
 		}
+		cls_request_context(
+			array(
+				'plugin'  => isset( $p['plugin'] ) ? sanitize_key( (string) $p['plugin'] ) : '',
+				'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
+			)
+		);
 		return array(
 			'key'     => isset( $p['license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', (string) $p['license_key'] ) : '',
 			'email'   => isset( $p['email'] ) ? strtolower( sanitize_email( (string) $p['email'] ) ) : null,
@@ -359,6 +365,11 @@ function cls_remove_domain( $license_id, $domain, $how = 'deactivated' ) {
 	}
 	$domains = array_values( array_diff( $license['domains'], array( $domain ) ) );
 	update_post_meta( $license_id, '_license_domains', $domains );
+	$seen = cls_license_seen( $license_id );
+	if ( isset( $seen[ $domain ] ) ) {
+		unset( $seen[ $domain ] );
+		update_post_meta( $license_id, '_license_seen', $seen );
+	}
 	cls_log( $license_id, $how, $domain );
 	/**
 	 * Fires when a domain is freed from a license.

@@ -11,9 +11,10 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **Local and test sites** (localhost, .local, .test, .example, IP addresses) never use up the one site.
 - **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
 - **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.
+- **Active installations** (Licenses > Installations): licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called, so an old address can be retired once no site uses it.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key, last check per site, history), Licenses > Settings (products with Buy page, store name, My licenses page, news box text, product for older clients, visitor address behind a proxy, GitHub token).
 
-API: [docs/API.md](docs/API.md).
+API: [docs/API.md](docs/API.md). How it should work, with Quentin's decisions: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Setting it up on cielocloud.org
 
@@ -38,7 +39,7 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 
 ```bash
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
-python3 tests/api_test.py    # 74 checks: sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
+python3 tests/api_test.py    # 82 checks: sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 18 checks with WooCommerce: one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 ```
 

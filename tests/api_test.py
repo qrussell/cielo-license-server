@@ -248,6 +248,30 @@ p = admin.get(SITE + '/wp-admin/post.php?post=%s&action=edit' % lid_pat).text
 check('the license screen shows each site\'s last check and the history', 'Last check:' in p and 'History' in p and 'Activated' in p and 'Deactivated by the plugin' in p and 'Freed on My licenses' in p and 'local or test site' in p, '')
 check('the history keeps no IP addresses', '127.0.0.1' not in php("echo wp_json_encode(get_post_meta(%s,'_license_log',true));" % lid_pat), '')
 
+# ---- Active installations ----
+clear_limits()
+api('verify', **dict(base, domain='shop-site.com', version='1.4.0'))
+seen = json.loads(php("echo wp_json_encode(cls_license_seen(%s));" % lid_pat))
+e = seen.get('shop-site.com', {})
+check('a check-in records the plugin, its version and the server address called', e.get('plugin') == 'notebook' and e.get('version') == '1.4.0' and e.get('host') == 'localhost', seen)
+r = requests.post(API + 'verify', json=dict(base, domain='shop-site.com', version='1.5.0'), headers={'Host': 'licenses.localhost:8098'})
+e = json.loads(php("echo wp_json_encode(cls_license_seen(%s));" % lid_pat)).get('shop-site.com', {})
+check('calling the server on another address is recorded as that address', r.status_code == 200 and e.get('host') == 'licenses.localhost' and e.get('version') == '1.5.0', (r.status_code, e))
+php("$id = cls_create_license(array('plugin'=>'tracked','email'=>'old@example.test','kind'=>'manual')); update_post_meta($id,'_license_domains',array('old-site.com','dev.local','gone-site.com')); update_post_meta($id,'_license_seen',array('old-site.com'=>array('t'=>time()-10*86400,'plugin'=>'tracked','version'=>'1.0.0','host'=>'localhost'),'dev.local'=>array('t'=>time(),'plugin'=>'tracked','version'=>'1.5.0','host'=>'localhost'),'gone-site.com'=>array('t'=>time()-40*86400,'plugin'=>'tracked','version'=>'0.9.0','host'=>'localhost')));")
+stats = json.loads(php("echo wp_json_encode(cls_install_stats());"))
+st = stats.get('tracked', {})
+check('installations: 7 and 30 days, test sites apart, sites gone over 30 days left out', st.get('d7') == 0 and st.get('d30') == 1 and st.get('dev') == 1 and '0.9.0' not in st.get('versions', {}), st)
+nb = stats.get('notebook', {})
+check('installations by version and by server address', nb.get('versions', {}).get('1.5.0', 0) >= 1 and nb.get('hosts', {}).get('licenses.localhost') == 1 and st.get('versions', {}).get('1.0.0') == 1, stats)
+page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs').text
+check('Licenses > Installations shows each product\'s counts', 'Active installations' in page and 'Active in the last 7 days' in page and 'licenses.localhost: 1' in page and '1.5.0: 1' in page, '')
+check('subscribers cannot see Installations', pat.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs', allow_redirects=False).status_code in (302, 403) or 'Active installations' not in pat.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs').text, '')
+p = admin.get(SITE + '/wp-admin/post.php?post=%s&action=edit' % lid_pat).text
+check('the license screen shows each site\'s version and server address', 'version 1.5.0' in p and 'via licenses.localhost' in p, '')
+api('deactivate', **dict(base, domain='shop-site.com'))
+check('a freed site drops out of the installations', 'shop-site.com' not in php("echo wp_json_encode(cls_license_seen(%s));" % lid_pat), '')
+api('activate', **dict(base, domain='shop-site.com'))
+
 exp = json.loads(php("echo wp_json_encode(CLS_Privacy::export('pat@example.test'));"))
 flat = json.dumps(exp)
 check('Export Personal Data lists the person\'s licenses, sites and history', KEY in flat and 'shop-site.com' in flat and 'activated' in flat, flat[:300])

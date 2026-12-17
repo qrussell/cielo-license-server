@@ -568,24 +568,124 @@ function cls_license_log( $license_id ) {
 	return is_array( $log ) ? $log : array();
 }
 
-/** Records that a site checked in (at most once an hour per site, to save writes). */
+/**
+ * Details of the client request being answered (plugin and version it sent),
+ * set by the API so check-ins can be recorded.
+ *
+ * @param array|null $set Details to keep, or null to read them.
+ */
+function cls_request_context( $set = null ) {
+	static $context = array(
+		'plugin'  => '',
+		'version' => '',
+	);
+	if ( is_array( $set ) ) {
+		$context = array_merge( $context, $set );
+	}
+	return $context;
+}
+
+/** The address (host) this request came in on, such as cielocloud.org or licenses.cielocloud.org. */
+function cls_request_host() {
+	$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+	$host = strtolower( preg_replace( '/:\d+$/', '', $host ) );
+	return preg_match( '/^[a-z0-9.\-]{1,253}$/', $host ) ? $host : '';
+}
+
+/**
+ * Records that a site checked in: when, which plugin and version it runs, and
+ * which server address it called. Written at most once an hour per site unless
+ * something changed, to save database writes. No IP addresses are kept.
+ */
 function cls_mark_seen( $license_id, $domain ) {
 	if ( '' === $domain ) {
 		return;
 	}
-	$seen = get_post_meta( $license_id, '_license_seen', true );
-	$seen = is_array( $seen ) ? $seen : array();
-	if ( isset( $seen[ $domain ] ) && $seen[ $domain ] > time() - HOUR_IN_SECONDS ) {
-		return;
+	$context = cls_request_context();
+	$entry   = array(
+		't'       => time(),
+		'plugin'  => (string) $context['plugin'],
+		'version' => substr( (string) $context['version'], 0, 40 ),
+		'host'    => cls_request_host(),
+	);
+	$seen = cls_license_seen( $license_id );
+	if ( isset( $seen[ $domain ] ) ) {
+		$old = $seen[ $domain ];
+		if ( $old['t'] > time() - HOUR_IN_SECONDS && $old['plugin'] === $entry['plugin'] && $old['version'] === $entry['version'] && $old['host'] === $entry['host'] ) {
+			return;
+		}
 	}
-	$seen[ $domain ] = time();
+	$seen[ $domain ] = $entry;
 	update_post_meta( $license_id, '_license_seen', $seen );
 }
 
-/** When each site last checked in: domain => Unix time. */
+/** Each active site's last check-in: domain => { t, plugin, version, host }. */
 function cls_license_seen( $license_id ) {
 	$seen = get_post_meta( $license_id, '_license_seen', true );
-	return is_array( $seen ) ? $seen : array();
+	$out  = array();
+	foreach ( is_array( $seen ) ? $seen : array() as $domain => $entry ) {
+		$entry          = is_array( $entry ) ? $entry : array( 't' => (int) $entry );
+		$out[ $domain ] = array(
+			't'       => isset( $entry['t'] ) ? (int) $entry['t'] : 0,
+			'plugin'  => isset( $entry['plugin'] ) ? (string) $entry['plugin'] : '',
+			'version' => isset( $entry['version'] ) ? (string) $entry['version'] : '',
+			'host'    => isset( $entry['host'] ) ? (string) $entry['host'] : '',
+		);
+	}
+	return $out;
+}
+
+/**
+ * Active installations per product: sites that checked in within the last 7 and
+ * 30 days, by plugin version and by the server address they called. Counts only
+ * licensed sites (unlicensed copies never contact the server). Local and test
+ * sites are counted apart.
+ *
+ * @return array product slug => { d7, d30, dev, versions: [v => n], hosts: [h => n] } (versions and hosts over 30 days).
+ */
+function cls_install_stats() {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A report over every license; nothing to cache.
+	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish'", '_license_seen', 'cielo_license' ) );
+	$stats = array();
+	$now   = time();
+	foreach ( $rows as $row ) {
+		$license = cls_license( $row->post_id );
+		foreach ( cls_license_seen( $row->post_id ) as $domain => $entry ) {
+			if ( ! in_array( $domain, $license['domains'], true ) || $entry['t'] < $now - 30 * DAY_IN_SECONDS ) {
+				continue;
+			}
+			$slug = '' !== $entry['plugin'] ? $entry['plugin'] : $license['plugin'];
+			if ( ! isset( $stats[ $slug ] ) ) {
+				$stats[ $slug ] = array(
+					'd7'       => 0,
+					'd30'      => 0,
+					'dev'      => 0,
+					'versions' => array(),
+					'hosts'    => array(),
+				);
+			}
+			if ( cls_is_dev_domain( $domain ) ) {
+				++$stats[ $slug ]['dev'];
+				continue;
+			}
+			++$stats[ $slug ]['d30'];
+			if ( $entry['t'] >= $now - 7 * DAY_IN_SECONDS ) {
+				++$stats[ $slug ]['d7'];
+			}
+			$version = '' !== $entry['version'] ? $entry['version'] : '?';
+			$host    = '' !== $entry['host'] ? $entry['host'] : '?';
+			$stats[ $slug ]['versions'][ $version ] = ( isset( $stats[ $slug ]['versions'][ $version ] ) ? $stats[ $slug ]['versions'][ $version ] : 0 ) + 1;
+			$stats[ $slug ]['hosts'][ $host ]       = ( isset( $stats[ $slug ]['hosts'][ $host ] ) ? $stats[ $slug ]['hosts'][ $host ] : 0 ) + 1;
+		}
+	}
+	foreach ( $stats as &$product ) {
+		uksort( $product['versions'], function ( $a, $b ) {
+			return version_compare( $b, $a );
+		} );
+		arsort( $product['hosts'] );
+	}
+	return $stats;
 }
 
 /* ---------- Accounts ---------- */

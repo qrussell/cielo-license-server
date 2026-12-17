@@ -114,9 +114,17 @@ class CLS_Admin {
 						if ( cls_is_dev_domain( $domain ) ) {
 							echo ' ' . esc_html__( '(local or test site, not counted)', 'cielo-license-server' );
 						}
-						if ( isset( $seen[ $domain ] ) ) {
+						if ( isset( $seen[ $domain ] ) && $seen[ $domain ]['t'] ) {
 							/* translators: %s: time ago, such as "3 hours" */
-							echo ' ' . esc_html( sprintf( __( 'Last check: %s ago', 'cielo-license-server' ), human_time_diff( $seen[ $domain ] ) ) );
+							echo ' ' . esc_html( sprintf( __( 'Last check: %s ago', 'cielo-license-server' ), human_time_diff( $seen[ $domain ]['t'] ) ) );
+							if ( '' !== $seen[ $domain ]['version'] ) {
+								/* translators: %s: plugin version */
+								echo ' · ' . esc_html( sprintf( __( 'version %s', 'cielo-license-server' ), $seen[ $domain ]['version'] ) );
+							}
+							if ( '' !== $seen[ $domain ]['host'] ) {
+								/* translators: %s: server address, such as licenses.example.com */
+								echo ' · ' . esc_html( sprintf( __( 'via %s', 'cielo-license-server' ), $seen[ $domain ]['host'] ) );
+							}
 						}
 						?>
 						</span></label>
@@ -266,7 +274,47 @@ class CLS_Admin {
 	/* ---------- Licenses > Settings ---------- */
 
 	public static function menu() {
+		add_submenu_page( 'edit.php?post_type=cielo_license', __( 'Active installations', 'cielo-license-server' ), __( 'Installations', 'cielo-license-server' ), 'manage_options', 'cls-installs', array( __CLASS__, 'installs_page' ) );
 		add_submenu_page( 'edit.php?post_type=cielo_license', __( 'License settings', 'cielo-license-server' ), __( 'Settings', 'cielo-license-server' ), 'manage_options', 'cls-settings', array( __CLASS__, 'settings_page' ) );
+	}
+
+	/** Licenses > Installations: active sites per product, by version and by server address. */
+	public static function installs_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$stats    = cls_install_stats();
+		$products = cls_products();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Active installations', 'cielo-license-server' ); ?></h1>
+			<p><?php esc_html_e( 'Licensed sites that checked in recently (clients check about twice a day). Sites without a license never contact this server, so they are not counted. Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
+			<?php if ( ! $stats ) : ?>
+				<p><em><?php esc_html_e( 'No site has checked in during the last 30 days.', 'cielo-license-server' ); ?></em></p>
+			<?php endif; ?>
+			<?php foreach ( $stats as $slug => $row ) : ?>
+				<h2><?php echo esc_html( isset( $products[ $slug ] ) ? $products[ $slug ]['name'] : $slug ); ?></h2>
+				<table class="widefat striped cls-installs" style="max-width:720px">
+					<tbody>
+						<tr><th><?php esc_html_e( 'Active in the last 7 days', 'cielo-license-server' ); ?></th><td class="cls-d7"><?php echo esc_html( number_format_i18n( $row['d7'] ) ); ?></td></tr>
+						<tr><th><?php esc_html_e( 'Active in the last 30 days', 'cielo-license-server' ); ?></th><td class="cls-d30"><?php echo esc_html( number_format_i18n( $row['d30'] ) ); ?></td></tr>
+						<tr><th><?php esc_html_e( 'Local and test sites (30 days)', 'cielo-license-server' ); ?></th><td><?php echo esc_html( number_format_i18n( $row['dev'] ) ); ?></td></tr>
+						<tr><th><?php esc_html_e( 'By version', 'cielo-license-server' ); ?></th><td>
+						<?php foreach ( $row['versions'] as $version => $n ) : ?>
+							<div><?php echo esc_html( $version . ': ' . number_format_i18n( $n ) ); ?></div>
+						<?php endforeach; ?>
+						</td></tr>
+						<tr><th><?php esc_html_e( 'By server address', 'cielo-license-server' ); ?></th><td>
+						<?php foreach ( $row['hosts'] as $host => $n ) : ?>
+							<div><?php echo esc_html( $host . ': ' . number_format_i18n( $n ) ); ?></div>
+						<?php endforeach; ?>
+						<p class="description"><?php esc_html_e( 'The address each site called. When an old address has no sites left, it can be retired.', 'cielo-license-server' ); ?></p>
+						</td></tr>
+					</tbody>
+				</table>
+			<?php endforeach; ?>
+		</div>
+		<?php
 	}
 
 	public static function settings_page() {

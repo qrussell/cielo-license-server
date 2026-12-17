@@ -67,6 +67,10 @@ class CLS_Privacy {
 			foreach ( cls_license_log( $license['id'] ) as $entry ) {
 				$history[] = gmdate( 'Y-m-d H:i', (int) $entry['t'] ) . ' UTC ' . $entry['event'] . ( $entry['domain'] ? ' ' . $entry['domain'] : '' );
 			}
+			$checks = array();
+			foreach ( cls_license_seen( $license['id'] ) as $domain => $entry ) {
+				$checks[] = $domain . ': ' . gmdate( 'Y-m-d H:i', $entry['t'] ) . ' UTC' . ( $entry['version'] ? ' ' . $entry['plugin'] . ' ' . $entry['version'] : '' ) . ( $entry['host'] ? ' via ' . $entry['host'] : '' );
+			}
 			$items[] = array(
 				'group_id'    => 'cielo-licenses',
 				'group_label' => __( 'Licenses', 'cielo-license-server' ),
@@ -79,6 +83,7 @@ class CLS_Privacy {
 					array( 'name' => __( 'Status', 'cielo-license-server' ), 'value' => $license['status'] ),
 					array( 'name' => __( 'Updates', 'cielo-license-server' ), 'value' => cls_expiry_text( $license['expires'] ) ),
 					array( 'name' => __( 'Active on', 'cielo-license-server' ), 'value' => implode( ', ', $license['domains'] ) ),
+					array( 'name' => __( 'Last check per site', 'cielo-license-server' ), 'value' => implode( "\n", $checks ) ),
 					array( 'name' => __( 'History', 'cielo-license-server' ), 'value' => implode( "\n", $history ) ),
 				),
 			);

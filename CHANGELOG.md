@@ -13,6 +13,7 @@ Ready for launch on cielocloud.org and for paid sales.
 
 ### New
 - **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
+- **Active installations** (Licenses > Installations): licensed sites that checked in during the last 7 and 30 days, per plugin, by version and by the server address they called. Local and test sites counted apart.
 - **History on the license screen:** when each site last checked in, and every activation and freed site (no IP addresses kept).
 - **Privacy tools:** Tools > Export and Erase Personal Data cover licenses, sites, history and news consent; suggested privacy policy text.
 - **Guest buyers get an account** to manage their licenses, with a choose-password email.
@@ -22,7 +23,7 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
 
 ### Under the hood
-- CI: PHP lint on 7.4 and 8.4, the API tests (74 checks) and the new WooCommerce tests (18 checks).
+- CI: PHP lint on 7.4 and 8.4, the API tests (82 checks) and the new WooCommerce tests (18 checks).
 
 ## 1.1.0 (unreleased)
 
