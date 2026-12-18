@@ -41,6 +41,19 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
 
+## Get license (one click, 1.3.0)
+
+The client's **Get license** and **Buy a license** buttons. These calls are not signed: what they hand over is a key, which the client then activates with the usual signed `activate` call.
+
+| Call | Body | Answer |
+| --- | --- | --- |
+| `claim` (POST) | `email`, `domain`, `plugin`, `version`, `plan` (`free` by default; `paid` or a plan slug to buy), `return_url` (optional, kept only when on `domain`) | free: `pending` + `claim`, `token` (32 characters, only in this answer), `email`; the store emails a confirm link. Paid: `checkout` + `claim`, `token`, `checkout_url` (the WooCommerce checkout with the plan in the cart). Refusals: `wrong_plugin`, `invalid` (no domain), `email`, `free_closed` (+ `buy_url`), `site_has_license`, `no_checkout` (+ `buy_url`), `rate_limited` (HTTP 429) |
+| `claim/status` (POST) | `claim`, `token` | `pending` · `ready` + `license_key`, `email` · `expired` (unknown, wrong token or older than a day) |
+| `claim/verify` (GET) | `c`, `t` from the email | a page with a **Confirm** button; nothing happens on GET |
+| `claim/verify` (POST) | the Confirm button | makes (or finds) the free license; the link then stops working |
+
+Claims last 24 hours. Free claims: the free window must be open; 5 an hour per address and 3 a day per email (shared with the sign-up form), 5 a day per site; one free license per site (another email's free license active on the same non-test site gets `site_has_license`). Paid claims: the checkout link stores the claim in the WooCommerce session, the order keeps it (`_cls_claim`), and the first license the paid order makes for that product is handed over (action `cls_order_licenses`).
+
 ## Plans and what a license includes
 
 Every `valid` answer carries `plan` (the license's plan slug, such as `free`, `lifetime`, `yearly`) and `includes`: what the license unlocks, comma-separated, from `updates`, `templates`, `addons` (filter `cls_include_types` adds more). `update` gives a `package` only when `includes` has `updates`. A client unlocks templates or add-ons only from a signed answer that includes them; Phase 6 will serve those items only to licenses that include them.

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Get license: plugins can get their license with one click.
+
+### New
+- **Get license button in the plugin:** the site owner clicks Get license, confirms the email from the link the store sends, and the license turns on by itself. Nothing to copy or paste. The link opens a page with a Confirm button, so mail scanners can't confirm for anyone, and it works once, for 24 hours.
+- **One free license per site:** a site that already has a free license under another email is refused until it is deactivated or freed under My licenses. Local and test sites are not held to it. The sign-up form's limits apply too.
+- **Buy a license from the plugin:** opens your WooCommerce checkout with the plan in the cart and the email filled in; once the order is paid, the key comes back to the plugin by itself.
+- **Drop-in client:** Get license (on by default, `free_button`) and Buy a license (`buy_button`) in the License box; the key field moves under "Already have a key?".
+
+### Under the hood
+- New API calls `claim`, `claim/status` and `claim/verify` (docs/API.md); action `cls_order_licenses` when a paid order makes licenses. Tests: API 128 checks, WooCommerce 30, client 34.
+
 ## 1.2.0 (2026-12-18)
 
 Ready for launch on cielocloud.org and for paid sales.

@@ -930,6 +930,41 @@ function cls_expiry_text( $expires ) {
 	return sprintf( __( 'Updates through %s', 'cielo-license-server' ), date_i18n( get_option( 'date_format' ), strtotime( $expires . ' 12:00:00 UTC' ) ) );
 }
 
+/**
+ * The free license of an account for a product, made when there is none yet
+ * (one free license per person and product).
+ *
+ * @param string  $slug Product slug.
+ * @param WP_User $user The account.
+ * @return int License post id, or 0.
+ */
+function cls_free_license_for( $slug, $user ) {
+	foreach ( cls_user_licenses( $user ) as $license ) {
+		if ( $license['plugin'] === $slug && 'free' === $license['kind'] ) {
+			return (int) $license['id'];
+		}
+	}
+	$product   = cls_product( $slug );
+	$free_plan = cls_plan( $slug, 'free' );
+	if ( ! $product || ! $free_plan ) {
+		return 0;
+	}
+	$email = strtolower( $user->user_email );
+	return (int) cls_create_license(
+		array(
+			'plugin'      => $slug,
+			'email'       => $email,
+			'kind'        => 'free',
+			'plan'        => 'free',
+			'expires'     => cls_expiry_from_rule( $free_plan['term'] ),
+			'max_domains' => (int) $free_plan['max_domains'],
+			'owner'       => $user->ID,
+			/* translators: 1: email, 2: product name */
+			'title'       => sprintf( __( '%1$s (free %2$s)', 'cielo-license-server' ), $email, $product['name'] ),
+		)
+	);
+}
+
 /** Emails a license's key to its owner. */
 function cls_send_license_email( $license_id ) {
 	$license = cls_license( $license_id );

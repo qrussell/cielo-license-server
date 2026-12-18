@@ -132,6 +132,14 @@ class CLS_Woo {
 			if ( $ids ) {
 				wc_update_order_item_meta( $item_id, '_cielo_license_id', $ids[0] );
 				wc_update_order_item_meta( $item_id, '_cielo_license_ids', $ids );
+				/**
+				 * Fires when a paid order has made or renewed licenses for a product.
+				 *
+				 * @param WC_Order $order The order.
+				 * @param string   $slug  Product slug.
+				 * @param int[]    $ids   License ids.
+				 */
+				do_action( 'cls_order_licenses', $order, $slug, $ids );
 			}
 		}
 	}

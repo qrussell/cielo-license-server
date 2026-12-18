@@ -135,6 +135,19 @@ The page with `[cielo_license_signup product="acme-widgets"]` shows a form: emai
 
 Limits: 5 sign-ups an hour per address and 3 a day per email; a hidden honeypot field stops simple bots. Outside the free window the form says when it opens, or that it is closed with a link to the Buy page.
 
+### Get license, from inside the plugin
+
+With the drop-in client (1.3.0 and later) the License box has a **Get license** button, so nobody copies a key:
+
+1. The site owner checks the email (the site's admin email is filled in) and clicks **Get license**. The plugin sends the email and the site's address to the store.
+2. The store emails a link to that address. Opening it shows a **Confirm** button (a page, not an action, so mail scanners that open links confirm nothing). The link works once, for 24 hours.
+3. On Confirm the store makes the account and the free license the same way as the sign-up form (one per person and plugin; the same email again gets the same key) and emails the key for the record.
+4. The License box checks every few seconds and activates the key by itself with the usual signed `activate` call.
+
+Rules: the free window must be open; the sign-up form's limits apply (5 an hour per address, 3 a day per email) plus 5 a day per site; **one free license per site**: a site that already holds a free license for the plugin under another email is refused until it is deactivated or freed under My licenses (local and test sites excepted).
+
+**Buy a license** (turn it on with `'buy_button' => true`) opens the store's WooCommerce checkout with the plan in the cart and the license email filled in. When the order is paid, the License box picks up the key the same way. It sells the product's first plan with a WooCommerce product, or the plan named in `'buy_plan'`.
+
 ### WooCommerce
 
 Create a simple WooCommerce product, then put its id in the product row (the **paid** plan) or in a plan row. When an order is paid:
@@ -193,6 +206,7 @@ $acme_license = new Acme_License_Client(
 		'file'    => __FILE__,                  // Your main plugin file.
 		'name'    => 'Acme Widgets',
 		'get_url' => 'https://store.example.com/acme-widgets/license/', // Your sign-up or shop page.
+		'buy_button' => true,                    // Optional: Buy a license (WooCommerce checkout).
 	)
 );
 ```
@@ -209,7 +223,7 @@ On your settings page, for administrators:
 $acme_license->render_box();
 ```
 
-It shows the status, the email and key fields with **Activate**, then **Check now** and **Deactivate on this site** once active, plus any end-of-support notice from the store. Activating sends the email, the key and the site's domain; the box says so.
+It shows the status, **Get license** (and **Buy a license** when turned on; see "Get license, from inside the plugin" above), the email and key fields with **Activate** under *Already have a key?*, then **Check now** and **Deactivate on this site** once active, plus any end-of-support notice from the store. Activating sends the email, the key and the site's domain; Get license sends the email and the domain; the box says so. Set `'free_button' => false` for a plugin without free licenses.
 
 To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates".
 
@@ -223,7 +237,7 @@ $acme_license->deactivate();
 
 ### Step 5: say what it sends
 
-In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version), when (on Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
+In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
 
 ### Client rules
 

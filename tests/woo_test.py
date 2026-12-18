@@ -131,6 +131,22 @@ code, r = api('activate', license_key=k_life[0], email='plans@example.test', dom
 code, r = api('update', license_key=k_life[0], email='plans@example.test', domain='life-site.com', plugin='pro')
 check('the lifetime plan includes updates and gets the download', r.get('includes') == 'updates' and '/download' in r.get('package', ''), r)
 
+# ---- Buy a license from the plugin (Get license, paid) ----
+php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
+code, r = api('claim', email='buyer-gl@example.test', domain='buy-site.com', plugin='pro', plan='paid', version='1.0.0', return_url='https://buy-site.com/wp-admin/')
+check('Buy a license answers the checkout address with the product in the cart', r.get('status') == 'checkout' and ('add-to-cart=%s' % PID) in r.get('checkout_url', '') and 'cls_claim=' + r.get('claim', '-') in r.get('checkout_url', ''), r)
+BC = r
+s = requests.Session()
+s.get(BC.get('checkout_url', SITE))
+check('opening the checkout link keeps the request in the shopper\'s session', php("global $wpdb; echo (int) $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix}woocommerce_sessions WHERE session_value LIKE '%%%s%%'\");" % BC.get('claim', '-')) == '1', '')
+code, r = api('claim/status', claim=BC.get('claim'), token=BC.get('token'))
+check('the plugin waits while the order is not paid', r.get('status') == 'pending', r)
+oid = php("""$o = wc_create_order(); $o->add_product(wc_get_product(%s), 1); $o->set_billing_email('buyer-gl@example.test'); $o->update_meta_data('_cls_claim', '%s'); $o->calculate_totals(); $o->save(); $o->payment_complete(); echo $o->get_id();""" % (PID, BC.get('claim')))
+code, r = api('claim/status', claim=BC.get('claim'), token=BC.get('token'))
+check('once paid, the plugin gets the order\'s key and email', r.get('status') == 'ready' and r.get('license_key') == keys_of(oid)[0] and r.get('email') == 'buyer-gl@example.test', (r, keys_of(oid)))
+code, r = api('claim', email='x@example.test', domain='buy-site.com', plugin='notebook', plan='paid')
+check('Buy for a product not sold in WooCommerce says no_checkout', r.get('status') == 'no_checkout', r)
+
 log = ROOT + '/site/wp-content/debug.log'
 errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]
 check('no PHP errors, warnings or notices from the plugin', not errs, errs[:5])

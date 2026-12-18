@@ -1,4 +1,4 @@
-"""Cielo License Server checks: free sign-up, the client API (activate, deactivate, verify,
+"""Cielo License Server checks: free sign-up, Get license (one click), the client API (activate, deactivate, verify,
 update, download), one site at a time, older clients, My licenses. Run after setup-site.sh."""
 import html, json, os, re, subprocess, sys, requests
 
@@ -360,6 +360,66 @@ check('Erase removes the email, owner and sites from the license, and the news c
 code, r = api('verify', license_key=SAM, email='sam@example.test', domain='c-site.com', plugin='notebook')
 check('an erased license can no longer be used', r.get('status') == 'email_mismatch', r)
 check('the privacy policy guide mentions licenses', 'Cielo License Server' in admin.get(SITE + '/wp-admin/options-privacy.php?tab=policyguide').text, '')
+
+# ---- Get license (one click from the plugin) ----
+php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
+def claim(**body):
+    return api('claim', **dict(dict(email='gl@example.test', domain='getlicense-site.com', plugin='notebook', version='1.0.0'), **body))
+def verify_link(email):
+    m = [x for x in mails(email) if 'Confirm your email' in x['subject']]
+    k = re.search(r'(http\S+/claim/verify\S+)', m[-1]['message']) if m else None
+    return k.group(1) if k else None
+code, r = claim(plugin='unknown-plugin')
+check('Get license for a plugin the store does not sell is refused', r.get('status') == 'wrong_plugin', r)
+code, r = claim(email='not-an-email')
+check('Get license needs a valid email', r.get('status') == 'email', r)
+code, r = claim(plugin='later')
+check('Get license before the free window opens says free_closed', r.get('status') == 'free_closed', r)
+code, r = claim(return_url='https://evil.example.com/steal')
+check('Get license answers pending with a claim and a token', r.get('status') == 'pending' and r.get('claim') and len(r.get('token', '')) == 32, r)
+check('a way back on another site is dropped', php("echo get_transient('cls_claim_%s')['return'];" % r.get('claim')) == '', '')
+CL = r
+link = verify_link('gl@example.test')
+check('a confirm link is emailed to that address', link and CL['token'] not in link, mails('gl@example.test'))
+check('nothing is made before the link is confirmed (no account, no license)', php("echo get_user_by('email','gl@example.test') ? 'user' : 'none';") == 'none', '')
+code, r = api('claim/status', claim=CL['claim'], token=CL['token'])
+check('the plugin sees pending while the email is not confirmed', r.get('status') == 'pending' and 'license_key' not in r, r)
+code, r = api('claim/status', claim=CL['claim'], token='x' * 32)
+check('a wrong token gets nothing', r.get('status') == 'expired' and 'license_key' not in r, r)
+g = requests.get(link)
+check('opening the link shows a Confirm button and confirms nothing (mail scanners)', 'name="t"' in g.text and 'Confirm' in g.text and api('claim/status', claim=CL['claim'], token=CL['token'])[1].get('status') == 'pending', g.text[:300])
+g = requests.get(link.replace('t=', 't=x'))
+check('a changed link is refused', 'run out' in g.text, g.text[:300])
+q = dict(x.split('=', 1) for x in link.split('?', 1)[1].split('&'))
+g = requests.post(link.split('?')[0], data=q)
+check('Confirm says the license turns on by itself', 'Email confirmed' in g.text, g.text[:300])
+code, r = api('claim/status', claim=CL['claim'], token=CL['token'])
+GLKEY = r.get('license_key')
+check('then the plugin gets the key and email', r.get('status') == 'ready' and GLKEY and r.get('email') == 'gl@example.test', r)
+L = json.loads(php("echo wp_json_encode(cls_license(cls_find_license('%s')));" % GLKEY)) if GLKEY else {}
+check('the license is free, owned by a new subscriber account for that email', L.get('kind') == 'free' and L.get('plan') == 'free' and L.get('owner') and php("echo implode(',', get_user_by('email','gl@example.test')->roles);") == 'subscriber', L)
+check('the key is emailed too, for the record', key_from_mail('gl@example.test') == GLKEY, '')
+g = requests.post(link.split('?')[0], data=q)
+check('the link works once', 'run out' in g.text, g.text[:300])
+code, r = api('activate', license_key=GLKEY, email='gl@example.test', domain='getlicense-site.com', plugin='notebook')
+check('the key activates on the site with the usual signed answer', r.get('status') == 'valid' and r.get('signature'), r)
+code, r = claim(email='other-gl@example.test')
+check('one free license per site: another email on the same site is refused', r.get('status') == 'site_has_license', r)
+code, r = claim(email='other-gl@example.test', domain='localhost:8080')
+check('local and test sites are not held to one free license', r.get('status') == 'pending', r)
+code, r = claim()
+q2 = dict(x.split('=', 1) for x in verify_link('gl@example.test').split('?', 1)[1].split('&'))
+requests.post(link.split('?')[0], data=q2)
+check('the same email again gets the same free license (no second one)', api('claim/status', claim=r.get('claim'), token=r.get('token'))[1].get('license_key') == GLKEY, '')
+php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
+codes = [claim(email='rl%d@example.test' % i, domain='rl-site%d.com' % i)[1].get('status') for i in range(6)]
+check('Get license keeps the sign-up limit: 5 an hour from one address', codes[:5] == ['pending'] * 5 and codes[5] == 'rate_limited', codes)
+php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
+code, r = claim(plan='paid', domain='buy-site.com')
+check('without WooCommerce selling a plan, Buy answers no_checkout', r.get('status') in ('no_checkout',), r)
+php("delete_transient('cls_claim_%s'); " % CL['claim'])
+code, r = api('claim/status', claim=CL['claim'], token=CL['token'])
+check('a claim that has run out says expired', r.get('status') == 'expired', r)
 
 php("$p = get_option('cls_products'); $p['notebook']['free_until'] = '2020-12-31'; $p['notebook']['buy_url'] = 'https://store.example.com/buy-notebook/'; update_option('cls_products', $p);")
 page = requests.get(SITE + '/free/').text

@@ -21,6 +21,8 @@
  *             'file'    => __FILE__,                // Your main plugin file.
  *             'name'    => 'Acme Widgets',
  *             'get_url' => 'https://store.example.com/acme-widgets/license/',
+ *             // Optional: a "Buy a license" button that opens the store's checkout.
+ *             'buy_button' => true,
  *         )
  *     );
  *
@@ -44,6 +46,11 @@
  *   Only the update download needs a valid license.
  * - Treats a copy of the site on another domain as unlicensed until it is
  *   activated there.
+ * - Get license: one click asks the server for a free license for this site.
+ *   The server emails a confirm link; once the owner confirms, the box picks up
+ *   the key by itself and activates it. "Buy a license" (optional) opens the
+ *   store's checkout and picks up the key the same way once the order is paid.
+ *   Both need Cielo License Server 1.3.0 or later.
  *
  * Also replace the text domain "cielo-license-client" with your own.
  *
@@ -68,7 +75,10 @@ class Cielo_License_Client {
 	/** After this long without a good answer, the License box shows a notice. */
 	const GRACE = 30 * DAY_IN_SECONDS;
 
-	/** @var array Settings: servers, public_keys, product, file, name, get_url, option. */
+	/** How long a Get license request waits for the email link or the payment. */
+	const CLAIM_TTL = DAY_IN_SECONDS;
+
+	/** @var array Settings: servers, public_keys, product, file, name, get_url, option, free_button, buy_button, buy_plan. */
 	protected $args;
 
 	/** @var string plugin-folder/plugin-file.php */
@@ -87,6 +97,12 @@ class Cielo_License_Client {
 	 *     @type string $name    The plugin's name, for messages.
 	 *     @type string $get_url Where people get a key (your sign-up or shop page). Optional.
 	 *     @type string $option  Option name for the saved license. Default "<product>_license".
+	 *     @type bool   $free_button Show "Get a free license" (default true). Turn it off for
+	 *                               products without free licenses.
+	 *     @type bool   $buy_button  Show "Buy a license", which opens the store's checkout
+	 *                               (default false; needs WooCommerce on the store).
+	 *     @type string $buy_plan    The plan "Buy a license" sells (default "paid": the
+	 *                               product's first plan sold in WooCommerce).
 	 * }
 	 */
 	public function __construct( array $args ) {
@@ -101,6 +117,9 @@ class Cielo_License_Client {
 				'name'    => '',
 				'get_url' => '',
 				'option'  => '',
+				'free_button' => true,
+				'buy_button'  => false,
+				'buy_plan'    => 'paid',
 			)
 		);
 		$this->args['product'] = sanitize_key( $this->args['product'] );
@@ -119,6 +138,7 @@ class Cielo_License_Client {
 		add_filter( 'upgrader_pre_download', array( $this, 'download_package' ), 10, 4 );
 		add_action( 'in_plugin_update_message-' . $this->basename, array( $this, 'update_message' ), 10, 2 );
 		add_action( 'admin_post_' . $this->args['option'], array( $this, 'handle_form' ) );
+		add_action( 'wp_ajax_' . $this->args['option'] . '_poll', array( $this, 'ajax_poll' ) );
 	}
 
 	/* ---------- The saved license ---------- */
@@ -129,7 +149,8 @@ class Cielo_License_Client {
 	 * (time of the last answer), ok (time of the last signed answer), notice (an
 	 * announced end of support), new_version, plan (the license's plan slug, such
 	 * as free, lifetime or yearly) and includes (what it unlocks: updates,
-	 * templates, addons).
+	 * templates, addons). While a Get license request waits, claim holds it:
+	 * id, token, kind (free or buy), email, at.
 	 */
 	public function get() {
 		$saved = get_option( $this->args['option'], array() );
@@ -147,6 +168,7 @@ class Cielo_License_Client {
 				'new_version' => '',
 				'plan'        => '',
 				'includes'    => array(),
+				'claim'       => array(),
 			)
 		);
 	}
@@ -370,6 +392,157 @@ class Cielo_License_Client {
 		return $data;
 	}
 
+	/* ---------- Get license (one click) ---------- */
+
+	/**
+	 * Posts to the server without a signature check, trying each address in turn
+	 * while one can't be reached. For the Get license calls only: what they give
+	 * back (a key) is checked by the signed activate call that follows.
+	 *
+	 * @return array|WP_Error
+	 */
+	protected function post( $path, array $body ) {
+		foreach ( $this->servers() as $server ) {
+			$response = wp_remote_post(
+				$server . $path,
+				array(
+					'timeout' => 15,
+					'headers' => array(
+						'Content-Type' => 'application/json',
+						'Accept'       => 'application/json',
+					),
+					'body'    => wp_json_encode( $body ),
+				)
+			);
+			if ( is_wp_error( $response ) || (int) wp_remote_retrieve_response_code( $response ) >= 500 ) {
+				continue;
+			}
+			$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+			if ( ! is_array( $data ) || empty( $data['status'] ) ) {
+				continue;
+			}
+			if ( 'rate_limited' === $data['status'] ) {
+				return new WP_Error( 'license_rate_limited', __( 'Too many requests just now. Please try again later.', 'cielo-license-client' ) );
+			}
+			return $data;
+		}
+		return new WP_Error( 'license_server', __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) );
+	}
+
+	/**
+	 * Asks the server for a license for this site: "free" (the server emails a
+	 * confirm link to $email) or "buy" (answers a checkout address). The request
+	 * is saved and picked up by poll_claim().
+	 *
+	 * @param string $kind       free or buy.
+	 * @param string $email      Where the confirm link goes (free), or the checkout's email (buy).
+	 * @param string $return_url Where the store's pages link back to (this settings page).
+	 * @return array|WP_Error The server's answer: status pending (+ email) or checkout (+ checkout_url).
+	 */
+	public function claim( $kind, $email, $return_url = '' ) {
+		$email = strtolower( sanitize_email( (string) $email ) );
+		if ( 'free' === $kind && ! is_email( $email ) ) {
+			return new WP_Error( 'license_input', __( 'Enter the email address the license should go to.', 'cielo-license-client' ) );
+		}
+		$data = $this->post(
+			'claim',
+			array(
+				'email'      => $email,
+				'domain'     => $this->site(),
+				'plugin'     => $this->args['product'],
+				'version'    => $this->version(),
+				'plan'       => 'buy' === $kind ? $this->args['buy_plan'] : 'free',
+				'return_url' => $return_url,
+			)
+		);
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		if ( ! in_array( $data['status'], array( 'pending', 'checkout' ), true ) || empty( $data['claim'] ) || empty( $data['token'] ) ) {
+			return new WP_Error( 'license_' . sanitize_key( (string) $data['status'] ), ! empty( $data['error'] ) ? sanitize_text_field( (string) $data['error'] ) : $this->status_text( 'unreachable' ) );
+		}
+		if ( 'checkout' === $data['status'] && ! wp_http_validate_url( isset( $data['checkout_url'] ) ? (string) $data['checkout_url'] : '' ) ) {
+			return new WP_Error( 'license_server', $this->status_text( 'unreachable' ) );
+		}
+		$license          = $this->get();
+		$license['claim'] = array(
+			'id'    => sanitize_key( (string) $data['claim'] ),
+			'token' => preg_replace( '/[^A-Za-z0-9]/', '', (string) $data['token'] ),
+			'kind'  => 'buy' === $kind ? 'buy' : 'free',
+			'email' => $email,
+			'at'    => time(),
+		);
+		$this->save( $license );
+		return $data;
+	}
+
+	/** The waiting Get license request, or null. Forgets one older than a day. */
+	public function pending_claim() {
+		$claim = $this->get()['claim'];
+		if ( ! is_array( $claim ) || empty( $claim['id'] ) ) {
+			return null;
+		}
+		if ( time() - (int) $claim['at'] > self::CLAIM_TTL ) {
+			$this->forget_claim();
+			return null;
+		}
+		return $claim;
+	}
+
+	/** Forgets the waiting Get license request. */
+	public function forget_claim() {
+		$license          = $this->get();
+		$license['claim'] = array();
+		$this->save( $license );
+	}
+
+	/**
+	 * Asks the server whether the waiting request has its license yet; when it
+	 * has, activates it here (a signed activate call, as if typed in).
+	 *
+	 * @return string|WP_Error none (nothing waiting), pending, active, or an error
+	 *                         (the request is forgotten unless the server could not be reached).
+	 */
+	public function poll_claim() {
+		$claim = $this->pending_claim();
+		if ( ! $claim ) {
+			return 'none';
+		}
+		$data = $this->post(
+			'claim/status',
+			array(
+				'claim' => $claim['id'],
+				'token' => $claim['token'],
+			)
+		);
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		if ( 'pending' === $data['status'] ) {
+			return 'pending';
+		}
+		$this->forget_claim();
+		if ( 'ready' !== $data['status'] || empty( $data['license_key'] ) || empty( $data['email'] ) ) {
+			return new WP_Error( 'license_claim', __( 'The request ran out before it was confirmed. Click Get license again.', 'cielo-license-client' ) );
+		}
+		$result = $this->activate( (string) $data['email'], (string) $data['license_key'] );
+		return is_wp_error( $result ) ? $result : 'active';
+	}
+
+	/** The License box's check while it waits (admin-ajax, every few seconds). */
+	public function ajax_poll() {
+		if ( ! current_user_can( 'manage_options' ) || ! check_ajax_referer( $this->args['option'] . '_poll', 'nonce', false ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		$result = $this->poll_claim();
+		wp_send_json_success(
+			array(
+				'status'  => is_wp_error( $result ) ? 'error' : $result,
+				'message' => is_wp_error( $result ) ? $result->get_error_message() : '',
+			)
+		);
+	}
+
 	/* ---------- WordPress updates ---------- */
 
 	/**
@@ -489,9 +662,11 @@ class Cielo_License_Client {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+		$id      = $this->args['option'];
+		$polled  = $this->pending_claim() ? $this->poll_claim() : 'none';
 		$license = $this->get();
 		$active  = $this->is_active();
-		$id      = $this->args['option'];
+		$claim   = $this->pending_claim();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a notice after a redirect.
 		$message = isset( $_GET[ $id . '_msg' ] ) ? sanitize_text_field( wp_unslash( $_GET[ $id . '_msg' ] ) ) : '';
 		?>
@@ -499,6 +674,11 @@ class Cielo_License_Client {
 			<h2 class="title"><?php esc_html_e( 'License', 'cielo-license-client' ); ?></h2>
 			<?php if ( '' !== $message ) : ?>
 				<div class="notice notice-info inline"><p><?php echo esc_html( $message ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( is_wp_error( $polled ) ) : ?>
+				<div class="notice notice-error inline"><p><?php echo esc_html( $polled->get_error_message() ); ?></p></div>
+			<?php elseif ( 'active' === $polled ) : ?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'License activated. This site now gets updates.', 'cielo-license-client' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( '' !== $license['key'] && $license['ok'] && time() - (int) $license['ok'] > self::GRACE ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'The license server has not answered for more than 30 days. The plugin keeps working; updates resume once it answers again.', 'cielo-license-client' ); ?></p></div>
@@ -518,9 +698,61 @@ class Cielo_License_Client {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>">
 				<?php wp_nonce_field( $id, $id . '_nonce' ); ?>
-				<?php if ( '' === $license['key'] || ! $active ) : ?>
-					<p><label><?php esc_html_e( 'License email', 'cielo-license-client' ); ?><br><input type="email" name="license_email" class="regular-text" value="<?php echo esc_attr( $license['email'] ); ?>" required></label></p>
-					<p><label><?php esc_html_e( 'License key', 'cielo-license-client' ); ?><br><input type="text" name="license_key" class="regular-text code" autocomplete="off" required></label></p>
+				<?php if ( $claim && ! $active ) : ?>
+					<p id="<?php echo esc_attr( $id ); ?>_waiting"><span class="spinner is-active" style="float:none;margin:0 6px 0 0"></span>
+						<?php
+						if ( 'buy' === $claim['kind'] ) {
+							esc_html_e( 'Waiting for your order. Finish the purchase in the store\'s checkout; the license turns on here by itself once it is paid.', 'cielo-license-client' );
+						} else {
+							/* translators: %s: email address */
+							echo esc_html( sprintf( __( 'We emailed a link to %s. Open it and click Confirm; the license turns on here by itself.', 'cielo-license-client' ), $claim['email'] ) );
+						}
+						?>
+					</p>
+					<p>
+						<button class="button" name="do" value="check_claim"><?php esc_html_e( 'Check now', 'cielo-license-client' ); ?></button>
+						<button class="button-link" name="do" value="cancel_claim"><?php esc_html_e( 'Cancel', 'cielo-license-client' ); ?></button>
+					</p>
+					<script>
+					( function () {
+						var tries = 0, form = new FormData();
+						form.append( 'action', <?php echo wp_json_encode( $id . '_poll' ); ?> );
+						form.append( 'nonce', <?php echo wp_json_encode( wp_create_nonce( $id . '_poll' ) ); ?> );
+						function poll() {
+							if ( ++tries > 360 ) { return; } // About half an hour; Check now still works.
+							fetch( <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, { method: 'POST', body: form, credentials: 'same-origin' } )
+								.then( function ( r ) { return r.json(); } )
+								.then( function ( r ) {
+									if ( r && r.data && 'pending' !== r.data.status ) { window.location.reload(); } else { setTimeout( poll, 5000 ); }
+								} )
+								.catch( function () { setTimeout( poll, 15000 ); } );
+						}
+						setTimeout( poll, 5000 );
+					} )();
+					</script>
+				<?php elseif ( '' === $license['key'] || ! $active ) : ?>
+					<?php if ( $this->args['free_button'] || $this->args['buy_button'] ) : ?>
+						<?php if ( $this->args['free_button'] ) : ?>
+							<p><label><?php esc_html_e( 'Email for the license', 'cielo-license-client' ); ?><br><input type="email" name="claim_email" class="regular-text" value="<?php echo esc_attr( '' !== $license['email'] ? $license['email'] : get_option( 'admin_email' ) ); ?>"></label></p>
+						<?php endif; ?>
+						<p>
+							<?php if ( $this->args['free_button'] ) : ?>
+								<button class="button button-primary" name="do" value="get_free"><?php esc_html_e( 'Get license', 'cielo-license-client' ); ?></button>
+							<?php endif; ?>
+							<?php if ( $this->args['buy_button'] ) : ?>
+								<button class="button<?php echo $this->args['free_button'] ? '' : ' button-primary'; ?>" name="do" value="buy"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></button>
+							<?php endif; ?>
+						</p>
+						<p class="description">
+							<?php
+							/* translators: %s: this site's domain */
+							echo esc_html( sprintf( __( 'Sends the email and this site\'s address (%s) to the license server. You get an email with a link to confirm; nothing else to copy or paste.', 'cielo-license-client' ), $this->site() ) );
+							?>
+						</p>
+						<details style="margin:1em 0"><summary><?php esc_html_e( 'Already have a key?', 'cielo-license-client' ); ?></summary>
+					<?php endif; ?>
+					<p><label><?php esc_html_e( 'License email', 'cielo-license-client' ); ?><br><input type="email" name="license_email" class="regular-text" value="<?php echo esc_attr( $license['email'] ); ?>"></label></p>
+					<p><label><?php esc_html_e( 'License key', 'cielo-license-client' ); ?><br><input type="text" name="license_key" class="regular-text code" autocomplete="off"></label></p>
 					<p class="description">
 						<?php
 						/* translators: %s: this site's domain */
@@ -530,7 +762,10 @@ class Cielo_License_Client {
 						}
 						?>
 					</p>
-					<button class="button button-primary" name="do" value="activate"><?php esc_html_e( 'Activate', 'cielo-license-client' ); ?></button>
+					<button class="button<?php echo ( $this->args['free_button'] || $this->args['buy_button'] ) ? '' : ' button-primary'; ?>" name="do" value="activate"><?php esc_html_e( 'Activate', 'cielo-license-client' ); ?></button>
+					<?php if ( $this->args['free_button'] || $this->args['buy_button'] ) : ?>
+						</details>
+					<?php endif; ?>
 				<?php else : ?>
 					<button class="button" name="do" value="check"><?php esc_html_e( 'Check now', 'cielo-license-client' ); ?></button>
 					<button class="button" name="do" value="deactivate"><?php esc_html_e( 'Deactivate on this site', 'cielo-license-client' ); ?></button>
@@ -547,8 +782,27 @@ class Cielo_License_Client {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'cielo-license-client' ), 403 );
 		}
 		check_admin_referer( $id, $id . '_nonce' );
-		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
-		if ( 'activate' === $do ) {
+		$do   = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		$back = wp_get_referer() ? wp_get_referer() : admin_url();
+		if ( 'get_free' === $do || 'buy' === $do ) {
+			$result = $this->claim(
+				'buy' === $do ? 'buy' : 'free',
+				isset( $_POST['claim_email'] ) ? sanitize_email( wp_unslash( $_POST['claim_email'] ) ) : get_option( 'admin_email' ),
+				remove_query_arg( $id . '_msg', $back )
+			);
+			if ( ! is_wp_error( $result ) && 'checkout' === $result['status'] ) {
+				// The store's checkout, on another site: the address came from the license server.
+				wp_redirect( esc_url_raw( (string) $result['checkout_url'] ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The store is another site by design.
+				exit;
+			}
+			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Check your email and click the link in it.', 'cielo-license-client' );
+		} elseif ( 'check_claim' === $do ) {
+			$result  = $this->poll_claim();
+			$message = is_wp_error( $result ) ? $result->get_error_message() : ( 'active' === $result ? __( 'License activated. This site now gets updates.', 'cielo-license-client' ) : __( 'Not confirmed yet.', 'cielo-license-client' ) );
+		} elseif ( 'cancel_claim' === $do ) {
+			$this->forget_claim();
+			$message = __( 'Request cancelled.', 'cielo-license-client' );
+		} elseif ( 'activate' === $do ) {
 			$result = $this->activate(
 				isset( $_POST['license_email'] ) ? sanitize_email( wp_unslash( $_POST['license_email'] ) ) : '',
 				isset( $_POST['license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['license_key'] ) ) : ''
@@ -562,7 +816,6 @@ class Cielo_License_Client {
 			$message = null === $data ? __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) : $this->status_text( $data['status'], $data );
 			delete_site_transient( 'update_plugins' );
 		}
-		$back = wp_get_referer() ? wp_get_referer() : admin_url();
 		wp_safe_redirect( add_query_arg( $id . '_msg', rawurlencode( $message ), remove_query_arg( $id . '_msg', $back ) ) . '#' . $id );
 		exit;
 	}
