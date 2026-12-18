@@ -327,6 +327,29 @@ check('My licenses shows each license\'s plan and what it includes', '(Free)' in
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings has a Plans table', 'name="plans[0][plan]"' in p and 'Includes' in p, '')
 
+# ---- Licenses > Setup ----
+page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-setup').text
+check('Setup lists the go-live steps with their status', 'Set up the license server' in page and 'Give the license API its own address' in page and 'cls-done' in page and 'cls-todo' in page, '')
+check('Setup shows the public key with a Copy button', pk['public_key'] in page and 'cls-copy-key' in page, '')
+def setup_post(action):
+    page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-setup').text
+    m = re.search(r'name="action" value="%s">\s*<input type="hidden" id="cls_nonce" name="cls_nonce" value="([^"]+)"' % action, page)
+    return admin.post(SITE + '/wp-admin/admin-post.php', data={'action': action, 'cls_nonce': m.group(1) if m else ''}, allow_redirects=False)
+r = setup_post('cls_backup_key')
+secret = php("echo get_option('cls_signing_secret');")
+check('the key backup downloads the secret as a wp-config line, and is recorded', r.status_code == 200 and "define( 'CLS_SIGNING_SECRET', '%s' );" % secret in r.text and 'attachment' in r.headers.get('Content-Disposition', '') and php("echo get_option('cls_key_backup_at') ? 'y' : 'n';") == 'y', (r.status_code, r.text[:200]))
+r = setup_post('cls_backup_licenses')
+b = r.json() if r.headers.get('Content-Type', '').startswith('application/json') else {}
+check('the licenses backup has every license and the settings, without the signing key', KEY in r.text and len(b.get('licenses', [])) >= 3 and 'cls_products' in b.get('settings', {}) and secret not in r.text, r.text[:200])
+check('backups need an administrator', pat.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_backup_key', 'cls_nonce': 'x'}, allow_redirects=False).status_code in (302, 403) or 'CLS_SIGNING_SECRET' not in pat.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_backup_key', 'cls_nonce': 'x'}).text, '')
+php("define('CLS_SIGNING_SECRET', get_option('cls_signing_secret')); echo CLS_Signing::key_id();")
+check('a key restored into wp-config.php gives the same public key', php("define('CLS_SIGNING_SECRET', get_option('cls_signing_secret')); delete_option('cls_signing_secret'); $k = CLS_Signing::public_key(); update_option('cls_signing_secret', CLS_SIGNING_SECRET); echo $k;") == pk['public_key'], '')
+r = setup_post('cls_check_address')
+check('Check the address confirms the API answers with this server\'s key', 'cls_done=address_ok' in r.headers.get('Location', ''), r.headers.get('Location'))
+before = len(mails('admin@example.test'))
+r = setup_post('cls_test_email')
+check('Send me a test email sends one', len(mails('admin@example.test')) == before + 1, '')
+
 exp = json.loads(php("echo wp_json_encode(CLS_Privacy::export('pat@example.test'));"))
 flat = json.dumps(exp)
 check('Export Personal Data lists the person\'s licenses, sites and history', KEY in flat and 'shop-site.com' in flat and 'activated' in flat, flat[:300])
