@@ -95,6 +95,16 @@ Client rules (as in Professional Notebook's `includes/license.php`):
 
 5. **If the server's address changes** (plan decisions 6 to 10, accepted 2026-12-17): a dedicated address, `licenses.cielocloud.org` (setting: License API address); clients take the address from a constant or filter with fallback addresses; every answer is signed (Ed25519) and clients check it with a public key built in, plus the zip's SHA-256; clients keep the last good answer for 30 days offline and never switch features off; site moves as in section 2. The address and the public key must be in each client before it ships licensing. Client rules: [API.md](API.md).
 
+## 8a. Planned: licensed templates and add-ons (Phase 6, approved 2026-12-18, not built)
+
+Premium material lives on the server and downloads only to a licensed site, so a copy with the license code removed still lacks it. Plan: https://claude.ai/artifact/MAeoTvzG9E9Vz8n88cbz4Z (section "Licensed templates and add-ons").
+
+- **Items** (Licenses > Library): product, kind (`template`: data such as JSON, never PHP; `addon`: a zip the plugin installs; `content`: presets that keep arriving), slug, version, title, needed plugin version, file; the server records SHA-256 and size.
+- **Storage:** a private uploads folder with a deny-all rule, served by PHP after the license check; never on public GitHub releases.
+- **API:** `catalog` and `fetch` (see [API.md](API.md), "Planned"), signed like every answer, with checksums.
+- **After a license ends:** no new items or versions; installed items keep working (recommended, decision 12).
+- **To confirm (decisions 11 to 15):** Professional Notebook's template packs first; installed items keep working; add-on code GPL, templates and content under the store's terms (have them checked); free 2027 licenses get premium items; server-side generation later as its own decision.
+
 ## 9. Later: becoming a product
 
 - A drop-in client class other plugin makers can ship (based on Professional Notebook's `includes/license.php`).

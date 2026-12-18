@@ -65,4 +65,16 @@ cls-sig-v1
 5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
 6. Send nothing while no license is saved; check at most every 12 hours; free the license on uninstall; list the store under External services in the readme.
 
+## Planned: licensed templates and add-ons (not built yet)
+
+Approved 2026-12-18 as Phase 6; details may change before it is built.
+
+| Call | Body | Answer |
+| --- | --- | --- |
+| `catalog` (POST) | as `verify` | `valid` + `items`: `[{ id, kind, slug, version, title, size, sha256, needs }]` for the license's product, signed; `package_sha256` carries the SHA-256 of the `items` list as sent (JSON, no spaces), so the signed text format stays the same. Refusals as `verify`; `site_inactive` gets no items. |
+| `fetch` (POST) | as `verify` + `item` (id) | `valid` + `package` (a one-hour signed link) + `package_sha256` (the file's), signed. |
+| `item` (GET) | the signed link | streams the file from private storage; 403 once expired or no longer licensed. |
+
+Clients check the signature and the file's SHA-256, keep templates as data (never run them), install add-on zips with WordPress's upgrader, and keep installed items when a license ends.
+
 Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.
