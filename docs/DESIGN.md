@@ -112,7 +112,8 @@ Premium material lives on the server and downloads only to a licensed site, so a
 - **API:** `catalog` and `fetch` (see [API.md](API.md), "Planned"), signed like every answer, with checksums.
 - **After a license ends:** no new items or versions; installed items keep working (recommended, decision 12).
 - Items are served only to licenses whose plan includes them (`templates` for templates and content, `addons` for add-ons).
-- **To confirm (decisions 11 to 15):** Professional Notebook's template packs first; installed items keep working; add-on code GPL, templates and content under the store's terms (have them checked); free 2027 licenses get premium items; server-side generation later as its own decision.
+- **Decided (Quentin, 2026-12-18):** free 2027 Professional Notebook licenses include templates (decision 14; plan row `free` with includes `updates, templates`).
+- **To confirm (decisions 11, 12, 13, 15):** Professional Notebook's template packs first; installed items keep working; add-on code GPL, templates and content under the store's terms (have them checked); server-side generation later as its own decision.
 
 ## 9. Later: becoming a product
 
@@ -126,7 +127,7 @@ Premium material lives on the server and downloads only to a licensed site, so a
 
 ## 10. Before going live
 
-1. Review and merge MR !1 and MR !2, install on cielocloud.org, and fill in Settings (README).
+1. Install on cielocloud.org and follow Licenses > Setup (also in the README).
 2. Make the Free license and My licenses pages, and check that the site sends email.
 3. Have the terms checked (not legal advice). Run one real WooCommerce test order before paid sales (WooCommerce flows are covered by `tests/woo_test.py`).
 4. If behind Cloudflare, add the rate limiting rule from Settings.

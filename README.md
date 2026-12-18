@@ -18,6 +18,8 @@ API: [docs/API.md](docs/API.md). How it should work, with Quentin's decisions: [
 
 ## Setting it up on cielocloud.org
 
+**Licenses > Setup** in wp-admin walks through these steps with a done / to do mark on each, shows the public key with a Copy button, and has the backup buttons.
+
 1. Install and activate the plugin (zip the `cielo-license-server` folder).
 2. Licenses > Settings, one product row each. Professional Notebook (Quentin, 2026-12-17): early adopters who claim a free key during 2027 get lifetime updates; from 2028 a key is $59 with lifetime updates.
 
@@ -26,13 +28,15 @@ API: [docs/API.md](docs/API.md). How it should work, with Quentin's decisions: [
    | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 | (the product page, from 2028) |
    | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 | |
 
-   Under **Client plugins**: Product for older clients = Cielo Product Fields (set on upgrade); Visitor address from = `CF-Connecting-IP` if cielocloud.org is behind Cloudflare, else the connection; GitHub token optional.
-6. Point `licenses.cielocloud.org` at the same site (DNS and the web server's site aliases) and enter `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/` as **License API address**. Copy the **public key** shown under it into each client plugin. Back up the database (the signing key is in it) or move the key to `CLS_SIGNING_SECRET` in wp-config.php.
-7. If cielocloud.org is behind Cloudflare, add the rate limiting rule described at the bottom of Licenses > Settings (a follow-up after install, Quentin 2026-12-17). The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
-
-3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
-4. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
-5. Make sure the site sends email (keys and password links go by email).
+3. Settings > Plans: free 2027 Professional Notebook licenses include templates (Quentin, 2026-12-18). Add the row product `professional-notebook`, plan slug `free`, name Free (2027), term blank, includes `updates, templates`. Add rows for yearly, template-only or add-on plans as their WooCommerce products are made.
+4. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
+5. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
+6. Make sure the site sends email (Setup > Send a test email).
+7. Point `licenses.cielocloud.org` at the same site (DNS and the web server's site aliases), enter `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/` as **License API address**, and press **Check the address** on the Setup page.
+8. Copy the **public key** (Setup page, Copy button) into each client plugin before it ships licensing.
+9. **Back up the signing key** (Setup > Download the signing key): the file holds a `define( 'CLS_SIGNING_SECRET', ... );` line to keep offline or to paste into wp-config.php. Without it, a restored or moved site makes a new key and every shipped client refuses its answers. **Download all licenses** saves every license, site and setting as JSON (no secret) for a separate backup; keep normal database backups too.
+10. Under **Client plugins**: Product for older clients = Cielo Product Fields (set on upgrade); Visitor address from = `CF-Connecting-IP` if cielocloud.org is behind Cloudflare, else the connection; GitHub token optional. If behind Cloudflare, add the rate limiting rule described on the Setup page (a follow-up after install, Quentin 2026-12-17). The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
+11. Test from a scratch site (sign up, activate, update), then release the client plugins.
 
 Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the old `verify` call still works for Cielo Product Fields. Licenses from 1.0.2 have no site limit; set "Sites at a time" on one to limit it.
 
@@ -40,7 +44,7 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 
 ```bash
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
-python3 tests/api_test.py    # 97 checks: plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
+python3 tests/api_test.py    # 105 checks: Setup page and backups, plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 25 checks with WooCommerce: plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 ```
 

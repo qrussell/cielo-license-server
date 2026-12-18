@@ -30,12 +30,14 @@ require_once __DIR__ . '/includes/class-frontend.php';
 require_once __DIR__ . '/includes/class-woo.php';
 require_once __DIR__ . '/includes/class-privacy.php';
 require_once __DIR__ . '/includes/class-signing.php';
+require_once __DIR__ . '/includes/class-setup.php';
 
 CLS_Admin::init();
 CLS_API::init();
 CLS_Frontend::init();
 CLS_Woo::init();
 CLS_Privacy::init();
+CLS_Setup::init();
 
 register_activation_hook(
 	__FILE__,

@@ -12,6 +12,7 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Cloudflare rate limiting rule:** Settings explains how to add one in front of the license API after install.
 
 ### New
+- **Licenses > Setup:** the go-live steps with a done / to do mark on each, the public key with a Copy button, Check the address, Send a test email, Download the signing key (as a wp-config.php line) and Download all licenses (JSON, no secret).
 - **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
 - **Plans:** several license types per plugin (lifetime, yearly, free, templates, add-ons), each with its WooCommerce product, term, sites and what it includes. Answers tell plugins the plan and what it includes; updates only for plans that include them. Buying a yearly plan again near or after its end renews the same key from its end date; refunding puts it back.
 - **Signed answers:** every answer to client plugins is signed with the store's Ed25519 key, and update answers include the zip's SHA-256, so plugins can refuse anything that did not come from this server. The public key is on Licenses > Settings and at `public-key`.
@@ -26,7 +27,7 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
 
 ### Under the hood
-- CI: PHP lint on 7.4 and 8.4, the API tests (97 checks) and the new WooCommerce tests (25 checks).
+- CI: PHP lint on 7.4 and 8.4, the API tests (105 checks) and the new WooCommerce tests (25 checks).
 
 ## 1.1.0 (unreleased)
 
