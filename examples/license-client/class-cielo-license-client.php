@@ -127,7 +127,9 @@ class Cielo_License_Client {
 	 * The saved license: email, key, status (the server's last answer), expires
 	 * ("lifetime" or Y-m-d), site (the domain it was activated for), checked
 	 * (time of the last answer), ok (time of the last signed answer), notice (an
-	 * announced end of support), new_version.
+	 * announced end of support), new_version, plan (the license's plan slug, such
+	 * as free, lifetime or yearly) and includes (what it unlocks: updates,
+	 * templates, addons).
 	 */
 	public function get() {
 		$saved = get_option( $this->args['option'], array() );
@@ -143,6 +145,8 @@ class Cielo_License_Client {
 				'ok'          => 0,
 				'notice'      => '',
 				'new_version' => '',
+				'plan'        => '',
+				'includes'    => array(),
 			)
 		);
 	}
@@ -159,6 +163,15 @@ class Cielo_License_Client {
 			$host = substr( $host, 4 );
 		}
 		return $host . ( ! empty( $home['port'] ) ? ':' . (int) $home['port'] : '' );
+	}
+
+	/**
+	 * Whether this site's license includes something: "updates", "templates" or
+	 * "addons" (the store's plan decides). From the last signed answer, no request.
+	 * Unlock licensed templates or add-ons only when this is true.
+	 */
+	public function includes( $type ) {
+		return $this->is_active() && in_array( $type, (array) $this->get()['includes'], true );
 	}
 
 	/** Whether this site holds a valid license, from the saved answer (no request). */
@@ -239,7 +252,7 @@ class Cielo_License_Client {
 			return false;
 		}
 		$lines = array( 'cls-sig-v1', $action, $site, $this->args['product'] );
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256' ) as $field ) {
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' ) as $field ) {
 			$lines[] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
 		$lines[] = (string) $ts;
@@ -266,6 +279,10 @@ class Cielo_License_Client {
 		$license['status']  = sanitize_key( (string) $data['status'] );
 		$license['expires'] = isset( $data['expires'] ) ? sanitize_text_field( (string) $data['expires'] ) : $license['expires'];
 		$license['notice']  = isset( $data['notice'] ) ? sanitize_text_field( (string) $data['notice'] ) : '';
+		if ( 'valid' === $license['status'] ) {
+			$license['plan']     = isset( $data['plan'] ) ? sanitize_key( (string) $data['plan'] ) : '';
+			$license['includes'] = isset( $data['includes'] ) ? array_values( array_filter( array_map( 'sanitize_key', explode( ',', (string) $data['includes'] ) ) ) ) : array();
+		}
 		$license['checked'] = time();
 		$license['ok']      = time(); // Only signed answers get here.
 		if ( isset( $data['new_version'] ) ) {
@@ -368,7 +385,7 @@ class Cielo_License_Client {
 			return $transient;
 		}
 		$package = '';
-		if ( 'valid' === $data['status'] && ! empty( $data['package'] ) ) {
+		if ( 'valid' === $data['status'] && ! empty( $data['package'] ) && $this->answer_includes( $data, 'updates' ) ) {
 			$package = esc_url_raw( (string) $data['package'], array( 'https', 'http' ) );
 		}
 		$item = (object) array(
@@ -403,6 +420,9 @@ class Cielo_License_Client {
 			return $reply;
 		}
 		$data = $this->check( true );
+		if ( is_array( $data ) && 'valid' === $data['status'] && ! $this->answer_includes( $data, 'updates' ) ) {
+			return new WP_Error( 'license_package', $this->status_text( 'no_updates' ) );
+		}
 		if ( ! is_array( $data ) || 'valid' !== $data['status'] || empty( $data['package'] ) ) {
 			return new WP_Error( 'license_package', $this->status_text( is_array( $data ) && ! empty( $data['status'] ) ? $data['status'] : 'unreachable' ) );
 		}
@@ -421,12 +441,17 @@ class Cielo_License_Client {
 		return $file;
 	}
 
+	/** Whether a signed answer's "includes" list has a type. */
+	protected function answer_includes( array $data, $type ) {
+		return in_array( $type, array_map( 'trim', explode( ',', isset( $data['includes'] ) ? (string) $data['includes'] : '' ) ), true );
+	}
+
 	/** Under "There is a new version…" on the Plugins screen: why there is no "update now" link. */
 	public function update_message( $plugin_data, $response ) {
 		if ( ! empty( $response->package ) ) {
 			return;
 		}
-		echo ' <strong>' . esc_html( $this->status_text( $this->is_active() ? 'valid' : $this->get()['status'] ) ) . '</strong>';
+		echo ' <strong>' . esc_html( $this->status_text( $this->is_active() ? ( $this->includes( 'updates' ) ? 'valid' : 'no_updates' ) : $this->get()['status'] ) ) . '</strong>';
 	}
 
 	/* ---------- The License box ---------- */
@@ -435,7 +460,9 @@ class Cielo_License_Client {
 	public function status_text( $status, $data = array() ) {
 		switch ( $status ) {
 			case 'valid':
-				return __( 'Active on this site. Updates are on.', 'cielo-license-client' );
+				return __( 'Active on this site.', 'cielo-license-client' );
+			case 'no_updates':
+				return __( 'Your license\'s plan does not include updates. Upgrade it on the store to get new versions.', 'cielo-license-client' );
 			case 'unreachable':
 				return __( 'The license server did not answer. Please try again later.', 'cielo-license-client' );
 			case 'site_inactive':
@@ -482,7 +509,10 @@ class Cielo_License_Client {
 			<p><strong><?php esc_html_e( 'Status:', 'cielo-license-client' ); ?></strong>
 				<?php echo esc_html( $this->status_text( ( '' !== $license['key'] && $this->site() !== $license['site'] ) ? 'site_inactive' : $license['status'] ) ); ?>
 				<?php if ( $active ) : ?>
-					&middot; <?php echo esc_html( 'lifetime' === $license['expires'] || '' === $license['expires'] ? __( 'Updates for life', 'cielo-license-client' ) : sprintf( /* translators: %s: date */ __( 'Updates through %s', 'cielo-license-client' ), $license['expires'] ) ); ?>
+					<?php if ( '' !== $license['plan'] ) : ?>
+						&middot; <?php echo esc_html( sprintf( /* translators: 1: plan, 2: what it includes, such as "updates, templates" */ __( 'Plan: %1$s (%2$s)', 'cielo-license-client' ), $license['plan'], implode( ', ', $license['includes'] ) ) ); ?>
+					<?php endif; ?>
+					&middot; <?php echo esc_html( 'lifetime' === $license['expires'] || '' === $license['expires'] ? __( 'Lifetime', 'cielo-license-client' ) : sprintf( /* translators: %s: date */ __( 'Through %s', 'cielo-license-client' ), $license['expires'] ) ); ?>
 				<?php endif; ?>
 			</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

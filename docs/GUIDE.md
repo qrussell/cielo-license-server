@@ -16,7 +16,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 
 ## 1. What a license does
 
-A license controls **updates**, nothing else. A plugin keeps working fully without a license, and after one ends. A site with a valid license gets one-click updates in WordPress; a site without one still sees that a new version exists, with a note on how to get a key.
+A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. A site with a valid license gets one-click updates in WordPress; a site without one still sees that a new version exists, with a note on how to get a key.
 
 Each license has:
 
@@ -26,6 +26,7 @@ Each license has:
 | **Owner email** | A site must send the email and the key together. The account with this email sees the license on **My licenses**. |
 | **Plugin** | One product slug, or `all-access` (every product; given by hand only). |
 | **Kind** | Free (sign-up form), paid (WooCommerce) or given by hand. |
+| **Plan** | The license type, such as `free`, `lifetime` or `yearly` (section 4). It decides the term, sites and what the license **includes**: `updates`, `templates`, `addons`. |
 | **Updates through** | A date, or blank for lifetime. After it, updates stop; the plugin keeps working. |
 | **Sites at a time** | Usually 1. 0 means no limit. Local and test sites never count. |
 | **Status** | Active, revoked (turned off by you) or expired. |
@@ -94,7 +95,33 @@ Common set-ups:
 | Free for early adopters during 2027, then $59 with lifetime updates | Free from `2027-01-01`, Free until `2027-12-31`, both *updates end* blank, WooCommerce product id of the $59 product, Buy page set |
 | Paid only, one year of updates, renew to continue | Free from blank, Paid updates end `+1 year`, WooCommerce product id |
 | Free forever, but you want to know who uses it | Free from today, Free until blank, Free updates end blank |
-| Agency licence for 5 sites | Give it by hand with *Sites at a time* 5, or make a separate product row with Sites 5 and its own WooCommerce product |
+| Agency licence for 5 sites | A plan with Sites 5 and its own WooCommerce product, or give it by hand with *Sites at a time* 5 |
+
+### Plans: several license types per plugin
+
+Licenses > Settings > **Plans** sells more than one kind of license for the same plugin, each with its own WooCommerce product. One row per plan:
+
+| Field | What to enter |
+| --- | --- |
+| **Plugin slug** | The product row's slug. |
+| **Plan slug** | Such as `lifetime`, `yearly`, `templates`. Sent to plugins as `plan`. |
+| **Name** | Shown to customers on My licenses. |
+| **WooCommerce product id** | The product that sells this plan. |
+| **Term** | Blank for lifetime, a time such as `+1 year`, or a date. |
+| **Sites** | Sites at a time. |
+| **Includes** | `updates`, `templates`, `addons`, comma-separated (the filter `cls_include_types` adds more). |
+
+Every plugin already has two plans without a row: **free** (its free sign-up, with *Free updates end*) and **paid** (its product row's WooCommerce product id and *Paid updates end*), both including updates only. Add a row with slug `free` or `paid` to change one.
+
+Example: a plugin sold as lifetime for $59 or yearly for $19, with a templates pack for $29:
+
+| Plugin slug | Plan slug | Name | WooCommerce product id | Term | Sites | Includes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `acme-widgets` | `lifetime` | Lifetime | 101 | | 1 | updates |
+| `acme-widgets` | `yearly` | Yearly | 102 | +1 year | 1 | updates |
+| `acme-widgets` | `templates` | Templates pack | 103 | | 1 | templates |
+
+A license follows its plan: change a plan's *Includes* and every license on it changes. The license screen can give one license its own list instead. All-access licenses include everything. Licensed templates and add-ons are planned (see [API.md](API.md), "Planned"); today *includes* already reaches your plugin, so it can unlock what you ship.
 
 ## 5. Give out licenses
 
@@ -110,10 +137,10 @@ Limits: 5 sign-ups an hour per address and 3 a day per email; a hidden honeypot 
 
 ### WooCommerce
 
-Create a simple WooCommerce product, then put its id in the product row. When an order is paid:
+Create a simple WooCommerce product, then put its id in the product row (the **paid** plan) or in a plan row. When an order is paid:
 
 - each unit bought gives one license (quantity 3 = three keys),
-- a buyer whose license for that plugin has **ended** keeps the same key (a renewal); anyone else gets a new license,
+- a buyer whose license for that plugin has **ended**, or whose license on the same dated plan (such as yearly) ends **within 30 days**, keeps the same key: a renewal, counted from the old end date. Anyone else gets a new license (for example for a second site),
 - guest buyers get an account so they can use My licenses,
 - the keys appear on the order page, the receipt and the order emails, with the terms.
 
@@ -121,7 +148,7 @@ A full refund or a cancellation revokes new licenses (and frees their sites) and
 
 ### By hand
 
-Licenses > Add license (administrators only). The key is filled in for you. Choose the owner email, plugin (or *All plugins (all-access)*), kind *Given by hand*, *Updates through* (blank for lifetime) and *Sites at a time*, then **Publish**. To send the key, tick **Email the key to the owner when I update** and click **Update**. If an account with that email exists, the license is linked to it.
+Licenses > Add license (administrators only). The key is filled in for you. Choose the owner email, plugin (or *All plugins (all-access)*), **plan** (or tick *This license includes, instead of its plan* and pick), kind *Given by hand*, *Updates through* (blank for lifetime) and *Sites at a time*, then **Publish**. Save after changing the plugin to see its plans. To send the key, tick **Email the key to the owner when I update** and click **Update**. If an account with that email exists, the license is linked to it.
 
 Use this for reviewers, agencies, support cases, refunds outside WooCommerce, and licenses for your own sites.
 
@@ -184,7 +211,7 @@ $acme_license->render_box();
 
 It shows the status, the email and key fields with **Activate**, then **Check now** and **Deactivate on this site** once active, plus any end-of-support notice from the store. Activating sends the email, the key and the site's domain; the box says so.
 
-To switch features on with a license (not recommended: the model is "a license brings updates"), use `$acme_license->is_active()`. It reads the saved answer and makes no request.
+To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates".
 
 ### Step 4: free the license on uninstall
 
@@ -207,7 +234,8 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the zip matches it. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
 4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
 5. **Site moves:** a copy on another domain is unlicensed and sends nothing until activated there.
-6. Send nothing until a license is saved; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
+6. **Plans:** offer updates only when `includes` has `updates`; unlock templates or add-ons only from a signed answer that includes them.
+7. Send nothing until a license is saved; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
 
 Writing your own client: the full API is in [API.md](API.md), including the exact signed text under "Signed answers". In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status` and a `signature`.
 
@@ -275,7 +303,7 @@ What the License box shows, why, and what to do:
 | `revoked` | You turned it off, or a refund did. | Set *Status* back to Active if that was a mistake. |
 | "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Settings), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
 | `rate_limited` (HTTP 429) | Too many calls: 120 per 10 minutes from one address, 60 per site or key, or 30 unknown keys an hour. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
-| Update shows, no "Update now" | No valid license on this site, or support has ended. | Activate a license; check the status above. |
+| Update shows, no "Update now" | No valid license on this site, its plan doesn't include updates, or support has ended. | Activate a license; check the plan's *Includes*; check the status above. |
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or press **Check now**. |
 | Download fails after "Update now" | Link older than an hour, the license changed, or the asset is private. | Check again for updates; make release assets public or use `cls_download_url`. |
 | Free sign-up says closed | Outside *Free from / Free until* (UTC). | Fix the dates. |
@@ -286,7 +314,7 @@ What the License box shows, why, and what to do:
 - **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key}` (copy it into your plugin; clients must not fetch it).
 - **Shortcodes:** `[cielo_license_signup product="slug"]`, `[cielo_my_licenses]`.
 - **Actions:** `cls_license_activated` and `cls_license_deactivated` (license array, domain): for example to notify yourself or a CRM.
-- **Filters:** `cls_products` (add or change products in code), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
-- **Data:** licenses are `cielo_license` posts with `_license_*` meta; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
+- **Filters:** `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
+- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.
 - **Design and decisions:** [DESIGN.md](DESIGN.md).

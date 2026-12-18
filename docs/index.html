@@ -372,6 +372,7 @@ POST /wp-json/cielo-licenses/v1/activate
 
 <span class="lk-c"># answer</span>
 {"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"acme-widgets",
+ "plan":"lifetime","includes":"updates",
  "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}</pre>
           <p class="lk-note lk-nojs">With JavaScript on, you can switch between server answers here.</p>
         </div>
@@ -386,7 +387,7 @@ POST /wp-json/cielo-licenses/v1/activate
       <p class="lk-lead">All of it runs on your own WordPress site. No outside licensing service, no monthly fee to a third party.</p>
       <div class="lk-ledger lk-reveal">
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Free keys by email</h3><p>A sign-up shortcode with an open and close date. Makes an account, emails the key, one free key per person and plugin, and never reveals who already has an account.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg><h3>Paid keys from WooCommerce</h3><p>One license per unit bought, keys on the receipt and order emails, guest buyers get an account, renewals keep the key, refunds take it back.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg><h3>Paid keys and plans</h3><p>Sell lifetime, yearly or templates-only plans as WooCommerce products. One license per unit, keys on the receipt, renewals keep the key, refunds take it back.</p></article>
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>One site at a time</h3><p>Per product, or per license. Moving is self-service: deactivate on the old site, or Free this site on My licenses. Local and test sites never count.</p></article>
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><h3>My licenses page</h3><p>Customers see their keys, sites, how long updates last and your terms, and can free a site or have the key emailed again.</p></article>
         <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Updates from GitHub releases</h3><p>The latest release's zip, behind a download link signed for one license, one site and one hour. Keeps working on the last known release if GitHub doesn't answer.</p></article>
@@ -497,7 +498,7 @@ $acme_license->render_box();</pre>
         <details><summary>Does my plugin stop working without a license?</summary><p>No. A license only brings updates. The client never switches features off, also when your store can't be reached.</p></details>
         <details><summary>What about staging sites and local development?</summary><p>localhost, *.local, *.test, *.example and IP addresses activate like any site but never use up the license. Staging subdomains of real domains count. A copy of a site on a new domain sends nothing until it is activated there.</p></details>
         <details><summary>How does a customer move to a new domain?</summary><p>Deactivate on the old site, activate on the new one. If the old site is gone, Free this site on the My licenses page, or you free it on the license screen.</p></details>
-        <details><summary>Can I sell multi-site or agency licenses?</summary><p>Yes. Set "Sites" per product (0 means no limit) or "Sites at a time" on a single license. All-access licenses for every plugin can be given by hand.</p></details>
+        <details><summary>Can I sell yearly, lifetime or agency licenses?</summary><p>Yes. Each plugin can have several plans, each with its own WooCommerce product, term, number of sites (0 means no limit) and what it includes: updates, templates or add-ons. Buying a yearly plan again near its end renews the same key. All-access licenses for every plugin can be given by hand.</p></details>
         <details><summary>Do my release zips have to be public?</summary><p>By default the signed link redirects to the GitHub release asset, so yes. To keep them private, serve them yourself with the cls_download_url filter.</p></details>
         <details><summary>What if I stop maintaining a plugin?</summary><p>Set "Support ends" at least a year ahead. Every license holder is emailed, the notice shows in their plugin, and after that day downloads stop while the plugin keeps working.</p></details>
         <details><summary>Can my plugin be on WordPress.org too?</summary><p>WordPress.org doesn't allow plugins that update from elsewhere. Ship a separate build without the client for WordPress.org, and set "Update URI" in the licensed build's header.</p></details>
@@ -589,14 +590,14 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
   var el = function (id) { return document.getElementById(id); };
   var TEXT = {
     none: 'No license yet. The plugin works without one; a license brings updates.',
-    valid: 'Active on this site. Updates are on. · Updates for life',
+    valid: 'Active on this site. · Plan: lifetime (updates) · Lifetime',
     domain_limit: 'This license is already active on old.example.org. Deactivate it there first, or free that site on the store\u2019s My licenses page.',
     email_mismatch: 'This key belongs to a different email address. Use the email the key was sent to.',
     expired: 'This license has ended. The plugin keeps working; updates need a renewed license.',
     deactivated: 'License deactivated on this site. You can now activate it on another site.'
   };
   var ANSWER = {
-    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
+    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets",\n "plan":"lifetime","includes":"updates",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
     domain_limit: '{"status":<s>"domain_limit"</s>,"domain":"old.example.org",\n "error":"This license is active on another site. ..."}',
     email_mismatch: '{"status":<s>"email_mismatch"</s>,\n "error":"This key belongs to a different email address."}',
     expired: '{"status":<s>"expired"</s>,"expires":"2026-06-30",\n "error":"License has expired."}'

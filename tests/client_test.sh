@@ -86,6 +86,7 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'client: update downloaded from a fresh signed answer, hash checked', is_string( $file ) && 'zip-bytes' === file_get_contents( $file ), $file );
 		ok( 'client: other plugins\' downloads left alone', false === $c->download_package( false, 'x', null, array( 'plugin' => 'other/other.php' ) ) );
 		ok( 'client: last signed answer time saved', time() - $c->get()['ok'] < 60, $c->get() );
+		ok( 'client: plan and includes saved from the signed answer', '' !== $c->get()['plan'] && $c->includes( 'updates' ) && ! $c->includes( 'addons' ), $c->get() );
 		break;
 	case 'wrong-sha':
 		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
@@ -100,6 +101,12 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'client: a changed answer fails its signature', null === $c->check( true ) && 'valid' === $c->get()['status'], $c->get() );
 		delete_post_meta( $id, '_license_expires' );
 		update_post_meta( $id, '_license_status', 'active' );
+		break;
+	case 'no-updates':
+		update_post_meta( $id, '_license_includes', array( 'templates' ) ); // A templates-only license.
+		$u = $item();
+		ok( 'client: a plan without updates sees the update but gets no download', $u && '' === $u->package && $c->includes( 'templates' ) && ! $c->includes( 'updates' ), array( $u, $c->get() ) );
+		delete_post_meta( $id, '_license_includes' );
 		break;
 	case 'grace':
 		$l = $c->get(); $l['ok'] = time() - 31 * DAY_IN_SECONDS; update_option( 'notebook_license', $l, false );
@@ -131,6 +138,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=wrong-sha WRONG_SHA=1
   run DOM=shop.example.net STEP=bad-key BAD_KEY=1
   run DOM=shop.example.net STEP=tampered TAMPER=1
+  run DOM=shop.example.net STEP=no-updates
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked
