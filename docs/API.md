@@ -24,8 +24,8 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 | `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain`: where it is active) · refusals |
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
-| `update` | as `verify`, plus `new_version` (always) and `package` (a download link for one hour, only when `valid`) |
-| `download` (GET) | the signed link from `update`: redirects to the release zip, 403 once expired, changed or no longer licensed |
+| `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below) |
+| `download` (GET) | for products whose updates come from this server only: the signed link from `update`, redirects to the release zip; 403 once expired, changed or no longer licensed; 404 `not_served` for other products |
 
 Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
 
@@ -40,6 +40,22 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 **Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set to `cielo-product-fields` when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+
+## Where updates come from (1.4.0)
+
+The store decides, per product (Licenses > Settings > Products), never the plugin. The plugin asks `update` and follows the signed answer's `package`:
+
+| *Updates from* | `package` | The plugin then |
+| --- | --- | --- |
+| **GitHub releases** (default) | `github:owner/name` | asks `api.github.com/repos/owner/name/releases`, takes the newest release that is not a draft (and not a pre-release unless `#betas`), and downloads its first asset from GitHub, checked against GitHub's SHA-256 `digest`. This server never serves or passes on the zip. Release assets must be public. |
+| **Another host** | `url:https://…/latest.json` | reads that file: `{"version": "1.2.0", "package": "https://…zip", "sha256": "<hex>", "beta": {"version": "1.3.0-rc.1", "package": "…", "sha256": "…"}}` (`download_url` is read as `package`; `beta` only with `#betas`), downloads the zip from that host and checks `sha256` when given. |
+| **This server** | a one-hour signed link to `download` | downloads it; it redirects to the release zip (GitHub's latest release, or the host's latest.json) or serves a private zip through `cls_download_url`. `package_sha256` is given when known. |
+
+`#betas` is added to `github:` and `url:` pointers when the product's **Betas** setting lets this site have betas and release candidates: *Sites running a beta* (default: the `version` sent contains `-`, such as `1.2.0-beta.1`), *Every site*, or *No one*. GitHub's "latest release" skips pre-releases, so this is how beta sites find the next beta or the final release.
+
+`new_version` is the latest release the server sees (GitHub's latest release, or the host's `version`); the plugin uses the newer of it and what it finds through the pointer. Each download asks `update` again first, so a license that has ended, or a plan without `updates`, stops downloads at once.
+
+**Sites without a license.** A plugin with no saved license (or a copy on another domain) calls `update` with an empty `license_key` and `email`, at most every 12 hours. The answer is signed for that `domain`, has `status: no_license`, and follows the product's **Sites without a license** setting: *Nothing* (default: empty `new_version` and `package`), *See new versions* (`new_version` only) or *Can update* (`package` as for a licensed site). Nothing is recorded for these calls.
 
 ## Get license (one click, 1.3.0)
 
@@ -56,7 +72,7 @@ Claims last 24 hours. Free claims: the free window must be open; 5 an hour per a
 
 ## Plans and what a license includes
 
-Every `valid` answer carries `plan` (the license's plan slug, such as `free`, `lifetime`, `yearly`) and `includes`: what the license unlocks, comma-separated, from `updates`, `templates`, `addons` (filter `cls_include_types` adds more). `update` gives a `package` only when `includes` has `updates`. A client unlocks templates or add-ons only from a signed answer that includes them; Phase 6 will serve those items only to licenses that include them.
+Every `valid` answer carries `plan` (the license's plan slug, such as `free`, `lifetime`, `yearly`) and `includes`: what the license unlocks, comma-separated, from `updates`, `templates`, `addons`, `support` (filter `cls_include_types` adds more). Paid-only updates: give the `free` plan no `updates`. Subscriptions: a plan with a term (`+1 year`, `+1 month`) sold as a WooCommerce Subscriptions product; each renewal order extends the same key from its end date. `update` gives a `package` only when `includes` has `updates`. A client unlocks templates or add-ons only from a signed answer that includes them; Phase 6 will serve those items only to licenses that include them.
 
 ## Signed answers
 
@@ -89,10 +105,10 @@ cls-sig-v1
 
 1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
 2. **Signatures:** check `signature` with the built-in public key (or keys, by `kid`, so a key can be replaced in a later release). Refuse an answer that is unsigned, wrongly signed, for another `site`, or more than 24 hours from the site's clock. Treat a refused answer like an unreachable server.
-3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the downloaded zip matches it.
+3. **Packages:** install an update only where a signed `package` says: a link (checked against `package_sha256` when given), or a `github:` / `url:` pointer (checked against GitHub's digest or the latest.json `sha256` when given). Never pick an update source the server did not name.
 4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable.
 5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
-6. Send nothing while no license is saved; check at most every 12 hours; free the license on uninstall; list the store under External services in the readme.
+6. Without a saved license, send only a keyless `update` (domain, plugin, version) and follow its answer (1.4.0; before, nothing was sent); check at most every 12 hours; free the license on uninstall; list the store, and GitHub or the other host when a product uses them, under External services in the readme.
 
 ## Planned: licensed templates and add-ons (not built yet)
 

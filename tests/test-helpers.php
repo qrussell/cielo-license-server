@@ -15,6 +15,34 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 			: array( 'message' => 'Not Found' );
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => isset( $body['tag_name'] ) ? 200 : 404, 'message' => '' ), 'cookies' => array(), 'filename' => null );
 	}
+	// The release list plugins read when the server points them at GitHub: a beta,
+	// the 2.0.0 release and a draft (zips hold "zip-bytes").
+	if ( 'https://api.github.com/repos/acme/notebook/releases?per_page=30' === $url ) {
+		$asset = function ( $v ) {
+			return array( array( 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v' . $v . '/notebook.zip', 'digest' => 'sha256:' . hash( 'sha256', 'zip-bytes' ) ) );
+		};
+		$body = array(
+			array( 'tag_name' => 'v9.0.0', 'draft' => true, 'prerelease' => false, 'assets' => $asset( '9.0.0' ) ),
+			array( 'tag_name' => 'v2.1.0-beta.1', 'draft' => false, 'prerelease' => true, 'assets' => $asset( '2.1.0-beta.1' ) ),
+			array( 'tag_name' => 'v2.0.0', 'draft' => false, 'prerelease' => false, 'assets' => $asset( '2.0.0' ) ),
+		);
+		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	}
+	// Another update host's latest.json.
+	if ( 'https://dl.example.com/notebook/latest.json' === $url ) {
+		$body = array(
+			'version' => '2.2.0',
+			'package' => 'https://dl.example.com/notebook/notebook-2.2.0.zip',
+			'sha256'  => get_option( 'cls_test_bad_sha' ) ? str_repeat( '0', 64 ) : hash( 'sha256', 'zip-bytes' ),
+			'beta'    => array( 'version' => '2.3.0-rc.1', 'package' => 'https://dl.example.com/notebook/notebook-2.3.0-rc.1.zip', 'sha256' => hash( 'sha256', 'zip-bytes' ) ),
+		);
+		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	}
+	// Zips from GitHub or the other host.
+	if ( ! empty( $args['filename'] ) && preg_match( '#^https://(github\.com/acme/notebook/releases/download/|dl\.example\.com/notebook/)#', $url ) ) {
+		file_put_contents( $args['filename'], 'zip-bytes' );
+		return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
+	}
 	return $pre;
 }, 10, 3 );
 

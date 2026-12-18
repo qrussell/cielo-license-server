@@ -37,13 +37,14 @@ Each license has:
  Your store (WordPress + Cielo License Server)          Customer's site (your plugin + the client)
  ├─ Licenses > Settings: one row per plugin             ├─ License box: email + key → Activate
  ├─ Free sign-up page, My licenses page                 ├─ every ~12 h, WordPress's update check:
- ├─ WooCommerce product → paid licenses                 │     POST /update → new_version + one-hour link
+ ├─ WooCommerce product → paid licenses                 │     POST /update → new_version + where to download
  ├─ signs every answer (Ed25519) ───────────────────────┤     (checked with the public key built in)
  └─ License API address, e.g.                           │
     licenses.example.com/wp-json/cielo-licenses/v1/ ◄───┘
           │
-          └─ asks GitHub for the latest release of the plugin's repo (cached an hour)
-             and sends licensed sites to its first asset (the zip)
+          └─ tells licensed sites where the update is (per product: the GitHub repo,
+             another host's latest.json, or a one-hour link on this server);
+             the plugin downloads the zip from there, never from the store
 ```
 
 1. You set up the store once (section 3) and add a row for each plugin (section 4).
@@ -87,6 +88,10 @@ Licenses > Settings > Products has one row per plugin. The empty last row adds o
 | **Sites** | Sites at a time for new licenses. Default 1. 0 = no limit. |
 | **Support ends** | Leave blank while you support the plugin. See [Ending support](#ending-support). |
 | **Buy page** | Where to buy. The sign-up page links to it once free licenses are no longer offered. |
+| **Updates from** | *GitHub releases* (default): the plugin finds the newest release of *GitHub repo* and downloads it from GitHub. *Another host*: the same from the *latest.json address*. *This server*: a one-hour link on this server (for zips that must stay private). See section 7. |
+| **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
+| **Sites without a license** | *Nothing* (default), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Can update* (like a free plugin). |
+| **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): *Sites running a beta* (default), *Every site*, *No one*. |
 
 Common set-ups:
 
@@ -247,22 +252,22 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 2. **Signatures:** check `signature` with the built-in public key (by `kid`). Refuse an answer that is unsigned, wrongly signed, for another site, or more than 24 hours from the site's clock, and treat it like an unreachable server.
 3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the zip matches it. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
 4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
-5. **Site moves:** a copy on another domain is unlicensed and sends nothing until activated there.
+5. **Site moves:** a copy on another domain is unlicensed (it asks only as a site without a license) until activated there.
 6. **Plans:** offer updates only when `includes` has `updates`; unlock templates or add-ons only from a signed answer that includes them.
-7. Send nothing until a license is saved; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
+7. Without a saved license, send only a keyless `update` call and follow its answer; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
 
 Writing your own client: the full API is in [API.md](API.md), including the exact signed text under "Signed answers". In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status` and a `signature`.
 
 ## 7. Publish releases
 
-The server gives licensed sites the **first asset of the latest GitHub release** of the product's repo.
+Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against GitHub's SHA-256 digest; the store never hosts or passes on the zip.
 
 1. Raise the `Version:` in your plugin header.
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
-3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Pre-releases and drafts are skipped by GitHub's "latest".
+3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Drafts are never offered. Mark betas and release candidates (`v1.2.0-beta.1`) as pre-releases: only sites the product's **Betas** setting allows get them (by default, sites already running a beta), and those sites also get the final release when it comes.
 4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. **Check now** in the License box, or Dashboard > Updates > Check again, asks at once.
 
-The download link a site gets is signed, works for one hour, and only for that license, site and plugin. When GitHub gives the asset's SHA-256 (its `digest`), the answer carries it as `package_sha256` and the client refuses a zip that doesn't match. The link redirects to the GitHub asset, so **the repo's release assets must be public**. To keep zips private, serve them yourself with the `cls_download_url` filter:
+With *GitHub releases* or *Another host*, **the release assets must be public**. To keep zips private, choose *This server*: the download link a site gets is signed, works for one hour, and only for that license, site and plugin; the answer carries the zip's SHA-256 as `package_sha256` when known. The link redirects to the zip, or you serve it yourself with the `cls_download_url` filter:
 
 ```php
 add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
@@ -293,6 +298,11 @@ To stop supporting a plugin, set *Support ends* on its product row. It must be *
 - sends `updates_end` and `notice` to client plugins, which show it in the License box.
 
 After that day licenses still verify, but no downloads are given. The plugin keeps working on every site.
+
+### Paid-only updates, subscriptions and support
+
+- **Updates only with a paid license:** give the `free` plan no `updates` (Plans: plugin slug, plan `free`, includes e.g. `templates`), and set *Sites without a license* to *See new versions* so free and unlicensed sites still see that an update exists.
+- **Subscriptions for updates and support:** add a plan with a term (`+1 year` or `+1 month`) and includes `updates, support`, and sell its WooCommerce product as a WooCommerce Subscriptions product. Each renewal order renews the same key from its end date (even when paid early). When the subscription stops, the license runs to its end date; after it, no more updates, and `support` is no longer in the plugin's signed `includes`.
 
 ## 9. Test before you ship
 

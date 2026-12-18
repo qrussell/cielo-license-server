@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Updates: the license server decides where plugins get them, and never has to host the zip.
+
+### New
+- **Updates from, per product:** GitHub releases (the default: the plugin downloads the newest release straight from GitHub), another host (a latest.json address), or this server (a one-hour link, for private zips). The plugin follows the server's signed answer and never picks a source itself; only sites whose license includes updates are told where to download.
+- **Betas:** sites running a beta or release candidate also get newer GitHub pre-releases (or the latest.json `beta`) and then the final release. Per product: sites running a beta (default), every site, or no one.
+- **Sites without a license:** per product, they get nothing (default), see new versions without being able to install them, or can update like a free plugin.
+- **Subscriptions:** WooCommerce Subscriptions renewal orders renew the same key from its end date, so a yearly or monthly plan keeps updates and support going.
+- **Support** can be included in a plan, next to updates, templates and add-ons.
+
+### Upgrading
+- Products saved before this version get their updates from GitHub, with nothing for sites without a license. Choose *This server* under Updates from to keep the old one-hour links.
+- Plugins need the updated drop-in client (`examples/license-client/`) to follow GitHub and latest.json pointers. Older clients get no download from products set to GitHub or another host. Without a saved license the client now asks the server once every 12 hours, without a key.
+
 ## 1.3.0 (2026-12-18)
 
 Get license: plugins can get their license with one click.

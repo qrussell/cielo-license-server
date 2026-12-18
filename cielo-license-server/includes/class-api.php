@@ -10,10 +10,13 @@
  *   verify      valid | site_inactive | (the same refusals). Without `email` it keeps
  *               1.0.x behaviour for older clients: the domain is added if the
  *               license has room.
- *   update      verify's answer + new_version, package (signed link, 1 hour; none
- *               after the product's announced updates_end)
+ *   update      verify's answer + new_version, package (the GitHub asset, the other
+ *               host's zip, or for products set to "server" a signed link, 1 hour;
+ *               none after the product's announced updates_end). Without a key:
+ *               status no_license, and new_version / package as the product's
+ *               "Sites without a license" setting allows.
  *   valid answers carry updates_end + notice once an end has been announced
- *   download    GET ?l=&d=&e=&s= : redirects to the release zip
+ *   download    GET ?l=&d=&e=&s= : redirects to the release zip ("server" products)
  *
  * See docs/API.md.
  *
@@ -259,9 +262,12 @@ class CLS_API {
 
 	public static function update( WP_REST_Request $request ) {
 		$p = self::params( $request );
+		if ( '' === $p['key'] ) {
+			return self::unlicensed( $p );
+		}
 		list( $license, $refusal ) = self::check( $p );
 		$product = cls_product( $p['plugin'] );
-		$release = $product ? self::latest_release( $product['repo'] ) : null;
+		$release = $product ? self::release_for( $product ) : null;
 		$version = $release ? $release['version'] : '';
 		if ( $refusal ) {
 			$data                = $refusal->get_data();
@@ -275,11 +281,79 @@ class CLS_API {
 		cls_mark_seen( $license['id'], $p['domain'] );
 		$out                = self::valid( $license, $p['plugin'] );
 		$out['new_version'] = $version;
-		$out['package']     = ( $release && ! cls_updates_ended( $product ) && in_array( 'updates', cls_license_includes( $license ), true ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
-		if ( '' !== $out['package'] && ! empty( $release['sha256'] ) ) {
-			$out['package_sha256'] = $release['sha256']; // Clients check the zip against it.
+		$out['package']     = '';
+		if ( in_array( 'updates', cls_license_includes( $license ), true ) ) {
+			$out = self::add_package( $out, $release, $license['id'], $p, $product );
 		}
 		return self::answer( $out );
+	}
+
+	/**
+	 * An update call without a key, from a site with no license saved. The
+	 * product's "Sites without a license" setting decides the answer: nothing,
+	 * the new version number, or the download as well. Signed like any answer.
+	 */
+	private static function unlicensed( $p ) {
+		if ( ! cls_rate_limit( 'api-' . cls_client_ip(), 120, 10 * MINUTE_IN_SECONDS ) || ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], 60, 10 * MINUTE_IN_SECONDS ) ) ) {
+			return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
+		}
+		$product = cls_product( $p['plugin'] );
+		$out     = array(
+			'status'      => 'no_license',
+			'new_version' => '',
+			'package'     => '',
+		);
+		if ( ! $product || '' === $p['domain'] || 'nothing' === $product['unlicensed'] ) {
+			return self::answer( $out );
+		}
+		$release            = self::release_for( $product );
+		$out['new_version'] = $release ? $release['version'] : '';
+		if ( 'update' === $product['unlicensed'] ) {
+			$out = self::add_package( $out, $release, 0, $p, $product );
+		}
+		return self::answer( $out );
+	}
+
+	/**
+	 * Tells a site that may update where to get the update, in the signed
+	 * answer's "package" (none once the product's announced updates_end has
+	 * passed). The product's "Updates from" setting decides:
+	 * - github (default): "github:owner/name". The plugin finds the newest
+	 *   release there itself and downloads its first asset from GitHub,
+	 *   checked against GitHub's SHA-256 digest.
+	 * - url: "url:https://…/latest.json". The same from another host.
+	 * - server: a one-hour signed link on this server, with package_sha256.
+	 * For github and url, "#betas" is added when this site may take betas and
+	 * release candidates too (product setting "Betas": a site already running a
+	 * beta, or every site). This server never hands out or passes on the zip
+	 * except for "server" products.
+	 */
+	private static function add_package( $out, $release, $license_id, $p, $product ) {
+		if ( ! $product || cls_updates_ended( $product ) ) {
+			return $out;
+		}
+		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );
+		if ( 'server' === $product['updates_from'] ) {
+			if ( $release && '' !== $release['zip'] ) {
+				$out['package'] = self::signed_link( $license_id, $p['domain'], $p['plugin'] );
+				if ( ! empty( $release['sha256'] ) ) {
+					$out['package_sha256'] = $release['sha256']; // Clients check the zip against it.
+				}
+			}
+		} elseif ( 'url' === $product['updates_from'] ) {
+			$out['package'] = '' !== $product['updates_url'] ? 'url:' . $product['updates_url'] . ( $betas ? '#betas' : '' ) : '';
+		} else {
+			$out['package'] = '' !== $product['repo'] ? 'github:' . $product['repo'] . ( $betas ? '#betas' : '' ) : '';
+		}
+		return $out;
+	}
+
+	/** A product's latest release, from where its updates come from. */
+	public static function release_for( $product ) {
+		if ( 'url' === $product['updates_from'] ) {
+			return self::host_release( $product['updates_url'] );
+		}
+		return self::latest_release( $product['repo'] );
 	}
 
 	/** A download link that works for one hour, for one license, domain and product. */
@@ -321,12 +395,21 @@ class CLS_API {
 		if ( $args['e'] < time() || ! hash_equals( self::sign( $args ), $sig ) ) {
 			return self::answer( array( 'status' => 'link_expired', 'error' => __( 'This download link has expired. Check for updates again in WordPress.', 'cielo-license-server' ) ), 403 );
 		}
-		$license = cls_license( $args['l'] );
-		if ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( 'updates', cls_license_includes( $license ), true ) || ! in_array( $args['d'], $license['domains'], true ) || ! cls_license_covers( $license, $args['p'] ) ) {
+		$product = cls_product( $args['p'] );
+		$license = $args['l'] ? cls_license( $args['l'] ) : array();
+		if ( 0 === $args['l'] ) {
+			// A link for a site without a license: only while the product lets them update.
+			if ( ! $product || 'update' !== $product['unlicensed'] ) {
+				return self::answer( array( 'status' => 'invalid' ), 403 );
+			}
+		} elseif ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( 'updates', cls_license_includes( $license ), true ) || ! in_array( $args['d'], $license['domains'], true ) || ! cls_license_covers( $license, $args['p'] ) ) {
 			return self::answer( array( 'status' => 'invalid' ), 403 );
 		}
-		$product = cls_product( $args['p'] );
-		$release = ( $product && ! cls_updates_ended( $product ) ) ? self::latest_release( $product['repo'] ) : null;
+		if ( $product && 'server' !== $product['updates_from'] ) {
+			// Updates for this product come straight from GitHub or another host: this server serves no downloads.
+			return self::answer( array( 'status' => 'not_served', 'error' => __( 'Updates for this plugin are not downloaded from this server. Check for updates again in WordPress.', 'cielo-license-server' ) ), 404 );
+		}
+		$release = ( $product && ! cls_updates_ended( $product ) ) ? self::release_for( $product ) : null;
 		if ( ! $release || '' === $release['zip'] ) {
 			return self::answer( array( 'status' => 'unavailable' ), 503 );
 		}
@@ -335,7 +418,7 @@ class CLS_API {
 		 * yourself and exit (for zips that must not be public).
 		 *
 		 * @param string $zip     Release asset URL.
-		 * @param array  $license The license.
+		 * @param array  $license The license (empty for a site without one).
 		 * @param array  $product The product.
 		 */
 		$zip      = apply_filters( 'cls_download_url', $release['zip'], $license, $product );
@@ -393,6 +476,56 @@ class CLS_API {
 		);
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( $repo ), $release, false );
+		return $release;
+	}
+
+	/**
+	 * Latest release from another host's latest.json: {"version", "package" (an
+	 * https zip address; "download_url" is read too), "sha256" (optional)}.
+	 * Cached for an hour; when the host fails, the last release seen is used and
+	 * it is asked again after 5 minutes.
+	 *
+	 * @return array|null { version, zip, sha256 }
+	 */
+	public static function host_release( $url ) {
+		if ( 0 !== strpos( (string) $url, 'https://' ) ) {
+			return null;
+		}
+		$cache_key = 'cls_release_' . md5( 'url:' . $url );
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$last     = get_option( 'cls_last_release_' . md5( 'url:' . $url ) );
+		$last     = is_array( $last ) && ! empty( $last['version'] ) ? $last : null;
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Accept'     => 'application/json',
+					'User-Agent' => 'Cielo-License-Server',
+				),
+			)
+		);
+		$data    = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+		$version = is_array( $data ) && isset( $data['version'] ) && is_scalar( $data['version'] ) ? ltrim( sanitize_text_field( (string) $data['version'] ), 'v' ) : '';
+		$zip     = is_array( $data ) ? ( isset( $data['package'] ) ? $data['package'] : ( isset( $data['download_url'] ) ? $data['download_url'] : '' ) ) : '';
+		$zip     = is_string( $zip ) && 0 === strpos( $zip, 'https://' ) ? esc_url_raw( $zip, array( 'https' ) ) : '';
+		if ( '' === $version ) {
+			if ( $last ) {
+				set_transient( $cache_key, $last, 5 * MINUTE_IN_SECONDS );
+			}
+			return $last;
+		}
+		$sha     = isset( $data['sha256'] ) && is_string( $data['sha256'] ) ? strtolower( $data['sha256'] ) : '';
+		$release = array(
+			'version' => $version,
+			'zip'     => $zip,
+			'sha256'  => preg_match( '/^[0-9a-f]{64}$/', $sha ) ? $sha : '',
+		);
+		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
+		update_option( 'cls_last_release_' . md5( 'url:' . $url ), $release, false );
 		return $release;
 	}
 }

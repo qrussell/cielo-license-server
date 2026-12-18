@@ -129,7 +129,21 @@ code, r = api('update', license_key=k_tpl[0], email='plans@example.test', domain
 check('a templates-and-add-ons plan includes those, and no updates', r.get('status') == 'valid' and r.get('includes') == 'templates,addons' and r.get('package') == '', r)
 code, r = api('activate', license_key=k_life[0], email='plans@example.test', domain='life-site.com', plugin='pro')
 code, r = api('update', license_key=k_life[0], email='plans@example.test', domain='life-site.com', plugin='pro')
-check('the lifetime plan includes updates and gets the download', r.get('includes') == 'updates' and '/download' in r.get('package', ''), r)
+check('the lifetime plan includes updates and is pointed at GitHub (the default source)', r.get('includes') == 'updates' and r.get('package') == 'github:acme/notebook', r)
+
+# ---- Subscriptions (WooCommerce Subscriptions, stood in for here) ----
+php("$p = get_option('cls_plans'); $p['pro']['yearly']['includes'] = array('updates','support'); update_option('cls_plans', $p);")
+sub_uid = php("$u = cls_get_or_create_customer('subs@example.test'); echo $u->ID;")
+parent = order_of(plans[1], 'subs@example.test', int(sub_uid))
+k_sub = keys_of(parent)
+first_end = lic(k_sub[0])['expires'] if k_sub else ''
+STUB = """if (!function_exists('wcs_order_contains_renewal')) { function wcs_order_contains_renewal($o) { return (bool) $o->get_meta('_test_renewal_of'); } }
+if (!function_exists('wcs_get_subscriptions_for_renewal_order')) { function wcs_get_subscriptions_for_renewal_order($o) { $p = wc_get_order($o->get_meta('_test_renewal_of')); return array(new class($p) { private $p; function __construct($p) { $this->p = $p; } function get_parent() { return $this->p; } }); } }"""
+renewal = php(STUB + """$o = wc_create_order(array('customer_id'=>%s)); $o->add_product(wc_get_product(%s), 1); $o->set_billing_email('subs@example.test'); $o->update_meta_data('_test_renewal_of', %s); $o->calculate_totals(); $o->save(); $o->payment_complete(); echo $o->get_id();""" % (sub_uid, plans[1], parent))
+next_end = php("echo gmdate('Y-m-d', strtotime('%s 12:00:00 UTC +1 year'));" % first_end)
+check('a subscription renewal order renews the same key a year from its end, even months early', keys_of(renewal) == k_sub and lic(k_sub[0])['expires'] == next_end and lic(k_sub[0])['status'] == 'active', (keys_of(renewal), k_sub, lic(k_sub[0]) if k_sub else None))
+code, r = api('activate', license_key=k_sub[0], email='subs@example.test', domain='sub-site.com', plugin='pro')
+check('a plan can include support next to updates', r.get('status') == 'valid' and r.get('includes') == 'updates,support', r)
 
 # ---- Buy a license from the plugin (Get license, paid) ----
 php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")

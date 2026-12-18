@@ -53,6 +53,11 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	file_put_contents( $args['filename'], 'zip-bytes' );
 	return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
 }, 10, 3 );
+// Server-side product settings for a step, and a clean slate of client caches.
+$set_product = function ( $kw ) { $p = get_option( 'cls_products' ); $p['notebook'] = array_merge( $p['notebook'], $kw ); update_option( 'cls_products', $p ); };
+$no_cache = function () { global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_client_%'" ); wp_cache_flush(); };
+$gh_calls = 0;
+add_filter( 'http_request_args', function ( $a, $url ) use ( &$gh_calls ) { if ( 0 === strpos( $url, 'https://api.github.com/repos/acme/notebook/releases?' ) ) { $gh_calls++; } return $a; }, 10, 2 );
 if ( getenv( 'TAMPER' ) ) {
 	// Someone between the site and the store changes "expired" into "valid".
 	add_filter( 'http_response', function ( $r ) { $r['body'] = str_replace( '"status":"expired"', '"status":"valid"', $r['body'] ); return $r; } );
@@ -69,7 +74,8 @@ $item = function () use ( $c ) {
 };
 switch ( getenv( 'STEP' ) ) {
 	case 'first-site':
-		ok( 'client: nothing is sent while no license is saved', null === $c->check( true ) );
+		$r = $c->check( true );
+		ok( 'client: without a license only a keyless question is sent; the store says "nothing" and nothing is saved', is_array( $r ) && 'no_license' === $r['status'] && '' === $r['new_version'] && '' === $r['package'] && '' === $c->get()['key'] && '' === $c->get()['status'], array( $r, $c->get() ) );
 		ok( 'client: no update entry without a license', null === $item() );
 		$r = $c->activate( 'pat@example.com', 'CIELO-WRONG' );
 		ok( 'client: unknown key refused', is_wp_error( $r ) && 'invalid' === $c->get()['status'], $r );
@@ -108,6 +114,50 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'client: a plan without updates sees the update but gets no download', $u && '' === $u->package && $c->includes( 'templates' ) && ! $c->includes( 'updates' ), array( $u, $c->get() ) );
 		delete_post_meta( $id, '_license_includes' );
 		break;
+	case 'from-github':
+		$set_product( array( 'updates_from' => 'github' ) ); $no_cache();
+		$u = $item();
+		ok( 'github: the server points the plugin at GitHub, which finds 2.0.0 (no beta, no draft) and its zip', $u && '2.0.0' === $u->new_version && 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip' === $u->package, $u );
+		$before = $gh_calls;
+		$item();
+		ok( 'github: GitHub is asked at most every 12 hours', $before === $gh_calls, array( $before, $gh_calls ) );
+		$file = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'github: the download asks the server again, then takes the zip from GitHub, digest checked', is_string( $file ) && 'zip-bytes' === file_get_contents( $file ) && $gh_calls > $before, array( $file, $gh_calls ) );
+		$set_product( array( 'betas' => 'everyone' ) ); $no_cache();
+		$u = $item();
+		ok( 'github: when the server allows betas, the beta is offered', $u && '2.1.0-beta.1' === $u->new_version && false !== strpos( $u->package, 'v2.1.0-beta.1' ), $u );
+		$set_product( array( 'betas' => 'beta_sites' ) );
+		update_post_meta( $id, '_license_includes', array( 'templates' ) ); $no_cache();
+		$u = $item();
+		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'github: a plan without updates is not pointed at GitHub and gets no download', $u && '' === $u->package && is_wp_error( $r ), array( $u, $r ) );
+		delete_post_meta( $id, '_license_includes' );
+		break;
+	case 'from-host':
+		getenv( 'BAD_SHA' ) ? update_option( 'cls_test_bad_sha', 1 ) : delete_option( 'cls_test_bad_sha' );
+		$set_product( array( 'updates_from' => 'url', 'updates_url' => 'https://dl.example.com/notebook/latest.json' ) ); $no_cache();
+		$u = $item();
+		ok( 'host: the server points the plugin at another host\'s latest.json', $u && '2.2.0' === $u->new_version && 'https://dl.example.com/notebook/notebook-2.2.0.zip' === $u->package, $u );
+		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( getenv( 'BAD_SHA' ) ? 'host: a zip that does not match the host\'s sha256 is refused' : 'host: downloaded and checked', getenv( 'BAD_SHA' ) ? ( is_wp_error( $r ) && 'license_package_mismatch' === $r->get_error_code() ) : ( is_string( $r ) && 'zip-bytes' === file_get_contents( $r ) ), $r );
+		break;
+	case 'unlicensed':
+		$saved = get_option( 'notebook_license' );
+		delete_option( 'cls_test_bad_sha' );
+		$set_product( array( 'updates_from' => 'github' ) ); $no_cache();
+		ok( 'no license, "Nothing": no update entry', null === $item() );
+		$set_product( array( 'unlicensed' => 'notify' ) ); $no_cache();
+		$u = $item();
+		ok( 'no license, "See new versions": the update shows with no download', $u && '1.1.0' === $u->new_version && '' === $u->package, $u );
+		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'no license, "See new versions": a download is refused', is_wp_error( $r ), $r );
+		$set_product( array( 'unlicensed' => 'update' ) ); $no_cache();
+		$u = $item();
+		$file = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'no license, "Can update": GitHub\'s 2.0.0 is offered and downloads', $u && '2.0.0' === $u->new_version && '' !== $u->package && is_string( $file ), array( $u, $file ) );
+		ok( 'no license: the answers change nothing saved on the site', get_option( 'notebook_license' ) === $saved );
+		$set_product( array( 'unlicensed' => 'nothing', 'updates_from' => 'server', 'updates_url' => '' ) ); $no_cache();
+		break;
 	case 'grace':
 		$l = $c->get(); $l['ok'] = time() - 31 * DAY_IN_SECONDS; update_option( 'notebook_license', $l, false );
 		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
@@ -115,7 +165,8 @@ switch ( getenv( 'STEP' ) ) {
 		break;
 	case 'copy':
 		ok( 'client: a copy on another domain is not licensed', ! $c->is_active() );
-		ok( 'client: a copy sends nothing', null === $c->check( true ) );
+		$r = $c->check( true );
+		ok( 'client: a copy asks only as a site without a license (no key sent)', is_array( $r ) && 'no_license' === $r['status'] && '' === $r['package'], $r );
 		$r = $c->activate( 'pat@example.com', $key );
 		ok( 'client: a second real site gets domain_limit naming the first', is_wp_error( $r ) && 'domain_limit' === $c->get()['status'] && false !== strpos( $r->get_error_message(), 'shop.example.net' ), $r );
 		break;
@@ -165,6 +216,10 @@ OUT=$( {
   run DOM=shop.example.net STEP=bad-key BAD_KEY=1
   run DOM=shop.example.net STEP=tampered TAMPER=1
   run DOM=shop.example.net STEP=no-updates
+  run DOM=shop.example.net STEP=from-github
+  run DOM=shop.example.net STEP=from-host
+  run DOM=shop.example.net STEP=from-host BAD_SHA=1
+  run DOM=nolicense.example.org STEP=unlicensed
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked

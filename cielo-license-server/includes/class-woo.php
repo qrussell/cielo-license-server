@@ -9,6 +9,13 @@
  * full refund or cancellation takes the licenses back. Works with WooCommerce's
  * order tables (HPOS) and with posts.
  *
+ * Subscriptions (WooCommerce Subscriptions): sell a plan with a term (such as
+ * "+1 year" or "+1 month") as a subscription product. Each renewal order
+ * renews the licenses its subscription's first order made, keeping the keys
+ * and adding the term from their end date, so updates and support (whatever
+ * the plan includes) carry on. When the subscription stops, the license runs
+ * to its end date and then ends; the plugin keeps working.
+ *
  * @package Cielo_License_Server
  */
 
@@ -68,6 +75,7 @@ class CLS_Woo {
 			// Guest checkout: licenses are managed from an account, so find or make one.
 			$user = cls_get_or_create_customer( $email, trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) );
 		}
+		$subscribed = self::subscription_licenses( $order );
 		foreach ( $items as $item_id => list( $item, $slug, $plan_slug ) ) {
 			$plan = cls_plan( $slug, $plan_slug );
 			$ids  = array();
@@ -79,7 +87,15 @@ class CLS_Woo {
 				// RENEW_WINDOW_DAYS, renews it; a running license's new term starts from
 				// its end date. Anyone else gets a new license (for example a second site).
 				$renew_by = gmdate( 'Y-m-d', time() + self::RENEW_WINDOW_DAYS * DAY_IN_SECONDS );
-				foreach ( $user ? cls_user_licenses( $user ) : array() as $license ) {
+				// A subscription's renewal order renews that subscription's own licenses.
+				foreach ( $subscribed as $sub_id ) {
+					$license = cls_license( $sub_id );
+					if ( 'cielo_license' === get_post_type( $sub_id ) && $license['plugin'] === $slug && 'revoked' !== $license['status'] && ! in_array( $sub_id, $ids, true ) ) {
+						$id = $sub_id;
+						break;
+					}
+				}
+				foreach ( ( $id || ! $user ) ? array() : cls_user_licenses( $user ) as $license ) {
 					if ( $license['plugin'] !== $slug || 'revoked' === $license['status'] || in_array( $license['id'], $ids, true ) || '' === $license['expires'] ) {
 						continue;
 					}
@@ -142,6 +158,30 @@ class CLS_Woo {
 				do_action( 'cls_order_licenses', $order, $slug, $ids );
 			}
 		}
+	}
+
+	/**
+	 * For a WooCommerce Subscriptions renewal order: the licenses made by the
+	 * first order of its subscriptions (and earlier renewals' items). Empty for
+	 * any other order, or without WooCommerce Subscriptions.
+	 *
+	 * @return int[]
+	 */
+	private static function subscription_licenses( $order ) {
+		if ( ! function_exists( 'wcs_order_contains_renewal' ) || ! function_exists( 'wcs_get_subscriptions_for_renewal_order' ) || ! wcs_order_contains_renewal( $order ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( (array) wcs_get_subscriptions_for_renewal_order( $order ) as $subscription ) {
+			$parent = is_object( $subscription ) && method_exists( $subscription, 'get_parent' ) ? $subscription->get_parent() : null;
+			if ( ! $parent ) {
+				continue;
+			}
+			foreach ( $parent->get_items() as $item_id => $item ) {
+				$ids = array_merge( $ids, self::item_license_ids( $item_id ) );
+			}
+		}
+		return array_values( array_unique( array_map( 'intval', $ids ) ) );
 	}
 
 	/** License ids given by an order item. */
