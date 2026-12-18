@@ -26,8 +26,13 @@ Ready for launch on cielocloud.org and for paid sales.
 - **Buy page per product:** once free licenses end, the sign-up page links to it.
 - **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
 
+### Documentation
+- **Guide for plugin developers** (docs/GUIDE.md): set up a store, add products, give out licenses, add licensing to a plugin, publish releases, day-to-day tasks and troubleshooting.
+- **Drop-in client** (examples/license-client/): a License box and WordPress update checks to copy into a plugin, tested against the server.
+- **Product website draft** (docs/index.html), not published.
+
 ### Under the hood
-- CI: PHP lint on 7.4 and 8.4, the API tests (105 checks) and the new WooCommerce tests (25 checks).
+- CI: PHP lint on 7.4 and 8.4, the API tests (105 checks), the WooCommerce tests (25 checks), the drop-in client tests and a check that the website shows the plugin's version.
 
 ## 1.1.0 (unreleased)
 
