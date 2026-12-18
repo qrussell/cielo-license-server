@@ -8,19 +8,27 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **My licenses**: `[cielo_my_licenses]` shows a signed-in subscriber their keys, end dates and active sites, with **Free this site** and **Email it to me**.
 - **Updates**: the client's `update` call gets the latest GitHub release version and a one-hour signed download link.
 - **Ending support** (per product, "Support ends" in Settings): the date must be at least 365 days away when set or moved earlier. Saving it emails every license holder once (WP-Cron, 50 at a time), shows it on My licenses and in license emails, and sends `updates_end` + `notice` to client plugins. After that day licenses still verify but get no downloads.
-- **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key), Licenses > Settings (products, store name, My licenses page, news box text).
+- **Local and test sites** (localhost, .local, .test, .example, IP addresses) never use up the one site.
+- **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
+- **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.
+- **Active installations** (Licenses > Installations): licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called, so an old address can be retired once no site uses it.
+- **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key, last check per site, history), Licenses > Settings (products with Buy page, store name, My licenses page, news box text, product for older clients, visitor address behind a proxy, GitHub token).
 
-API: [docs/API.md](docs/API.md). How it should work, decisions and open questions: [docs/DESIGN.md](docs/DESIGN.md).
+API: [docs/API.md](docs/API.md). How it should work, with Quentin's decisions: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Setting it up on cielocloud.org
 
 1. Install and activate the plugin (zip the `cielo-license-server` folder).
 2. Licenses > Settings, one product row each. Professional Notebook (Quentin, 2026-12-17): early adopters who claim a free key during 2027 get lifetime updates; from 2028 a key is $59 with lifetime updates.
 
-   | Slug | Name | GitHub repo | WooCommerce product id | Free from | Free until | Free updates end | Paid updates end | Sites |
-   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-   | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 |
-   | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 |
+   | Slug | Name | GitHub repo | WooCommerce product id | Free from | Free until | Free updates end | Paid updates end | Sites | Buy page |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 | (the product page, from 2028) |
+   | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 | |
+
+   Under **Client plugins**: Product for older clients = Cielo Product Fields (set on upgrade); Visitor address from = `CF-Connecting-IP` if cielocloud.org is behind Cloudflare, else the connection; GitHub token optional.
+6. Point `licenses.cielocloud.org` at the same site (DNS and the web server's site aliases) and enter `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/` as **License API address**. Copy the **public key** shown under it into each client plugin. Back up the database (the signing key is in it) or move the key to `CLS_SIGNING_SECRET` in wp-config.php.
+7. If cielocloud.org is behind Cloudflare, add the rate limiting rule described at the bottom of Licenses > Settings (a follow-up after install, Quentin 2026-12-17). The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
 
 3. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
 4. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
@@ -31,9 +39,12 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 ## Tests
 
 ```bash
-tests/setup-site.sh          # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git
-python3 tests/api_test.py    # 40 checks: sign-up, API, one site, older clients, My licenses, admin, PHP notices
+WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
+python3 tests/api_test.py    # 97 checks: plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
+python3 tests/woo_test.py    # 25 checks with WooCommerce: plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 ```
+
+Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs both on every merge request, with WooCommerce 10.4.2 from its GitHub release.
 
 ## Becoming a product later
 

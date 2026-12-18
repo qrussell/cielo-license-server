@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+Ready for launch on cielocloud.org and for paid sales.
+
+### Security
+- **Keys for one plugin no longer unlock another through older clients.** Calls without a product (1.0.x clients such as Cielo Product Fields) count as the product chosen in Settings > Product for older clients; upgrading sets it from your 1.0.2 licenses.
+- **Guessing keys is really slowed now:** after 30 unknown keys in an hour, that address waits.
+- **Rate limits behind Cloudflare or a proxy:** Settings > Visitor address from takes the visitor's address from CF-Connecting-IP, trusted only on requests from Cloudflare's published addresses (refreshed weekly), or from your own proxy's header, trusted only from the addresses you list. Off by default.
+- **Limits per site and per license key** as well as per address, so one busy site or key never holds off others.
+- **Cloudflare rate limiting rule:** Settings explains how to add one in front of the license API after install.
+
+### New
+- **Local and test sites are free:** localhost, .local, .test, .example and IP addresses don't use up a license's one site.
+- **Plans:** several license types per plugin (lifetime, yearly, free, templates, add-ons), each with its WooCommerce product, term, sites and what it includes. Answers tell plugins the plan and what it includes; updates only for plans that include them. Buying a yearly plan again near or after its end renews the same key from its end date; refunding puts it back.
+- **Signed answers:** every answer to client plugins is signed with the store's Ed25519 key, and update answers include the zip's SHA-256, so plugins can refuse anything that did not come from this server. The public key is on Licenses > Settings and at `public-key`.
+- **License API address:** a setting for a dedicated address (such as a licenses subdomain) that client plugins call; download links follow it.
+- **Active installations** (Licenses > Installations): licensed sites that checked in during the last 7 and 30 days, per plugin, by version and by the server address they called. Local and test sites counted apart.
+- **History on the license screen:** when each site last checked in, and every activation and freed site (no IP addresses kept).
+- **Privacy tools:** Tools > Export and Erase Personal Data cover licenses, sites, history and news consent; suggested privacy policy text.
+- **Guest buyers get an account** to manage their licenses, with a choose-password email.
+- **One license per unit bought;** all keys on the receipt and in the order emails.
+- **Refunds and cancellations take licenses back:** new licenses are revoked and their sites freed; a renewed license goes back to how it was. The order notes list the keys.
+- **Buy page per product:** once free licenses end, the sign-up page links to it.
+- **Updates keep working when GitHub doesn't answer:** the last release seen is used. Optional GitHub token in Settings.
+
+### Under the hood
+- CI: PHP lint on 7.4 and 8.4, the API tests (97 checks) and the new WooCommerce tests (25 checks).
+
 ## 1.1.0 (unreleased)
 
 - **Fix:** the plugin no longer fails to load (`endfor` closing a `foreach` in the license screen).

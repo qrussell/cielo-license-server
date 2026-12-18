@@ -29,7 +29,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * free_from / free_until (Y-m-d, empty = no free licenses), free_expires and
  * paid_expires (Y-m-d, a relative time such as "+1 year", or empty = lifetime),
  * max_domains (default 1), updates_end (Y-m-d: last day of support and updates,
- * announced at least a year ahead; empty = no end announced).
+ * announced at least a year ahead; empty = no end announced), buy_url (where
+ * to buy once free licenses are no longer offered).
  *
  * @return array<string, array>
  */
@@ -49,6 +50,7 @@ function cls_products() {
 				'paid_expires'   => '',
 				'max_domains'    => 1,
 				'updates_end'    => '',
+				'buy_url'        => '',
 			)
 		);
 	}
@@ -65,11 +67,128 @@ function cls_product( $slug ) {
 	return isset( $products[ $slug ] ) ? $products[ $slug ] : null;
 }
 
+/* ---------- Plans ---------- */
+
+/** What a plan can include. Filter `cls_include_types` to add more. */
+function cls_include_types() {
+	return (array) apply_filters(
+		'cls_include_types',
+		array(
+			'updates'   => __( 'Updates', 'cielo-license-server' ),
+			'templates' => __( 'Templates and content', 'cielo-license-server' ),
+			'addons'    => __( 'Add-ons', 'cielo-license-server' ),
+		)
+	);
+}
+
+/** Cleans a list of includes (array or comma-separated) to known types, in order. */
+function cls_clean_includes( $includes ) {
+	$list = is_array( $includes ) ? $includes : explode( ',', (string) $includes );
+	$list = array_map( 'sanitize_key', array_map( 'trim', $list ) );
+	return array_values( array_intersect( array_keys( cls_include_types() ), $list ) );
+}
+
+/**
+ * A product's plans, keyed by plan slug (Licenses > Settings > Plans). Each:
+ * name, woo_product_id, term ('' lifetime, "+1 year" and the like, or a date),
+ * max_domains, includes (array of cls_include_types() keys).
+ *
+ * A product always has a "free" plan (its free sign-up: Free updates end, Sites,
+ * updates) and, when it has a WooCommerce product id, a "paid" plan (Paid updates
+ * end), unless plans of those slugs are set. Licenses made before plans existed
+ * use "free" or "paid" by kind.
+ *
+ * @param string $slug Product slug.
+ * @return array<string, array>
+ */
+function cls_plans( $slug ) {
+	$product = cls_product( $slug );
+	if ( ! $product ) {
+		return array();
+	}
+	$plans = array(
+		'free' => array(
+			'name'           => __( 'Free', 'cielo-license-server' ),
+			'woo_product_id' => 0,
+			'term'           => $product['free_expires'],
+			'max_domains'    => (int) $product['max_domains'],
+			'includes'       => array( 'updates' ),
+		),
+		'paid' => array(
+			'name'           => __( 'Paid', 'cielo-license-server' ),
+			'woo_product_id' => (int) $product['woo_product_id'],
+			'term'           => $product['paid_expires'],
+			'max_domains'    => (int) $product['max_domains'],
+			'includes'       => array( 'updates' ),
+		),
+	);
+	$saved = get_option( 'cls_plans', array() );
+	foreach ( ( is_array( $saved ) && isset( $saved[ $slug ] ) ) ? (array) $saved[ $slug ] : array() as $plan_slug => $plan ) {
+		$plans[ $plan_slug ] = wp_parse_args(
+			(array) $plan,
+			array(
+				'name'           => $plan_slug,
+				'woo_product_id' => 0,
+				'term'           => '',
+				'max_domains'    => 1,
+				'includes'       => array( 'updates' ),
+			)
+		);
+		$plans[ $plan_slug ]['includes'] = cls_clean_includes( $plans[ $plan_slug ]['includes'] );
+	}
+	/**
+	 * Filters a product's plans.
+	 *
+	 * @param array  $plans Plans keyed by slug.
+	 * @param string $slug  Product slug.
+	 */
+	return (array) apply_filters( 'cls_plans', $plans, $slug );
+}
+
+/** A product's plan, or null. */
+function cls_plan( $slug, $plan_slug ) {
+	$plans = cls_plans( $slug );
+	return isset( $plans[ $plan_slug ] ) ? $plans[ $plan_slug ] : null;
+}
+
+/** The product and plan sold as a WooCommerce product: array( product slug, plan slug ) or null. */
+function cls_plan_for_woo_product( $woo_product_id ) {
+	$woo_product_id = (int) $woo_product_id;
+	if ( $woo_product_id <= 0 ) {
+		return null;
+	}
+	foreach ( array_keys( cls_products() ) as $slug ) {
+		foreach ( cls_plans( $slug ) as $plan_slug => $plan ) {
+			if ( (int) $plan['woo_product_id'] === $woo_product_id ) {
+				return array( $slug, $plan_slug );
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * What a license includes: its own list when set on the license screen,
+ * otherwise its plan's (so changing a plan changes its licenses), otherwise
+ * updates only. All-access licenses include everything.
+ */
+function cls_license_includes( $license ) {
+	if ( 'all-access' === $license['plugin'] ) {
+		return array_keys( cls_include_types() );
+	}
+	$own = get_post_meta( $license['id'], '_license_includes', true );
+	if ( is_array( $own ) ) {
+		return cls_clean_includes( $own );
+	}
+	$plan = cls_plan( $license['plugin'], $license['plan'] );
+	return $plan ? $plan['includes'] : array( 'updates' );
+}
+
 /**
  * Turns a product's expiry rule into a date: '' (lifetime), a Y-m-d date, or a
  * relative time ("+1 year") counted from now.
  */
-function cls_expiry_from_rule( $rule ) {
+function cls_expiry_from_rule( $rule, $from = 0 ) {
 	$rule = trim( (string) $rule );
 	if ( '' === $rule || 'lifetime' === $rule ) {
 		return '';
@@ -77,7 +196,7 @@ function cls_expiry_from_rule( $rule ) {
 	if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $rule ) ) {
 		return $rule;
 	}
-	$time = strtotime( $rule );
+	$time = strtotime( $rule, $from ? (int) $from : time() );
 	return $time ? gmdate( 'Y-m-d', $time ) : '';
 }
 
@@ -230,6 +349,8 @@ function cls_license( $id ) {
 		'max_domains' => '' === $max ? 0 : max( 0, (int) $max ),
 		'email'       => (string) get_post_meta( $id, '_license_email', true ),
 		'kind'        => (string) get_post_meta( $id, '_license_kind', true ) ?: 'manual',
+		// Licenses from before plans: "free" for free ones, "paid" for the rest.
+		'plan'        => (string) get_post_meta( $id, '_license_plan', true ) ?: ( 'free' === get_post_meta( $id, '_license_kind', true ) ? 'free' : 'paid' ),
 		'owner'       => (int) get_post_field( 'post_author', $id ),
 	);
 }
@@ -237,7 +358,7 @@ function cls_license( $id ) {
 /**
  * Creates a license.
  *
- * @param array $args plugin, email, kind, expires, max_domains, owner, title.
+ * @param array $args plugin, email, kind, plan, expires, max_domains, owner, title.
  * @return int License post id, or 0.
  */
 function cls_create_license( $args ) {
@@ -247,6 +368,7 @@ function cls_create_license( $args ) {
 			'plugin'      => '',
 			'email'       => '',
 			'kind'        => 'manual',
+			'plan'        => '',
 			'expires'     => '',
 			'max_domains' => 1,
 			'owner'       => 0,
@@ -269,6 +391,9 @@ function cls_create_license( $args ) {
 	update_post_meta( $id, '_license_status', 'active' );
 	update_post_meta( $id, '_license_email', strtolower( sanitize_email( $args['email'] ) ) );
 	update_post_meta( $id, '_license_kind', $args['kind'] );
+	if ( '' !== $args['plan'] ) {
+		update_post_meta( $id, '_license_plan', sanitize_key( $args['plan'] ) );
+	}
 	update_post_meta( $id, '_license_max_domains', (int) $args['max_domains'] );
 	update_post_meta( $id, '_license_domains', array() );
 	if ( '' !== $args['expires'] ) {
@@ -362,12 +487,414 @@ function cls_rate_limit( $bucket, $max, $window ) {
 	return true;
 }
 
-/** The visitor's IP address (REMOTE_ADDR only: forwarded headers can be forged). */
-function cls_client_ip() {
-	return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+/**
+ * Whether a bucket is already at its limit, without counting a hit.
+ *
+ * @param string $bucket Name, as given to cls_rate_limit().
+ * @param int    $max    Hits allowed in the window.
+ */
+function cls_rate_limited( $bucket, $max ) {
+	return (int) get_transient( 'cls_rl_' . md5( $bucket ) ) >= $max;
 }
 
+/** Headers a proxy in front of the store may set (Licenses > Settings > Visitor address from). */
+function cls_ip_headers() {
+	return array(
+		'CF-Connecting-IP' => 'HTTP_CF_CONNECTING_IP',
+		'X-Real-IP'        => 'HTTP_X_REAL_IP',
+		'X-Forwarded-For'  => 'HTTP_X_FORWARDED_FOR',
+	);
+}
+
+/**
+ * Cloudflare's published address ranges (https://www.cloudflare.com/ips/). The
+ * copy here is the fallback; while CF-Connecting-IP is chosen in Settings the
+ * list is refreshed weekly from Cloudflare's API.
+ */
+function cls_cloudflare_ranges() {
+	$ranges = array(
+		'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+		'108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+		'162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+		'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+		'2a06:98c0::/29', '2c0f:f248::/32',
+	);
+	$saved = get_option( 'cls_cf_ranges' );
+	if ( is_array( $saved ) && ! empty( $saved['ranges'] ) ) {
+		$ranges = $saved['ranges'];
+	}
+	/**
+	 * Filters the address ranges whose CF-Connecting-IP header is trusted.
+	 *
+	 * @param string[] $ranges CIDR ranges.
+	 */
+	return (array) apply_filters( 'cls_cloudflare_ranges', $ranges );
+}
+
+/** Refreshes Cloudflare's ranges from its API (weekly, while the setting is on). */
+function cls_refresh_cloudflare_ranges() {
+	$response = wp_remote_get( 'https://api.cloudflare.com/client/v4/ips', array( 'timeout' => 10 ) );
+	$data     = is_wp_error( $response ) ? null : json_decode( (string) wp_remote_retrieve_body( $response ), true );
+	if ( empty( $data['success'] ) || empty( $data['result']['ipv4_cidrs'] ) ) {
+		return;
+	}
+	$ranges = array();
+	foreach ( array_merge( (array) $data['result']['ipv4_cidrs'], isset( $data['result']['ipv6_cidrs'] ) ? (array) $data['result']['ipv6_cidrs'] : array() ) as $cidr ) {
+		if ( preg_match( '#^[0-9a-f:.]+/\d{1,3}$#i', (string) $cidr ) ) {
+			$ranges[] = (string) $cidr;
+		}
+	}
+	if ( $ranges ) {
+		update_option(
+			'cls_cf_ranges',
+			array(
+				'ranges' => $ranges,
+				'at'     => time(),
+			),
+			false
+		);
+	}
+}
+add_action( 'cls_refresh_cloudflare_ranges', 'cls_refresh_cloudflare_ranges' );
+
+/** Keeps the weekly refresh scheduled only while Cloudflare is chosen. */
+function cls_schedule_cloudflare_refresh() {
+	$on   = 'CF-Connecting-IP' === get_option( 'cls_ip_header', '' );
+	$next = wp_next_scheduled( 'cls_refresh_cloudflare_ranges' );
+	if ( $on && ! $next ) {
+		wp_schedule_event( time() + 60, 'weekly', 'cls_refresh_cloudflare_ranges' );
+	} elseif ( ! $on && $next ) {
+		wp_clear_scheduled_hook( 'cls_refresh_cloudflare_ranges' );
+	}
+}
+add_action( 'admin_init', 'cls_schedule_cloudflare_refresh' );
+
+/** Whether an IP address (v4 or v6) is inside a CIDR range. */
+function cls_ip_in_range( $ip, $cidr ) {
+	$parts = explode( '/', (string) $cidr, 2 );
+	$ip_b  = @inet_pton( (string) $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Bad input is simply "no".
+	$net_b = @inet_pton( $parts[0] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	if ( false === $ip_b || false === $net_b || strlen( $ip_b ) !== strlen( $net_b ) ) {
+		return false;
+	}
+	$bits = isset( $parts[1] ) ? (int) $parts[1] : strlen( $ip_b ) * 8;
+	$full = intdiv( $bits, 8 );
+	if ( substr( $ip_b, 0, $full ) !== substr( $net_b, 0, $full ) ) {
+		return false;
+	}
+	$rest = $bits % 8;
+	if ( 0 === $rest ) {
+		return true;
+	}
+	$mask = chr( ( 0xff << ( 8 - $rest ) ) & 0xff );
+	return ( $ip_b[ $full ] & $mask ) === ( $net_b[ $full ] & $mask );
+}
+
+/** Whether an address is in any of a list of CIDR ranges (or single addresses). */
+function cls_ip_in_ranges( $ip, $ranges ) {
+	foreach ( (array) $ranges as $range ) {
+		$range = trim( (string) $range );
+		if ( '' !== $range && cls_ip_in_range( $ip, false === strpos( $range, '/' ) ? $range . '/' . ( false === strpos( $range, ':' ) ? 32 : 128 ) : $range ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Proxy addresses trusted for X-Real-IP and X-Forwarded-For (Settings, one per line). */
+function cls_trusted_proxies() {
+	return array_filter( array_map( 'trim', preg_split( '/[\s,]+/', (string) get_option( 'cls_trusted_proxies', '' ) ) ) );
+}
+
+/**
+ * The visitor's IP address. REMOTE_ADDR, unless Licenses > Settings names a
+ * header set by a proxy in front of the store, and the request really comes
+ * from that proxy: Cloudflare's published ranges for CF-Connecting-IP, the
+ * trusted proxy addresses for X-Real-IP and X-Forwarded-For. A header from
+ * anyone else is ignored, so it cannot be faked.
+ */
+function cls_client_ip() {
+	$remote  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$header  = (string) get_option( 'cls_ip_header', '' );
+	$headers = cls_ip_headers();
+	if ( '' === $header || ! isset( $headers[ $header ] ) || empty( $_SERVER[ $headers[ $header ] ] ) ) {
+		return $remote;
+	}
+	$from_proxy = 'CF-Connecting-IP' === $header ? cls_ip_in_ranges( $remote, cls_cloudflare_ranges() ) : cls_ip_in_ranges( $remote, cls_trusted_proxies() );
+	if ( ! $from_proxy ) {
+		return $remote;
+	}
+	$values = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $headers[ $header ] ] ) ) ) );
+	$ip     = end( $values ); // The address the trusted proxy saw; earlier ones can be forged.
+	return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : $remote;
+}
+
+/**
+ * Whether a domain is a local or test site, which does not count toward a
+ * license's site limit: localhost, *.localhost, *.local, *.test, *.example and
+ * IP addresses (Quentin, 2026-12-17). Staging subdomains of real domains count.
+ */
+function cls_is_dev_domain( $domain ) {
+	$host = preg_replace( '/:\d+$/', '', (string) $domain );
+	if ( '' === $host ) {
+		return false;
+	}
+	if ( filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
+		return true;
+	}
+	$dev = 'localhost' === $host || (bool) preg_match( '/\.(localhost|local|test|example)$/', $host );
+	/**
+	 * Filters whether a domain is a local or test site that does not use up a license.
+	 *
+	 * @param bool   $dev    Whether it is.
+	 * @param string $domain The domain, as stored.
+	 */
+	return (bool) apply_filters( 'cls_is_dev_domain', $dev, $domain );
+}
+
+/** Sites that count toward the limit (all but local and test sites). */
+function cls_counted_domains( $domains ) {
+	return array_values( array_filter( $domains, function ( $d ) {
+		return ! cls_is_dev_domain( $d );
+	} ) );
+}
+
+/* ---------- Activity: last check per site and a short log ---------- */
+
+/** Most log entries kept per license. */
+define( 'CLS_LOG_MAX', 50 );
+
+/**
+ * Adds an entry to a license's log (newest first). No IP addresses are kept.
+ *
+ * @param int    $license_id License post id.
+ * @param string $event      activated | deactivated | freed_account | freed_admin | revoked | erased | order | refunded.
+ * @param string $domain     Domain, or ''.
+ */
+function cls_log( $license_id, $event, $domain = '' ) {
+	$log = get_post_meta( $license_id, '_license_log', true );
+	$log = is_array( $log ) ? $log : array();
+	array_unshift(
+		$log,
+		array(
+			't'      => time(),
+			'event'  => sanitize_key( $event ),
+			'domain' => (string) $domain,
+		)
+	);
+	update_post_meta( $license_id, '_license_log', array_slice( $log, 0, CLS_LOG_MAX ) );
+}
+
+/** A license's log entries, newest first. */
+function cls_license_log( $license_id ) {
+	$log = get_post_meta( $license_id, '_license_log', true );
+	return is_array( $log ) ? $log : array();
+}
+
+/**
+ * Details of the client request being answered (plugin and version it sent),
+ * set by the API so check-ins can be recorded.
+ *
+ * @param array|null $set Details to keep, or null to read them.
+ */
+function cls_request_context( $set = null ) {
+	static $context = array(
+		'plugin'  => '',
+		'version' => '',
+	);
+	if ( is_array( $set ) ) {
+		$context = array_merge( $context, $set );
+	}
+	return $context;
+}
+
+/** The address (host) this request came in on, such as cielocloud.org or licenses.cielocloud.org. */
+function cls_request_host() {
+	$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+	$host = strtolower( preg_replace( '/:\d+$/', '', $host ) );
+	return preg_match( '/^[a-z0-9.\-]{1,253}$/', $host ) ? $host : '';
+}
+
+/**
+ * Records that a site checked in: when, which plugin and version it runs, and
+ * which server address it called. Written at most once an hour per site unless
+ * something changed, to save database writes. No IP addresses are kept.
+ */
+function cls_mark_seen( $license_id, $domain ) {
+	if ( '' === $domain ) {
+		return;
+	}
+	$context = cls_request_context();
+	$entry   = array(
+		't'       => time(),
+		'plugin'  => (string) $context['plugin'],
+		'version' => substr( (string) $context['version'], 0, 40 ),
+		'host'    => cls_request_host(),
+	);
+	$seen = cls_license_seen( $license_id );
+	if ( isset( $seen[ $domain ] ) ) {
+		$old = $seen[ $domain ];
+		if ( $old['t'] > time() - HOUR_IN_SECONDS && $old['plugin'] === $entry['plugin'] && $old['version'] === $entry['version'] && $old['host'] === $entry['host'] ) {
+			return;
+		}
+	}
+	$seen[ $domain ] = $entry;
+	update_post_meta( $license_id, '_license_seen', $seen );
+}
+
+/** Each active site's last check-in: domain => { t, plugin, version, host }. */
+function cls_license_seen( $license_id ) {
+	$seen = get_post_meta( $license_id, '_license_seen', true );
+	$out  = array();
+	foreach ( is_array( $seen ) ? $seen : array() as $domain => $entry ) {
+		$entry          = is_array( $entry ) ? $entry : array( 't' => (int) $entry );
+		$out[ $domain ] = array(
+			't'       => isset( $entry['t'] ) ? (int) $entry['t'] : 0,
+			'plugin'  => isset( $entry['plugin'] ) ? (string) $entry['plugin'] : '',
+			'version' => isset( $entry['version'] ) ? (string) $entry['version'] : '',
+			'host'    => isset( $entry['host'] ) ? (string) $entry['host'] : '',
+		);
+	}
+	return $out;
+}
+
+/**
+ * Active installations per product: sites that checked in within the last 7 and
+ * 30 days, by plugin version and by the server address they called. Counts only
+ * licensed sites (unlicensed copies never contact the server). Local and test
+ * sites are counted apart.
+ *
+ * @return array product slug => { d7, d30, dev, versions: [v => n], hosts: [h => n] } (versions and hosts over 30 days).
+ */
+function cls_install_stats() {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A report over every license; nothing to cache.
+	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish'", '_license_seen', 'cielo_license' ) );
+	$stats = array();
+	$now   = time();
+	foreach ( $rows as $row ) {
+		$license = cls_license( $row->post_id );
+		foreach ( cls_license_seen( $row->post_id ) as $domain => $entry ) {
+			if ( ! in_array( $domain, $license['domains'], true ) || $entry['t'] < $now - 30 * DAY_IN_SECONDS ) {
+				continue;
+			}
+			$slug = '' !== $entry['plugin'] ? $entry['plugin'] : $license['plugin'];
+			if ( ! isset( $stats[ $slug ] ) ) {
+				$stats[ $slug ] = array(
+					'd7'       => 0,
+					'd30'      => 0,
+					'dev'      => 0,
+					'versions' => array(),
+					'hosts'    => array(),
+				);
+			}
+			if ( cls_is_dev_domain( $domain ) ) {
+				++$stats[ $slug ]['dev'];
+				continue;
+			}
+			++$stats[ $slug ]['d30'];
+			if ( $entry['t'] >= $now - 7 * DAY_IN_SECONDS ) {
+				++$stats[ $slug ]['d7'];
+			}
+			$version = '' !== $entry['version'] ? $entry['version'] : '?';
+			$host    = '' !== $entry['host'] ? $entry['host'] : '?';
+			$stats[ $slug ]['versions'][ $version ] = ( isset( $stats[ $slug ]['versions'][ $version ] ) ? $stats[ $slug ]['versions'][ $version ] : 0 ) + 1;
+			$stats[ $slug ]['hosts'][ $host ]       = ( isset( $stats[ $slug ]['hosts'][ $host ] ) ? $stats[ $slug ]['hosts'][ $host ] : 0 ) + 1;
+		}
+	}
+	foreach ( $stats as &$product ) {
+		uksort( $product['versions'], function ( $a, $b ) {
+			return version_compare( $b, $a );
+		} );
+		arsort( $product['hosts'] );
+	}
+	return $stats;
+}
+
+/* ---------- Accounts ---------- */
+
+/**
+ * The account for an email, made as a subscriber (with WordPress's "choose a
+ * password" email) when there is none yet.
+ *
+ * @param string $email Email address.
+ * @param string $name  Display name, optional.
+ * @return WP_User|null
+ */
+function cls_get_or_create_customer( $email, $name = '' ) {
+	$email = strtolower( sanitize_email( $email ) );
+	if ( ! is_email( $email ) ) {
+		return null;
+	}
+	$user = get_user_by( 'email', $email );
+	if ( $user ) {
+		return $user;
+	}
+	$login = sanitize_user( current( explode( '@', $email ) ), true );
+	$login = $login ? $login : 'user';
+	$base  = $login;
+	for ( $i = 2; username_exists( $login ); $i++ ) {
+		$login = $base . $i;
+	}
+	$user_id = wp_insert_user(
+		array(
+			'user_login'   => $login,
+			'user_email'   => $email,
+			'user_pass'    => wp_generate_password( 24 ),
+			'display_name' => $name ? $name : $login,
+			'first_name'   => $name,
+			'role'         => 'subscriber',
+		)
+	);
+	if ( is_wp_error( $user_id ) ) {
+		return null;
+	}
+	wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
+	return get_userdata( $user_id );
+}
+
+/* ---------- Upgrades ---------- */
+
+/** Settings version; raise it and add a step in cls_upgrade(). */
+define( 'CLS_DATA_VERSION', 2 );
+
+/** Runs once after an update (and on activation). */
+function cls_upgrade() {
+	$from = (int) get_option( 'cls_data_version', 1 );
+	if ( $from >= CLS_DATA_VERSION ) {
+		return;
+	}
+	if ( $from < 2 && false === get_option( 'cls_legacy_product', false ) ) {
+		// 1.0.x clients send no "plugin". 1.0.2 gave every license the plugin
+		// "cielo-product-fields" by default, so those calls meant that product.
+		$found = get_posts(
+			array(
+				'post_type'      => 'cielo_license',
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_key'       => '_license_plugin', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Once, on upgrade.
+				'meta_value'     => 'cielo-product-fields', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Once, on upgrade.
+			)
+		);
+		update_option( 'cls_legacy_product', $found ? 'cielo-product-fields' : '' );
+	}
+	update_option( 'cls_data_version', CLS_DATA_VERSION );
+}
+add_action( 'init', 'cls_upgrade', 5 );
+
 /* ---------- Pages and emails ---------- */
+
+/**
+ * The license API's address that client plugins call, ending in "/": the
+ * "License API address" setting (such as https://licenses.example.com/wp-json/cielo-licenses/v1/,
+ * a subdomain pointed at this site), else this site's own REST address. Download
+ * links use it too.
+ */
+function cls_api_url() {
+	$url = (string) get_option( 'cls_api_url', '' );
+	return trailingslashit( '' !== $url ? $url : rest_url( 'cielo-licenses/v1/' ) );
+}
 
 /** Address of the page with [cielo_my_licenses]. */
 function cls_account_url() {

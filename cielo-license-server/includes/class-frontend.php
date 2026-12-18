@@ -53,7 +53,12 @@ class CLS_Frontend {
 				echo '<p>' . esc_html( sprintf( __( 'Free %1$s licenses open on %2$s.', 'cielo-license-server' ), $product['name'], date_i18n( get_option( 'date_format' ), strtotime( $product['free_from'] . ' 12:00:00 UTC' ) ) ) ) . '</p>';
 			} else {
 				/* translators: %s: product name */
-				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) ) . '</p>';
+				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) );
+				if ( '' !== $product['buy_url'] ) {
+					/* translators: %s: product name */
+					echo ' <a href="' . esc_url( $product['buy_url'] ) . '">' . esc_html( sprintf( __( 'Buy a %s license', 'cielo-license-server' ), $product['name'] ) ) . '</a>';
+				}
+				echo '</p>';
 			}
 			echo '</div>';
 			return ob_get_clean();
@@ -72,7 +77,7 @@ class CLS_Frontend {
 			<p style="position:absolute;left:-9999px" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
 			<p><label><input type="checkbox" name="news" value="1"> <?php echo esc_html( self::news_text() ); ?></label></p>
 			<p><button type="submit"><?php echo esc_html( sprintf( /* translators: %s: product name */ __( 'Email me a free %s license', 'cielo-license-server' ), $product['name'] ) ); ?></button></p>
-			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: 1: store name, 2: when updates end */ __( 'You get a %1$s account to manage your licenses. %2$s.', 'cielo-license-server' ), cls_store_name(), cls_expiry_text( cls_expiry_from_rule( $product['free_expires'] ) ) ) ); ?></p>
+			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: 1: store name, 2: when updates end */ __( 'You get a %1$s account to manage your licenses. %2$s.', 'cielo-license-server' ), cls_store_name(), cls_expiry_text( cls_expiry_from_rule( cls_plan( $slug, 'free' )['term'] ) ) ) ); ?></p>
 			<p class="cls-small cls-terms"><?php echo esc_html( cls_terms_text() ); ?></p>
 		</form>
 		<?php
@@ -106,29 +111,9 @@ class CLS_Frontend {
 		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
 		$news = ! empty( $_POST['news'] );
 
-		$user = get_user_by( 'email', $email );
+		$user = cls_get_or_create_customer( $email, $name );
 		if ( ! $user ) {
-			$login = sanitize_user( current( explode( '@', $email ) ), true );
-			$login = $login ? $login : 'user';
-			$base  = $login;
-			for ( $i = 2; username_exists( $login ); $i++ ) {
-				$login = $base . $i;
-			}
-			$user_id = wp_insert_user(
-				array(
-					'user_login'   => $login,
-					'user_email'   => $email,
-					'user_pass'    => wp_generate_password( 24 ),
-					'display_name' => $name ? $name : $login,
-					'first_name'   => $name,
-					'role'         => 'subscriber',
-				)
-			);
-			if ( is_wp_error( $user_id ) ) {
-				self::back( array( 'cls_signup' => 'email' ) );
-			}
-			wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
-			$user = get_userdata( $user_id );
+			self::back( array( 'cls_signup' => 'email' ) );
 		}
 		if ( $news ) {
 			update_user_meta(
@@ -151,13 +136,15 @@ class CLS_Frontend {
 				break;
 			}
 		}
+		$free_plan = cls_plan( $slug, 'free' );
 		$id = $existing ? $existing : cls_create_license(
 			array(
 				'plugin'      => $slug,
 				'email'       => $email,
 				'kind'        => 'free',
-				'expires'     => cls_expiry_from_rule( $product['free_expires'] ),
-				'max_domains' => (int) $product['max_domains'],
+				'plan'        => 'free',
+				'expires'     => cls_expiry_from_rule( $free_plan['term'] ),
+				'max_domains' => (int) $free_plan['max_domains'],
 				'owner'       => $user->ID,
 				/* translators: 1: email, 2: product name */
 				'title'       => sprintf( __( '%1$s (free %2$s)', 'cielo-license-server' ), $email, $product['name'] ),
@@ -205,7 +192,16 @@ class CLS_Frontend {
 			} else {
 				$updates = cls_expiry_text( $license['expires'] );
 			}
-			echo '<tr><td>' . esc_html( $name ) . ( 'free' === $license['kind'] ? ' <small>(' . esc_html__( 'free', 'cielo-license-server' ) . ')</small>' : '' ) . '</td>';
+			$plan     = cls_plan( $license['plugin'], $license['plan'] );
+			$types    = cls_include_types();
+			$includes = array_map(
+				function ( $type ) use ( $types ) {
+					return isset( $types[ $type ] ) ? $types[ $type ] : $type;
+				},
+				cls_license_includes( $license )
+			);
+			echo '<tr><td>' . esc_html( $name ) . ' <small>(' . esc_html( $plan ? $plan['name'] : $license['plan'] ) . ')</small>';
+			echo '<br><small class="cls-includes">' . esc_html( implode( ', ', $includes ) ) . '</small></td>';
 			echo '<td><code>' . esc_html( $license['key'] ) . '</code><br>';
 			self::account_button( $license['id'], 'resend', '', __( 'Email it to me', 'cielo-license-server' ) );
 			$end = cls_updates_end_text( $product );
@@ -249,7 +245,7 @@ class CLS_Frontend {
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		if ( 'free' === $do ) {
 			$domain = isset( $_POST['domain'] ) ? cls_normalize_domain( sanitize_text_field( wp_unslash( $_POST['domain'] ) ) ) : '';
-			cls_remove_domain( $id, $domain );
+			cls_remove_domain( $id, $domain, 'freed_account' );
 			self::back( array( 'cls_account' => 'freed' ) );
 		}
 		if ( 'resend' === $do && cls_rate_limit( 'resend-' . $id, 5, HOUR_IN_SECONDS ) ) {

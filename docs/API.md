@@ -1,16 +1,16 @@
 # Client API
 
-Base: `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
+Base: the store's **License API address** (Licenses > Settings), such as `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 
 ```json
 { "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "professional-notebook", "version": "1.0.0" }
 ```
 
-`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one IP).
+`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, 60 in 10 minutes for one site or one key, or 30 unknown keys in an hour from one address). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
 
 | Endpoint | Answers |
 | --- | --- |
-| `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`) · `domain_limit` (+ `domain`: where it is active) · refusals |
+| `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain`: where it is active) · refusals |
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (a download link for one hour, only when `valid`) |
@@ -18,10 +18,68 @@ Base: `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 
 Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
 
+**Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses (filter `cls_is_dev_domain`). They activate, verify and update like any site. Staging subdomains of real domains count. `domain_limit` names only the sites that count.
+
+**Release lookups:** `update` asks GitHub for the latest release at most once an hour per product. When GitHub fails or refuses, the last release seen is used (and GitHub is asked again after 5 minutes). An optional GitHub token in Settings raises GitHub's limit.
+
 Once the store has announced the end of support for a product (at least a year ahead), every `valid` answer also carries `updates_end` (`YYYY-MM-DD`) and `notice` (words to show the site owner). After that day `update` gives no `package`.
 
 An end date counts through that day (UTC). After it the client plugin keeps working; only downloads stop.
 
-**Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
+**Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set to `cielo-product-fields` when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
-Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself).
+Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+
+## Plans and what a license includes
+
+Every `valid` answer carries `plan` (the license's plan slug, such as `free`, `lifetime`, `yearly`) and `includes`: what the license unlocks, comma-separated, from `updates`, `templates`, `addons` (filter `cls_include_types` adds more). `update` gives a `package` only when `includes` has `updates`. A client unlocks templates or add-ons only from a signed answer that includes them; Phase 6 will serve those items only to licenses that include them.
+
+## Signed answers
+
+Every answer to `activate`, `deactivate`, `verify` and `update` carries a `signature`:
+
+```json
+"signature": { "v": 1, "alg": "ed25519", "kid": "3f9a…", "site": "example.com", "ts": 1797552841, "sig": "<base64>" }
+```
+
+`sig` is an Ed25519 signature, by the store's key, of these lines joined with `\n` (a missing field is an empty line):
+
+```
+cls-sig-v1
+<action: activate | deactivate | verify | update>
+<site: signature.site>
+<plugin: the product slug the call was for>
+<status>
+<expires>
+<updates_end>
+<new_version>
+<package>
+<package_sha256>
+<includes>
+<ts: signature.ts>
+```
+
+`GET public-key` gives `{ alg, kid, public_key }` (base64). Build the public key into the client; never fetch it at run time. `update` adds `package_sha256` (the zip's SHA-256, from GitHub's asset digest) when it is known.
+
+## Rules for client plugins (Quentin, 2026-12-17)
+
+1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
+2. **Signatures:** check `signature` with the built-in public key (or keys, by `kid`, so a key can be replaced in a later release). Refuse an answer that is unsigned, wrongly signed, for another `site`, or more than 24 hours from the site's clock. Treat a refused answer like an unreachable server.
+3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the downloaded zip matches it.
+4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable.
+5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
+6. Send nothing while no license is saved; check at most every 12 hours; free the license on uninstall; list the store under External services in the readme.
+
+## Planned: licensed templates and add-ons (not built yet)
+
+Approved 2026-12-18 as Phase 6; details may change before it is built.
+
+| Call | Body | Answer |
+| --- | --- | --- |
+| `catalog` (POST) | as `verify` | `valid` + `items`: `[{ id, kind, slug, version, title, size, sha256, needs }]` for the license's product, signed; `package_sha256` carries the SHA-256 of the `items` list as sent (JSON, no spaces), so the signed text format stays the same. Refusals as `verify`; `site_inactive` gets no items. |
+| `fetch` (POST) | as `verify` + `item` (id) | `valid` + `package` (a one-hour signed link) + `package_sha256` (the file's), signed. |
+| `item` (GET) | the signed link | streams the file from private storage; 403 once expired or no longer licensed. |
+
+Clients check the signature and the file's SHA-256, keep templates as data (never run them), install add-on zips with WordPress's upgrader, and keep installed items when a license ends.
+
+Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.

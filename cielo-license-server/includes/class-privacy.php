@@ -1,0 +1,153 @@
+<?php
+/**
+ * WordPress privacy tools (Tools > Export / Erase Personal Data) for licenses
+ * and news consent.
+ *
+ * Export: every license with the person's email or owned by their account, with
+ * its key, plugin, kind, status, end date, sites and history, plus news consent.
+ * Erase: frees the sites, removes the email, owner, history and last checks from
+ * those licenses (the license record stays, for orders and accounting, and can no
+ * longer be activated) and deletes news consent.
+ *
+ * @package Cielo_License_Server
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CLS_Privacy {
+
+	public static function init() {
+		add_filter( 'wp_privacy_personal_data_exporters', array( __CLASS__, 'register_exporter' ) );
+		add_filter( 'wp_privacy_personal_data_erasers', array( __CLASS__, 'register_eraser' ) );
+		add_action( 'admin_init', array( __CLASS__, 'policy_text' ) );
+	}
+
+	public static function register_exporter( $exporters ) {
+		$exporters['cielo-license-server'] = array(
+			'exporter_friendly_name' => __( 'Licenses', 'cielo-license-server' ),
+			'callback'               => array( __CLASS__, 'export' ),
+		);
+		return $exporters;
+	}
+
+	public static function register_eraser( $erasers ) {
+		$erasers['cielo-license-server'] = array(
+			'eraser_friendly_name' => __( 'Licenses', 'cielo-license-server' ),
+			'callback'             => array( __CLASS__, 'erase' ),
+		);
+		return $erasers;
+	}
+
+	/** Licenses for an email (by license email or by the account with it). */
+	private static function licenses_for( $email ) {
+		$email = strtolower( (string) $email );
+		$user  = get_user_by( 'email', $email );
+		if ( $user ) {
+			return cls_user_licenses( $user );
+		}
+		$ids = get_posts(
+			array(
+				'post_type'      => 'cielo_license',
+				'post_status'    => 'any',
+				'posts_per_page' => 100,
+				'fields'         => 'ids',
+				'meta_key'       => '_license_email', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Privacy requests are rare.
+				'meta_value'     => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Privacy requests are rare.
+			)
+		);
+		return array_map( 'cls_license', $ids );
+	}
+
+	public static function export( $email, $page = 1 ) {
+		$items = array();
+		foreach ( self::licenses_for( $email ) as $license ) {
+			$history = array();
+			foreach ( cls_license_log( $license['id'] ) as $entry ) {
+				$history[] = gmdate( 'Y-m-d H:i', (int) $entry['t'] ) . ' UTC ' . $entry['event'] . ( $entry['domain'] ? ' ' . $entry['domain'] : '' );
+			}
+			$checks = array();
+			foreach ( cls_license_seen( $license['id'] ) as $domain => $entry ) {
+				$checks[] = $domain . ': ' . gmdate( 'Y-m-d H:i', $entry['t'] ) . ' UTC' . ( $entry['version'] ? ' ' . $entry['plugin'] . ' ' . $entry['version'] : '' ) . ( $entry['host'] ? ' via ' . $entry['host'] : '' );
+			}
+			$items[] = array(
+				'group_id'    => 'cielo-licenses',
+				'group_label' => __( 'Licenses', 'cielo-license-server' ),
+				'item_id'     => 'cielo-license-' . $license['id'],
+				'data'        => array(
+					array( 'name' => __( 'License key', 'cielo-license-server' ), 'value' => $license['key'] ),
+					array( 'name' => __( 'Email', 'cielo-license-server' ), 'value' => $license['email'] ),
+					array( 'name' => __( 'Plugin', 'cielo-license-server' ), 'value' => $license['plugin'] ),
+					array( 'name' => __( 'Kind', 'cielo-license-server' ), 'value' => $license['kind'] ),
+					array( 'name' => __( 'Status', 'cielo-license-server' ), 'value' => $license['status'] ),
+					array( 'name' => __( 'Updates', 'cielo-license-server' ), 'value' => cls_expiry_text( $license['expires'] ) ),
+					array( 'name' => __( 'Active on', 'cielo-license-server' ), 'value' => implode( ', ', $license['domains'] ) ),
+					array( 'name' => __( 'Last check per site', 'cielo-license-server' ), 'value' => implode( "\n", $checks ) ),
+					array( 'name' => __( 'History', 'cielo-license-server' ), 'value' => implode( "\n", $history ) ),
+				),
+			);
+		}
+		$user    = get_user_by( 'email', $email );
+		$consent = $user ? get_user_meta( $user->ID, 'cls_news_consent', true ) : '';
+		if ( is_array( $consent ) && ! empty( $consent['granted'] ) ) {
+			$items[] = array(
+				'group_id'    => 'cielo-license-consent',
+				'group_label' => __( 'News by email', 'cielo-license-server' ),
+				'item_id'     => 'cielo-license-consent-' . $user->ID,
+				'data'        => array(
+					array( 'name' => __( 'Agreed to', 'cielo-license-server' ), 'value' => isset( $consent['text'] ) ? $consent['text'] : '' ),
+					array( 'name' => __( 'When', 'cielo-license-server' ), 'value' => isset( $consent['at'] ) ? $consent['at'] : '' ),
+				),
+			);
+		}
+		return array(
+			'data' => $items,
+			'done' => true,
+		);
+	}
+
+	public static function erase( $email, $page = 1 ) {
+		$removed = false;
+		foreach ( self::licenses_for( $email ) as $license ) {
+			foreach ( $license['domains'] as $domain ) {
+				cls_remove_domain( $license['id'], $domain, 'erased' );
+			}
+			update_post_meta( $license['id'], '_license_email', '' );
+			delete_post_meta( $license['id'], '_license_log' );
+			delete_post_meta( $license['id'], '_license_seen' );
+			cls_log( $license['id'], 'erased' );
+			wp_update_post(
+				array(
+					'ID'          => $license['id'],
+					'post_author' => 0,
+					/* translators: %d: license id */
+					'post_title'  => sprintf( __( 'Erased license #%d', 'cielo-license-server' ), $license['id'] ),
+				)
+			);
+			$removed = true;
+		}
+		$user = get_user_by( 'email', $email );
+		if ( $user && get_user_meta( $user->ID, 'cls_news_consent', true ) ) {
+			delete_user_meta( $user->ID, 'cls_news_consent' );
+			$removed = true;
+		}
+		return array(
+			'items_removed'  => $removed,
+			'items_retained' => false,
+			'messages'       => array(),
+			'done'           => true,
+		);
+	}
+
+	/** Suggested text for the site's privacy policy (Settings > Privacy). */
+	public static function policy_text() {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+		wp_add_privacy_policy_content(
+			__( 'Cielo License Server', 'cielo-license-server' ),
+			wp_kses_post( wpautop( __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ) ) )
+		);
+	}
+}

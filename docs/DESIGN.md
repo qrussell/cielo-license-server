@@ -1,6 +1,6 @@
 # Cielo License Server: how it should work
 
-Written 2026-12-17 from Quentin's decisions in the Professional Notebook project. Version 1.1.0 (GitLab `lab/cielo-license-server` MR !1) does all of this unless marked **To decide** or **Later**.
+Written 2026-12-17 from Quentin's decisions in the Professional Notebook project, updated the same day for 1.2.0 (MR !2) and the plan review (https://claude.ai/artifact/MAeoTvzG9E9Vz8n88cbz4Z). The server does all of this unless marked **Later**; client rules are for each client plugin.
 
 ## 1. Purpose
 
@@ -24,6 +24,14 @@ It stays **private** (GitLab only, never on GitHub or WordPress.org) but is buil
 - One free license per person and plugin: signing up again resends the same key.
 - Each purchase makes a new license (a second site needs a second key). Renewing a license that has ended keeps its key.
 - **Anyone can report issues** on each plugin's GitHub repo, with or without a license.
+
+## 2a. License types: plans (Quentin, 2026-12-17)
+
+Quentin wants several license types: lifetime, yearly, free, add-on access and template access. Each plugin has **plans** (Licenses > Settings > Plans): a WooCommerce product, a term (lifetime, `+1 year` or the like, or a date), sites at a time, and what it includes (`updates`, `templates`, `addons`). Every plugin has a `free` plan (its free sign-up) and a `paid` plan (its product row) by default, both updates only; a row with that slug changes them.
+
+- A license records its plan; what it includes follows the plan (so changing a plan changes its licenses), unless the license screen gives it its own list. All-access licenses include everything.
+- Buying a dated plan (such as yearly) again within 30 days of its end, or after any license for that plugin has ended, renews the same key from its end date. Otherwise each purchase makes a new license. Refunding a renewal puts the old end date back.
+- An add-on that is its own plugin can still be its own product row with its own key.
 
 ## 3. Terms (Quentin)
 
@@ -49,17 +57,19 @@ Each plugin's GitHub Pages site links to its sign-up page (Professional Notebook
 
 ## 5. API for client plugins
 
-Full reference: [docs/API.md](API.md). JSON POST to `https://cielocloud.org/wp-json/cielo-licenses/v1/<call>` with `license_key`, `email`, `domain`, `plugin` (the product slug) and `version`.
+Full reference: [API.md](API.md). JSON POST to `https://cielocloud.org/wp-json/cielo-licenses/v1/<call>` with `license_key`, `email`, `domain`, `plugin` (the product slug) and `version`.
 
 - `activate`, `deactivate`, `verify`, `update` (which returns a one-hour signed `download` link), and `download` (GET).
 - Answers: `valid`, `site_inactive`, `domain_limit` (+ `domain`), `deactivated`, `not_active`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, and `rate_limited` (HTTP 429).
-- Domains are stored as the host only, lower case, without `www.`.
-- **Older clients** (Cielo Product Fields 1.x: `verify` with key + domain, no email) keep working. Licenses made before 1.1.0 keep unlimited sites.
+- Domains are stored as the host (and port) only, lower case, without `www.`.
+- **Local and test sites** (`localhost`, `.localhost`, `.local`, `.test`, `.example`, IP addresses) never use up the one site (Quentin, 2026-12-17). Staging subdomains count.
+- **Older clients** (Cielo Product Fields 1.x: `verify` with key + domain, no email) keep working. Licenses made before 1.1.0 keep unlimited sites. A call without `plugin` counts as Settings > Product for older clients (Cielo Product Fields), so other products' keys are refused.
 
 Client rules (as in Professional Notebook's `includes/license.php`):
 - Send nothing while no license is saved.
 - Verify at most every 12 hours, from WordPress's update check.
-- Keep the last answer if the server can't be reached.
+- Keep the last good answer for 30 days if the server can't be reached, then show a notice; never switch features off.
+- Call the License API address (constant or filter, with fallbacks) and check every answer's signature with the built-in public key.
 - Treat a copy of the site on another domain as unlicensed.
 - Free the license on uninstall.
 - List cielocloud.org under External services in the readme.
@@ -67,25 +77,42 @@ Client rules (as in Professional Notebook's `includes/license.php`):
 ## 6. Admin (cielocloud.org wp-admin)
 
 - **Licenses list:** plugin, kind (free, paid, or given by hand), updates, and active sites.
-- **License screen:** read-only key, owner email (links the license to that account), plugin or all-access, kind, status (active, revoked, or expired), "Updates through" date (blank for lifetime), sites at a time (0 = no limit), free a site, and email the key to the owner. Only administrators can edit licenses.
-- **Licenses > Settings:** one row per plugin with slug, name, GitHub repo, WooCommerce product id, Free from, Free until, Free updates end, Paid updates end, Sites, and Support ends. Also the store name, the My licenses page address, the news box text, and the license terms.
+- **License screen:** read-only key, owner email (links the license to that account), plugin or all-access, kind, status (active, revoked, or expired), "Updates through" date (blank for lifetime), sites at a time (0 = no limit), free a site, email the key to the owner, each site's last check (version and server address called), and a history of activations, freed sites, orders and refunds. Only administrators can edit licenses.
+- **Licenses > Installations:** licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called (Quentin, 2026-12-17). Local and test sites apart. Unlicensed copies never contact the server and are not counted.
+- **Licenses > Settings:** one row per plugin with slug, name, GitHub repo, WooCommerce product id, Free from, Free until, Free updates end, Paid updates end, Sites, Support ends and Buy page (linked once free licenses end). Also the store name, the My licenses page address, the news box text, the license terms, the product for older clients, where the visitor address comes from (CF-Connecting-IP, trusted only from Cloudflare's published addresses; or your own proxy's header from addresses you list), and an optional GitHub token. The page also explains an optional Cloudflare rate limiting rule, a follow-up after install.
 
 **Values for Professional Notebook:** slug `professional-notebook`, repo `qrussell/professional-notebook`, Free from `2027-01-01`, Free until `2027-12-31`, Free updates end blank (lifetime), Paid updates end blank (lifetime), Sites `1`, WooCommerce product id set once the $59 product exists.
 
 ## 7. Data and security
 
-- Licenses are `cielo_license` posts. Meta: `_license_key`, `_license_email`, `_license_plugin`, `_license_kind`, `_license_status`, `_license_expires`, `_license_domains`, `_license_max_domains`. The owner is the post author.
+- Licenses are `cielo_license` posts. Meta: `_license_key`, `_license_email`, `_license_plugin`, `_license_kind`, `_license_status`, `_license_expires`, `_license_domains`, `_license_max_domains`, `_license_seen` (per active site: last check, plugin, version, server address), `_license_log` (last 50 events). The owner is the post author.
 - News consent is stored in user meta `cls_news_consent`.
-- **Nothing about client sites' users or content is stored or sent.**
-- Email and key must both match. API limit: 120 calls per 10 minutes per IP, plus a separate limit on unknown keys. Download links are HMAC-signed and expire after an hour.
+- **Nothing about client sites' users or content is stored or sent.** No IP addresses are kept.
+- Email and key must both match. API limits: 120 calls per 10 minutes per address, 60 per 10 minutes per site and per key, 30 unknown keys an hour per address. Download links are HMAC-signed and expire after an hour.
+- WordPress's Export and Erase Personal Data cover licenses, sites, history and news consent.
+- Paid orders: one license per unit; guest buyers get an account; a full refund or cancellation revokes new licenses and puts renewed ones back.
 - My licenses checks ownership on every action.
 - Update cielocloud.org's privacy page to cover license accounts and news consent.
 
-## 8. To decide (Quentin)
+## 8. Decided (Quentin, 2026-12-17)
 
-1. **How the server handles every licensed plugin.** Today it's one row per plugin plus an optional "all-access" license. Quentin said this is still to be decided: whether there should be bundles, one account-wide key, or different prices or site limits per plugin.
-2. **WordPress.org:** recommended to stay off. A WordPress.org listing updates for free from WordPress.org, so the license can't gate those updates.
-3. **Private zips:** release zips are public on GitHub, so today a license gates only one-click updates. To make them truly private, store the zips privately and serve them through the `cls_download_url` filter.
+1. **Every licensed plugin** is one row in Settings with its own free window, price, end dates and site limit. All-access licenses only by hand; no bundle yet (a bundle can be a WooCommerce product later without a data change).
+2. **WordPress.org:** stay off for licensed plugins.
+3. **Private zips:** not now; public GitHub release zips, the license gates one-click updates. Revisit later (the `cls_download_url` filter is ready).
+4. Local and test sites don't use up the one site. CI runs lint and tests on every merge request.
+
+5. **If the server's address changes** (plan decisions 6 to 10, accepted 2026-12-17): a dedicated address, `licenses.cielocloud.org` (setting: License API address); clients take the address from a constant or filter with fallback addresses; every answer is signed (Ed25519) and clients check it with a public key built in, plus the zip's SHA-256; clients keep the last good answer for 30 days offline and never switch features off; site moves as in section 2. The address and the public key must be in each client before it ships licensing. Client rules: [API.md](API.md).
+
+## 8a. Planned: licensed templates and add-ons (Phase 6, approved 2026-12-18, not built)
+
+Premium material lives on the server and downloads only to a licensed site, so a copy with the license code removed still lacks it. Plan: https://claude.ai/artifact/MAeoTvzG9E9Vz8n88cbz4Z (section "Licensed templates and add-ons").
+
+- **Items** (Licenses > Library): product, kind (`template`: data such as JSON, never PHP; `addon`: a zip the plugin installs; `content`: presets that keep arriving), slug, version, title, needed plugin version, file; the server records SHA-256 and size.
+- **Storage:** a private uploads folder with a deny-all rule, served by PHP after the license check; never on public GitHub releases.
+- **API:** `catalog` and `fetch` (see [API.md](API.md), "Planned"), signed like every answer, with checksums.
+- **After a license ends:** no new items or versions; installed items keep working (recommended, decision 12).
+- Items are served only to licenses whose plan includes them (`templates` for templates and content, `addons` for add-ons).
+- **To confirm (decisions 11 to 15):** Professional Notebook's template packs first; installed items keep working; add-on code GPL, templates and content under the store's terms (have them checked); free 2027 licenses get premium items; server-side generation later as its own decision.
 
 ## 9. Later: becoming a product
 
@@ -99,7 +126,8 @@ Client rules (as in Professional Notebook's `includes/license.php`):
 
 ## 10. Before going live
 
-1. Review and merge MR !1, install it on cielocloud.org, and fill in Settings.
+1. Review and merge MR !1 and MR !2, install on cielocloud.org, and fill in Settings (README).
 2. Make the Free license and My licenses pages, and check that the site sends email.
-3. Run one WooCommerce test order (this wasn't tested in the cloud).
-4. Then merge Professional Notebook MR !35 and release. A plugin with license checks but no live server would leave sites unable to update.
+3. Have the terms checked (not legal advice). Run one real WooCommerce test order before paid sales (WooCommerce flows are covered by `tests/woo_test.py`).
+4. If behind Cloudflare, add the rate limiting rule from Settings.
+5. Then merge Professional Notebook MR !35 and release. A plugin with license checks but no live server would leave sites unable to update.
