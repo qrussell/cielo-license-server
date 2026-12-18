@@ -14,7 +14,13 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **Active installations** (Licenses > Installations): licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called, so an old address can be retired once no site uses it.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key, last check per site, history), Licenses > Settings (products with Buy page, store name, My licenses page, news box text, product for older clients, visitor address behind a proxy, GitHub token).
 
-API: [docs/API.md](docs/API.md). How it should work, with Quentin's decisions: [docs/DESIGN.md](docs/DESIGN.md).
+**Documentation:**
+
+- [docs/GUIDE.md](docs/GUIDE.md): guide for plugin developers (set up a store, add products, give out licenses, add licensing to a plugin, releases, troubleshooting).
+- [examples/license-client/](examples/license-client/): a drop-in client class (License box + WordPress updates) to copy into a plugin.
+- [docs/API.md](docs/API.md): the client API.
+- [docs/DESIGN.md](docs/DESIGN.md): how it should work, with Quentin's decisions.
+- [docs/index.html](docs/index.html): product website draft (not published; open the file in a browser).
 
 ## Setting it up on cielocloud.org
 
@@ -42,9 +48,10 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
 python3 tests/api_test.py    # 97 checks: plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 25 checks with WooCommerce: plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
+tests/client_test.sh         # 24 checks: the drop-in client in examples/ against the server (signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
 ```
 
-Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs both on every merge request, with WooCommerce 10.4.2 from its GitHub release.
+Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every merge request, with WooCommerce 10.4.2 from its GitHub release.
 
 ## Becoming a product later
 

@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en" data-version="1.2.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cielo License Server – License keys and updates for the WordPress plugins you make</title>
+<meta name="description" content="A WordPress plugin that gives out license keys for your own plugins: free keys by email, paid keys from WooCommerce, one site at a time, a My licenses page, and one-click updates from your GitHub releases.">
+<!-- Draft, not published (Quentin, 2026-12-17). When a domain is chosen add: docs/CNAME, <link rel="canonical">, og:url and an absolute og:image (1200x630) on that domain. -->
+<meta property="og:title" content="Cielo License Server">
+<meta property="og:description" content="License keys and one-click updates for the WordPress plugins you make.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23123b3a'/%3E%3Ccircle cx='12' cy='16' r='6' fill='none' stroke='%23f2c14e' stroke-width='3'/%3E%3Cpath d='M18 16h9M23 16v4M27 16v3' stroke='%23f2c14e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%23123b3a'/%3E%3Ccircle cx='68' cy='90' r='32' fill='none' stroke='%23f2c14e' stroke-width='16'/%3E%3Cpath d='M100 90h50M128 90v22M150 90v16' stroke='%23f2c14e' stroke-width='16' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" id="themeColorMeta" content="#0d1f1f">
+<script>
+(function () {
+  var d = document.documentElement, K = 'lk-theme', ok = /^(light|dark|auto)$/;
+  var q = new URLSearchParams(location.search), u = (q.get('theme') || q.get('igp_scheme') || '').toLowerCase(), s;
+  try { s = localStorage.getItem(K); } catch (e) {}
+  var mq = matchMedia('(prefers-color-scheme: dark)'), mode = 'auto';
+  function apply(m) {
+    if (!ok.test(m)) return false; mode = m;
+    var t = m === 'auto' ? (mq.matches ? 'dark' : 'light') : m;
+    d.classList.remove('light', 'dark'); d.classList.add(t);
+    d.setAttribute('data-theme', t); d.style.colorScheme = t;
+    var mc = document.getElementById('themeColorMeta');
+    if (mc) mc.content = t === 'dark' ? '#0d1f1f' : '#ece8df';
+    document.dispatchEvent(new CustomEvent('gp:theme', { detail: { mode: m, scheme: t } }));
+    return true;
+  }
+  apply(ok.test(u) ? u : (ok.test(s) ? s : 'auto'));
+  mq.addEventListener('change', function () { if (mode === 'auto') apply('auto'); });
+  window.gpTheme = { get: function () { return mode; },
+    set: function (m) { if (apply(m)) { try { localStorage.setItem(K, m); } catch (e) {} } } };
+  if (window.parent !== window) {
+    d.classList.add('embedded');
+    addEventListener('message', function (e) {
+      if (e.source === window.parent && e.data && e.data.type === 'igp:scheme') apply(e.data.scheme);
+    });
+  }
+  // Blended inline is not framed, so this listener sits outside the framed check.
+  addEventListener('igp:scheme', function (e) { if (e.detail) apply(e.detail.scheme); });
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Direction: "the key cutter's bench". Deep bottle green and brass, like a locksmith's
+   counter; keys and API answers in a typewriter-ish mono on perforated ticket stubs.
+   Precise and calm, for developers. Prefix lk-. */
+:root{
+  --lk-bg:#0d1f1f; --lk-bg2:#102828; --lk-card:#143131; --lk-card2:#183a3a;
+  --lk-ink:#eef3ee; --lk-muted:#a9bdb6; --lk-line:rgba(238,243,238,.12);
+  --lk-accent:var(--igp-accent,#f2c14e); --lk-accent-ink:#1b1606; --lk-teal:#5fd1b9;
+  --lk-red:#ff8f80; --lk-shadow:0 1px 0 rgba(0,0,0,.25),0 12px 30px -18px rgba(0,0,0,.6);
+  --lk-head:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;
+  --lk-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --lk-body:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+html.light,html[data-theme="light"]{
+  --lk-bg:#ece8df; --lk-bg2:#e2ddd0; --lk-card:#ffffff; --lk-card2:#f7f4ec;
+  --lk-ink:#13201f; --lk-muted:#4c5a57; --lk-line:rgba(25,32,30,.13);
+  --lk-accent:var(--igp-accent,#8a5a00); --lk-accent-ink:#ffffff; --lk-teal:#0d6b5b;
+  --lk-red:#a8321f; --lk-shadow:0 1px 0 rgba(20,24,20,.05),0 10px 26px -18px rgba(40,34,10,.45);
+}
+html,body{background:var(--lk-bg);color:var(--lk-ink);font-family:var(--lk-body);margin:0}
+body{line-height:1.6;-webkit-font-smoothing:antialiased}
+.lk-wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.lk-skip.skip-link{position:absolute;left:-9999px;top:8px;background:var(--lk-accent);color:var(--lk-accent-ink);padding:8px 14px;border-radius:6px;z-index:100}
+.lk-skip.skip-link:focus{left:12px}
+main :focus-visible,.site-header :focus-visible,.lk-foot :focus-visible{outline:3px solid var(--lk-teal);outline-offset:2px;border-radius:4px}
+main h1,main h2,main h3,.lk-foot h2{font-family:var(--lk-head);color:var(--lk-ink);letter-spacing:-.01em;line-height:1.15}
+main p,main li{color:var(--lk-ink)}
+main a,.lk-foot a{color:var(--lk-teal)}
+main code,main pre{font-family:var(--lk-mono)}
+
+/* Header (behaviour from the shared contract) */
+.site-header{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 24px;background:color-mix(in srgb,var(--lk-bg) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--lk-line)}
+.brand{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:10px;color:var(--lk-ink);text-decoration:none;font-family:var(--lk-head);font-weight:800;font-size:18px}
+.brand svg{flex:none}
+.lk-brand-name{overflow:hidden;text-overflow:ellipsis}
+.lk-badge{font-family:var(--lk-mono);font-size:11px;font-weight:500;color:var(--lk-muted);border:1px solid var(--lk-line);border-radius:999px;padding:1px 8px}
+#site-nav{display:flex;gap:4px}
+#site-nav a{color:var(--lk-muted);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px}
+#site-nav a:hover{color:var(--lk-ink)}
+#site-nav a[aria-current]{color:var(--lk-ink);background:var(--lk-card2);box-shadow:inset 0 -2px 0 var(--lk-accent)}
+.lk-actions{display:flex;gap:6px;align-items:center}
+.lk-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;border:1px solid var(--lk-line);background:var(--lk-card);color:var(--lk-ink);cursor:pointer;padding:0}
+.lk-icon-btn svg{width:18px;height:18px}
+.site-header [aria-controls="site-nav"]{display:none;width:36px;height:36px}
+.site-header [aria-controls="site-nav"] .lk-x{display:none}
+.site-header [aria-controls="site-nav"][aria-expanded="true"] .lk-x{display:block}
+.site-header [aria-controls="site-nav"][aria-expanded="true"] .lk-burger{display:none}
+.lk-theme .lk-i{display:none}
+html[data-lk-mode="auto"] .lk-theme .lk-i-auto,html[data-lk-mode="light"] .lk-theme .lk-i-light,html[data-lk-mode="dark"] .lk-theme .lk-i-dark{display:block}
+html:not([data-lk-mode]) .lk-theme .lk-i-auto{display:block}
+html.embedded .lk-theme,html.igp-embedded .lk-theme{display:none}
+main section{scroll-margin-top:80px}
+@media (max-width:860px){
+  .site-header{position:relative}
+  #site-nav{display:none;order:3;flex-basis:100%;flex-direction:column;padding:6px 0 4px}
+  .site-header.nav-open #site-nav{display:flex}
+  #site-nav a{font-size:16px;min-height:44px;display:flex;align-items:center}
+  .site-header [aria-controls="site-nav"]{display:inline-flex}
+  main section{scroll-margin-top:16px}
+  .lk-badge{display:none}
+}
+
+/* Hero */
+.hero{padding:72px 0 56px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--lk-line) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(180deg,#000 30%,transparent);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent);pointer-events:none}
+.lk-hero-grid{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.lk-hero-grid>*{min-width:0}
+.lk-eyebrow{font-family:var(--lk-mono);font-size:13px;color:var(--lk-accent);letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}
+.hero h1{font-size:clamp(36px,5.4vw,60px);margin:0 0 14px;font-weight:800}
+.lk-tagline{font-size:clamp(18px,2vw,21px);color:var(--lk-muted)!important;margin:0 0 26px;max-width:34em}
+.lk-cta{display:flex;flex-wrap:wrap;gap:12px}
+.lk-btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;text-decoration:none;padding:12px 18px;border-radius:10px;border:1px solid var(--lk-line);background:var(--lk-card);color:var(--lk-ink)!important;font-size:15px;cursor:pointer;font-family:var(--lk-body)}
+.lk-btn-primary{background:var(--lk-accent);color:var(--lk-accent-ink)!important;border-color:transparent}
+.lk-facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:28px 0 0;padding:0;list-style:none;font-family:var(--lk-mono);font-size:13px}
+.lk-facts li{color:var(--lk-muted)}
+.lk-facts b{color:var(--lk-ink);font-weight:600}
+
+/* Ticket stub: the motif */
+.lk-stub{position:relative;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:14px;box-shadow:var(--lk-shadow);padding:22px 24px}
+.lk-stub::before,.lk-stub::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:var(--lk-bg);border:1px solid var(--lk-line);top:calc(50% - 11px)}
+.lk-stub::before{left:-12px;clip-path:inset(0 0 0 50%)}
+.lk-stub::after{right:-12px;clip-path:inset(0 50% 0 0)}
+.lk-stub-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--lk-mono);font-size:12px;color:var(--lk-muted);text-transform:uppercase;letter-spacing:.08em}
+.lk-key{font-family:var(--lk-mono);font-size:clamp(15px,2.2vw,20px);font-weight:600;letter-spacing:.06em;margin:14px 0 16px;word-break:break-all;color:var(--lk-ink)}
+.lk-perf{border-top:2px dashed var(--lk-line);margin:16px -24px;}
+.lk-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:14px}
+.lk-kv dt{color:var(--lk-muted);font-family:var(--lk-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.lk-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.lk-pill{display:inline-block;font-family:var(--lk-mono);font-size:12px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--lk-teal) 18%,transparent);color:var(--lk-teal);font-weight:600}
+.lk-hero-art{display:grid;gap:16px}
+.lk-hero-art .lk-stub:nth-child(2){margin-left:36px;background:var(--lk-card2)}
+.lk-flow{font-family:var(--lk-mono);font-size:13px;color:var(--lk-muted);margin:0}
+.lk-flow b{color:var(--lk-accent);font-weight:600}
+
+/* Sections */
+.lk-sec{padding:76px 0}
+.lk-sec.lk-band{background:var(--lk-bg2);border-block:1px solid var(--lk-line)}
+.lk-sec h2{font-size:clamp(28px,3.4vw,40px);margin:0 0 10px;font-weight:800}
+.lk-lead{color:var(--lk-muted)!important;font-size:18px;max-width:46em;margin:0 0 36px}
+.lk-num{font-family:var(--lk-mono);color:var(--lk-accent);font-size:13px;letter-spacing:.08em;margin:0 0 8px}
+
+/* How it works: a three-stop rail */
+.lk-rail{display:grid;grid-template-columns:repeat(3,1fr);gap:0;counter-reset:s;list-style:none;margin:0;padding:0}
+.lk-rail>li{min-width:0;position:relative;padding:28px 26px 26px;border-top:3px solid var(--lk-accent)}
+.lk-rail>li+li{border-left:1px dashed var(--lk-line)}
+.lk-rail>li::before{counter-increment:s;content:"0" counter(s);font-family:var(--lk-mono);font-size:13px;color:var(--lk-accent);position:absolute;top:-28px;left:26px}
+.lk-rail h3{margin:0 0 8px;font-size:21px}
+.lk-rail p{margin:0;color:var(--lk-muted)!important}
+
+/* Demo */
+.lk-demo{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:start}
+.lk-demo>*{min-width:0}
+.lk-wpbox{background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;box-shadow:var(--lk-shadow);overflow:hidden}
+.lk-wpbar{display:flex;gap:6px;align-items:center;padding:10px 14px;background:var(--lk-card2);border-bottom:1px solid var(--lk-line);font-family:var(--lk-mono);font-size:12px;color:var(--lk-muted)}
+.lk-wpbar i{width:9px;height:9px;border-radius:50%;background:var(--lk-line);display:inline-block}
+.lk-wpbody{padding:20px}
+.lk-wpbody h3{margin:0 0 6px;font-size:19px}
+.lk-status{margin:8px 0 14px;padding:10px 12px;border-left:4px solid var(--lk-muted);background:var(--lk-card2);border-radius:0 8px 8px 0;font-size:15px}
+.lk-status[data-tone="ok"]{border-color:var(--lk-teal)}
+.lk-status[data-tone="bad"]{border-color:var(--lk-red)}
+.lk-field{display:block;margin:0 0 12px;font-size:14px;font-weight:600}
+.lk-field input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border-radius:8px;border:1px solid var(--lk-line);background:var(--lk-bg);color:var(--lk-ink);font:500 14px var(--lk-mono)}
+.lk-row{display:flex;flex-wrap:wrap;gap:8px}
+.lk-small{font-size:13px;color:var(--lk-muted)!important;margin:10px 0 0}
+.lk-upd{margin:16px 0 0;padding:12px 14px;border:1px dashed var(--lk-line);border-radius:10px;font-size:14px}
+.lk-upd b{font-family:var(--lk-mono)}
+.lk-scen{border:0;margin:0 0 16px;padding:0}
+.lk-scen legend{font-weight:700;font-family:var(--lk-head);font-size:17px;margin:0 0 10px;color:var(--lk-ink)}
+.lk-scen-list{display:grid;gap:8px}
+.lk-scen-list button{text-align:left;display:block;width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--lk-line);background:var(--lk-card);color:var(--lk-ink);font:500 14px var(--lk-body);cursor:pointer}
+.lk-scen-list button small{display:block;color:var(--lk-muted);font-size:12.5px;font-weight:400}
+.lk-scen-list button[aria-checked="true"]{border-color:var(--lk-accent);box-shadow:inset 4px 0 0 var(--lk-accent)}
+.lk-term{background:#0a1514;color:#d8e6e1;border-radius:12px;padding:14px 16px;font:13px/1.55 var(--lk-mono);overflow:auto;margin:0;border:1px solid rgba(255,255,255,.08)}
+.lk-term .lk-c{color:#7f958f}
+.lk-term .lk-s{color:#f2c14e}
+.lk-note{font-size:13px;color:var(--lk-muted)!important;margin:12px 0 0}
+.lk-js-only{display:none}
+html.lk-js .lk-js-only{display:revert}
+html.lk-js .lk-nojs{display:none}
+main [hidden]{display:none!important}
+
+/* Features: ledger rows */
+.lk-ledger{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.lk-ledger>article{min-width:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;padding:22px;box-shadow:var(--lk-shadow);display:grid;grid-template-columns:40px 1fr;gap:4px 14px}
+.lk-ledger svg{width:30px;height:30px;color:var(--lk-accent);grid-row:span 2}
+.lk-ledger h3{margin:0;font-size:18px}
+.lk-ledger p{margin:0;color:var(--lk-muted)!important;font-size:15px}
+
+/* Developers */
+.lk-dev{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.lk-dev>*{min-width:0}
+.lk-codecard{position:relative}
+.lk-codecard .lk-copy{position:absolute;top:8px;right:8px;font:600 12px var(--lk-mono);padding:5px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:#132423;color:#eef3ee;cursor:pointer}
+.lk-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.lk-tblwrap{overflow-x:auto;border:1px solid var(--lk-line);border-radius:12px;background:var(--lk-card)}
+.lk-tbl th,.lk-tbl td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--lk-line);vertical-align:top;color:var(--lk-ink)}
+.lk-tbl th{font-family:var(--lk-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--lk-muted)}
+.lk-tbl tr:last-child td{border-bottom:0}
+.lk-tbl code{font-size:13px;color:var(--lk-teal)}
+.lk-h3{font-size:20px;margin:30px 0 12px}
+
+/* Compatibility & privacy */
+.lk-two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.lk-two>*{min-width:0}
+.lk-list{margin:0;padding:0;list-style:none}
+.lk-list li{padding:10px 0;border-bottom:1px dashed var(--lk-line);display:flex;gap:10px}
+.lk-list li:last-child{border-bottom:0}
+.lk-list svg{flex:none;width:18px;height:18px;margin-top:4px;color:var(--lk-teal)}
+
+/* FAQ */
+.lk-faq{display:grid;gap:10px;max-width:860px}
+.lk-faq details{background:var(--lk-card);border:1px solid var(--lk-line);border-radius:10px;padding:0 18px}
+.lk-faq summary{cursor:pointer;padding:15px 0;font-weight:600;font-family:var(--lk-head);font-size:17px;color:var(--lk-ink)}
+.lk-faq details p{margin:0 0 16px;color:var(--lk-muted)!important}
+
+/* Status / get */
+.lk-get{display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:center}
+.lk-get>*{min-width:0}
+
+/* Footer */
+.lk-foot{border-top:1px solid var(--lk-line);padding:34px 0;font-size:14px;color:var(--lk-muted)}
+.lk-foot-grid{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:center}
+.lk-foot p{margin:0;color:var(--lk-muted)}
+
+@media (max-width:960px){
+  .lk-hero-grid,.lk-demo,.lk-dev,.lk-two,.lk-get{grid-template-columns:1fr}
+  .lk-rail{grid-template-columns:1fr}
+  .lk-rail>li+li{border-left:0;margin-top:36px}
+}
+@media (max-width:640px){
+  .lk-ledger{grid-template-columns:1fr}
+  .lk-wrap{padding:0 16px}
+  .site-header{padding:10px 16px}
+  .hero{padding:44px 0 36px}
+  .lk-sec{padding:56px 0}
+  .lk-hero-art .lk-stub:nth-child(2){margin-left:16px}
+}
+@media (prefers-reduced-motion:no-preference){
+  html.lk-js .lk-reveal{opacity:0;transform:translateY(12px);transition:opacity .5s ease,transform .5s ease}
+  html.lk-js .lk-reveal.lk-in{opacity:1;transform:none}
+  .lk-status{transition:border-color .2s}
+}
+</style>
+<script>document.documentElement.classList.add('lk-js');</script>
+</head>
+<body>
+<a class="lk-skip skip-link" href="#top">Skip to content</a>
+
+<header class="site-header">
+  <a class="brand" href="#top" aria-label="Cielo License Server, back to top">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--lk-card2)" stroke="var(--lk-line)"/><circle cx="12" cy="16" r="6" fill="none" stroke="var(--lk-accent)" stroke-width="3"/><path d="M18 16h9M23 16v4M27 16v3" stroke="var(--lk-accent)" stroke-width="3" stroke-linecap="round"/></svg>
+    <span class="lk-brand-name">Cielo License Server</span>
+    <span class="lk-badge">v<span class="js-version">1.2.0</span></span>
+  </a>
+  <nav id="site-nav" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#demo">Try it</a>
+    <a href="#features">Features</a>
+    <a href="#developers">For developers</a>
+    <a href="#requirements">Requirements</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="lk-actions">
+    <button type="button" class="lk-icon-btn lk-theme" aria-label="Theme: Auto">
+      <svg class="lk-i lk-i-auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      <svg class="lk-i lk-i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="lk-i lk-i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/></svg>
+    </button>
+    <button type="button" class="lk-icon-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+      <svg class="lk-burger" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="lk-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="lk-wrap lk-hero-grid">
+      <div>
+        <p class="lk-eyebrow">WordPress plugin · for plugin makers</p>
+        <h1>Cielo License Server</h1>
+        <p class="lk-tagline">License keys and one-click updates for the WordPress plugins you make. Free keys by email, paid keys from WooCommerce, one site at a time, on your own WordPress site.</p>
+        <div class="lk-cta">
+          <a class="lk-btn lk-btn-primary" href="#demo">Try the License box</a>
+          <a class="lk-btn" href="#developers">Add it to your plugin</a>
+        </div>
+        <ul class="lk-facts">
+          <li>Version <b class="js-version">1.2.0</b></li>
+          <li>WordPress <b>6.2+</b></li>
+          <li>PHP <b>7.4+</b></li>
+          <li>WooCommerce <b>optional</b></li>
+        </ul>
+      </div>
+      <div class="lk-hero-art" aria-label="Example license">
+        <div class="lk-stub">
+          <div class="lk-stub-top"><span>License key</span><span class="lk-pill">valid</span></div>
+          <div class="lk-key">CIELO-7QH2KX9MWP4TZ8RBN3VD</div>
+          <div class="lk-perf"></div>
+          <dl class="lk-kv">
+            <dt>Plugin</dt><dd>Acme Widgets</dd>
+            <dt>Owner</dt><dd>pat@example.com</dd>
+            <dt>Site</dt><dd>shop.example.net · 1 of 1</dd>
+            <dt>Updates</dt><dd>Lifetime</dd>
+          </dl>
+        </div>
+        <div class="lk-stub">
+          <p class="lk-flow">POST /update → <b>"valid"</b> · new_version <b>1.1.0</b> · package: one-hour signed link</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="lk-sec lk-band">
+    <div class="lk-wrap">
+      <p class="lk-num">HOW IT WORKS</p>
+      <h2>A license brings updates. Nothing else.</h2>
+      <p class="lk-lead">Your plugin keeps working fully without a license and after one ends. A licensed site gets your new versions in Dashboard › Updates like any other plugin; an unlicensed site sees the update with a note on where to get a key.</p>
+      <ol class="lk-rail lk-reveal">
+        <li><h3>Set up your store</h3><p>Install the plugin on your WordPress site and add one row per plugin you sell: free window, price, how long updates last, sites per license.</p></li>
+        <li><h3>Customers get keys</h3><p>From a free sign-up form, from a WooCommerce order, or from you by hand. Each key belongs to one email and works on one site at a time.</p></li>
+        <li><h3>You publish a release</h3><p>Tag a GitHub release with your zip. Licensed sites get a signed, one-hour download link at their next update check.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="demo" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">TRY IT</p>
+      <h2>The License box your customers see</h2>
+      <p class="lk-lead">This is the box the drop-in client adds to your plugin's settings page. Pick what the server will say, then press Activate. Made-up data; nothing is sent or saved.</p>
+      <div class="lk-demo">
+        <div class="lk-wpbox">
+          <div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.net/wp-admin › Acme Widgets › Settings</span></div>
+          <div class="lk-wpbody">
+            <h3>License</h3>
+            <p class="lk-status" data-tone="" aria-live="polite" id="lk-status"><strong>Status:</strong> <span id="lk-status-text">No license yet. The plugin works without one; a license brings updates.</span></p>
+            <div id="lk-form">
+              <label class="lk-field">License email<input id="lk-email" type="email" value="pat@example.com" autocomplete="off"></label>
+              <label class="lk-field">License key<input id="lk-key" type="text" value="CIELO-7QH2KX9MWP4TZ8RBN3VD" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="lk-row">
+              <button type="button" class="lk-btn lk-btn-primary lk-js-only" id="lk-activate">Activate</button>
+              <button type="button" class="lk-btn lk-js-only" id="lk-check" hidden>Check now</button>
+              <button type="button" class="lk-btn lk-js-only" id="lk-deactivate" hidden>Deactivate on this site</button>
+            </div>
+            <p class="lk-small">Activating sends the email, the key and this site's address (shop.example.net) to the license server.</p>
+            <div class="lk-upd" id="lk-upd"><b>Acme Widgets 1.1.0</b> is available. <span id="lk-upd-text"><a href="#demo">Add your license</a> to get this update.</span></div>
+          </div>
+        </div>
+        <div>
+          <fieldset class="lk-scen lk-js-only">
+            <legend>What the server will answer</legend>
+            <div class="lk-scen-list" role="radiogroup" aria-label="Server answer" id="lk-scen">
+              <button type="button" role="radio" aria-checked="true" data-s="valid">Valid key <small>Activates here; updates switch on.</small></button>
+              <button type="button" role="radio" aria-checked="false" data-s="domain_limit">Active on another site <small>One site at a time: deactivate there first.</small></button>
+              <button type="button" role="radio" aria-checked="false" data-s="email_mismatch">Different email <small>Email and key must both match.</small></button>
+              <button type="button" role="radio" aria-checked="false" data-s="expired">Ended license <small>Plugin keeps working; no downloads.</small></button>
+            </div>
+          </fieldset>
+          <pre class="lk-term" id="lk-term" aria-live="polite"><span class="lk-c"># What the client sends and the server answers</span>
+POST /wp-json/cielo-licenses/v1/activate
+{"license_key":"CIELO-7QH2…","email":"pat@example.com",
+ "domain":"shop.example.net","plugin":"acme-widgets","version":"1.0.0"}
+
+<span class="lk-c"># answer</span>
+{"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"acme-widgets",
+ "plan":"lifetime","includes":"updates",
+ "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}</pre>
+          <p class="lk-note lk-nojs">With JavaScript on, you can switch between server answers here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="lk-sec lk-band">
+    <div class="lk-wrap">
+      <p class="lk-num">FEATURES</p>
+      <h2>Everything between "here's a key" and "update now"</h2>
+      <p class="lk-lead">All of it runs on your own WordPress site. No outside licensing service, no monthly fee to a third party.</p>
+      <div class="lk-ledger lk-reveal">
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Free keys by email</h3><p>A sign-up shortcode with an open and close date. Makes an account, emails the key, one free key per person and plugin, and never reveals who already has an account.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg><h3>Paid keys and plans</h3><p>Sell lifetime, yearly or templates-only plans as WooCommerce products. One license per unit, keys on the receipt, renewals keep the key, refunds take it back.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>One site at a time</h3><p>Per product, or per license. Moving is self-service: deactivate on the old site, or Free this site on My licenses. Local and test sites never count.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><h3>My licenses page</h3><p>Customers see their keys, sites, how long updates last and your terms, and can free a site or have the key emailed again.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Updates from GitHub releases</h3><p>The latest release's zip, behind a download link signed for one license, one site and one hour. Keeps working on the last known release if GitHub doesn't answer.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Active installations</h3><p>Licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9h16M9 2v4M15 2v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>Honest end of support</h3><p>A "Support ends" date must be at least a year away. Saving it emails every license holder and shows the notice in their plugin. After it, plugins keep working.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Signed, so it can't be faked</h3><p>Every answer is signed with your store's Ed25519 key, which your plugin carries. Even if a domain were lost, nobody else could hand your sites an update. Plus rate limits per address, site and key, and no IP addresses kept.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="developers" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">FOR DEVELOPERS</p>
+      <h2>Add licensing to your plugin in a few lines</h2>
+      <p class="lk-lead">Copy the drop-in client class into your plugin, rename it with your prefix, and connect it. It adds the License box, puts your updates into WordPress's update list, and follows the client rules: only answers signed by your store, fallback addresses, zips checked against their SHA-256, nothing sent before a license is saved, at most every 12 hours, never switches features off.</p>
+      <div class="lk-dev">
+        <div class="lk-codecard">
+          <button type="button" class="lk-copy lk-js-only" data-copy="lk-snippet">Copy</button>
+<pre class="lk-term" id="lk-snippet">require_once __DIR__ . '/includes/class-acme-license-client.php';
+
+$acme_license = new Acme_License_Client( array(
+	'servers'     => array( 'https://licenses.example.com/wp-json/cielo-licenses/v1/' ),
+	'public_keys' => array( '3f9a0c1d2e4b5a69' => 'kq3…=' ),
+	'product'     => 'acme-widgets',
+	'file'        => __FILE__,
+	'get_url'     => 'https://store.example.com/acme-widgets/license/',
+) );
+
+// On your settings page:
+$acme_license->render_box();</pre>
+        </div>
+        <div>
+          <div class="lk-codecard">
+            <button type="button" class="lk-copy lk-js-only" data-copy="lk-sc1">Copy</button>
+<pre class="lk-term" id="lk-sc1">[cielo_license_signup product="acme-widgets"]</pre>
+          </div>
+          <p class="lk-small">The free sign-up form, on any page of your store.</p>
+          <div class="lk-codecard" style="margin-top:14px">
+            <button type="button" class="lk-copy lk-js-only" data-copy="lk-sc2">Copy</button>
+<pre class="lk-term" id="lk-sc2">[cielo_my_licenses]</pre>
+          </div>
+          <p class="lk-small">Customers' keys and sites, with Free this site and Email it to me.</p>
+        </div>
+      </div>
+
+      <h3 class="lk-h3">The API</h3>
+      <div class="lk-tblwrap">
+        <table class="lk-tbl">
+          <thead><tr><th>Call</th><th>Answers</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST activate</code></td><td><code>valid</code> (+ <code>expires</code>) · <code>domain_limit</code> (+ the <code>domain</code> holding it) · refusals</td></tr>
+            <tr><td><code>POST deactivate</code></td><td><code>deactivated</code> · <code>not_active</code> · refusals</td></tr>
+            <tr><td><code>POST verify</code></td><td><code>valid</code> · <code>site_inactive</code> · refusals</td></tr>
+            <tr><td><code>POST update</code></td><td>as verify, plus <code>new_version</code> and a one-hour <code>package</code> link when valid</td></tr>
+            <tr><td><code>GET download</code></td><td>redirects to the release zip; 403 once expired or no longer licensed</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lk-small">Every call takes JSON <code>{license_key, email, domain, plugin, version}</code> under <code>/wp-json/cielo-licenses/v1/</code>, and every answer carries an Ed25519 <code>signature</code>; <code>GET public-key</code> shows the key to build into your plugin. Refusals: <code>invalid</code>, <code>email_mismatch</code>, <code>wrong_plugin</code>, <code>revoked</code>, <code>expired</code>, and <code>rate_limited</code> (HTTP 429).</p>
+
+      <h3 class="lk-h3">Hooks</h3>
+      <div class="lk-tblwrap">
+        <table class="lk-tbl">
+          <tbody>
+            <tr><td><code>cls_license_activated</code>, <code>cls_license_deactivated</code></td><td>Actions with the license and the domain, for example to tell your CRM.</td></tr>
+            <tr><td><code>cls_download_url</code></td><td>Serve private zips yourself instead of the public GitHub asset.</td></tr>
+            <tr><td><code>cls_is_dev_domain</code></td><td>More local or test domains that don't use up a license.</td></tr>
+            <tr><td><code>cls_products</code></td><td>Add or change products in code.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements" class="lk-sec lk-band">
+    <div class="lk-wrap">
+      <p class="lk-num">REQUIREMENTS AND PRIVACY</p>
+      <h2>Will it run on my store?</h2>
+      <div class="lk-two">
+        <div>
+          <h3 class="lk-h3">Requirements</h3>
+          <ul class="lk-list">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>WordPress 6.2 or later, PHP 7.4 or later.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>A site that sends email (keys and password links go by email).</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>WooCommerce only for paid licenses; works with WooCommerce order tables (HPOS).</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Your plugin's releases on GitHub, with the zip as the first asset.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Behind Cloudflare or a proxy: one setting so rate limits see real visitors.</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="lk-h3">What it stores and calls</h3>
+          <ul class="lk-list">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Licenses are private <code>cielo_license</code> posts: key, owner email, plugin, sites, a short history. Settings are <code>cls_</code> options.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Client sites send only the key, email, domain, plugin slug and version. No IP addresses are kept.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Outside calls: GitHub's API for the latest release (cached an hour), and Cloudflare's address list weekly, only if you choose CF-Connecting-IP.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>News consent is an unticked box, saved with its text and time. WordPress's Export and Erase Personal Data cover all of it.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">FAQ</p>
+      <h2>Questions plugin makers ask</h2>
+      <div class="lk-faq">
+        <details><summary>Does my plugin stop working without a license?</summary><p>No. A license only brings updates. The client never switches features off, also when your store can't be reached.</p></details>
+        <details><summary>What about staging sites and local development?</summary><p>localhost, *.local, *.test, *.example and IP addresses activate like any site but never use up the license. Staging subdomains of real domains count. A copy of a site on a new domain sends nothing until it is activated there.</p></details>
+        <details><summary>How does a customer move to a new domain?</summary><p>Deactivate on the old site, activate on the new one. If the old site is gone, Free this site on the My licenses page, or you free it on the license screen.</p></details>
+        <details><summary>Can I sell yearly, lifetime or agency licenses?</summary><p>Yes. Each plugin can have several plans, each with its own WooCommerce product, term, number of sites (0 means no limit) and what it includes: updates, templates or add-ons. Buying a yearly plan again near its end renews the same key. All-access licenses for every plugin can be given by hand.</p></details>
+        <details><summary>Do my release zips have to be public?</summary><p>By default the signed link redirects to the GitHub release asset, so yes. To keep them private, serve them yourself with the cls_download_url filter.</p></details>
+        <details><summary>What if I stop maintaining a plugin?</summary><p>Set "Support ends" at least a year ahead. Every license holder is emailed, the notice shows in their plugin, and after that day downloads stop while the plugin keeps working.</p></details>
+        <details><summary>Can my plugin be on WordPress.org too?</summary><p>WordPress.org doesn't allow plugins that update from elsewhere. Ship a separate build without the client for WordPress.org, and set "Update URI" in the licensed build's header.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="get" class="lk-sec lk-band">
+    <div class="lk-wrap lk-get">
+      <div>
+        <p class="lk-num">STATUS</p>
+        <h2>In use for Cielo Cloud's own plugins</h2>
+        <p class="lk-lead" style="margin-bottom:0">Cielo License Server runs the licenses for Cielo Cloud plugins. It isn't available to other plugin makers yet. Version <span class="js-version">1.2.0</span>.</p>
+      </div>
+      <div class="lk-stub">
+        <div class="lk-stub-top"><span>Coming</span><span class="lk-pill">draft</span></div>
+        <p style="margin:12px 0 16px">Want to be told when it opens to other developers?</p>
+        <a class="lk-btn lk-btn-primary" href="https://cielocloud.org/" target="_top">Visit cielocloud.org</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="lk-foot">
+  <div class="lk-wrap lk-foot-grid">
+    <p>Cielo License Server <span class="js-version">1.2.0</span> · GPLv2 or later</p>
+    <p>Made by <a href="https://cielocloud.org/" target="_top">Cielo Cloud Plugins</a></p>
+  </div>
+</footer>
+
+<script>(function(){var h=document.querySelector('.site-header'),b=h&&h.querySelector('[aria-controls="site-nav"]'),nav=document.getElementById('site-nav');if(!b||!nav)return;
+function set(o){h.classList.toggle('nav-open',o);b.setAttribute('aria-expanded',String(o));b.setAttribute('aria-label',o?'Close menu':'Menu')}
+b.addEventListener('click',function(){set(b.getAttribute('aria-expanded')!=='true')});
+nav.addEventListener('click',function(e){if(e.target.closest('a'))set(false)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&h.classList.contains('nav-open')){set(false);b.focus()}});
+matchMedia('(min-width: 861px)').addEventListener('change',function(e){if(e.matches)set(false)});
+if('IntersectionObserver' in window){var links={};nav.querySelectorAll('a[href^="#"]').forEach(function(a){links[a.getAttribute('href').slice(1)]=a});
+var io=new IntersectionObserver(function(es){es.forEach(function(en){var a=links[en.target.id];if(a&&en.isIntersecting){nav.querySelectorAll('a').forEach(function(x){x.removeAttribute('aria-current')});a.setAttribute('aria-current','true')}})},{rootMargin:'-45% 0px -50% 0px'});
+Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)io.observe(s)})}})();</script>
+<script>
+(function () {
+  var d = document.documentElement;
+  var VERSION = d.getAttribute('data-version') || '1.2.0';
+  document.querySelectorAll('.js-version').forEach(function (el) { el.textContent = VERSION; });
+
+  /* Theme switch: Auto -> Light -> Dark. */
+  var tb = document.querySelector('.lk-theme'), names = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+  function showMode() {
+    var m = window.gpTheme ? window.gpTheme.get() : 'auto';
+    d.setAttribute('data-lk-mode', m);
+    if (tb) tb.setAttribute('aria-label', 'Theme: ' + names[m] + ' (switch)');
+  }
+  if (tb && window.gpTheme) {
+    tb.addEventListener('click', function () {
+      var next = { auto: 'light', light: 'dark', dark: 'auto' }[window.gpTheme.get()] || 'auto';
+      window.gpTheme.set(next);
+    });
+  }
+  document.addEventListener('gp:theme', showMode);
+  showMode();
+
+  /* Copy buttons. */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    var src = document.getElementById(btn.getAttribute('data-copy'));
+    if (!src || !navigator.clipboard) return;
+    navigator.clipboard.writeText(src.textContent).then(function () {
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+    }, function () {});
+  });
+
+  /* Reveal on scroll (content shows without JS or with reduced motion). */
+  var reveals = document.querySelectorAll('.lk-reveal');
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var ro = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('lk-in'); ro.unobserve(en.target); } });
+    }, { rootMargin: '0px 0px -10% 0px' });
+    reveals.forEach(function (r) { ro.observe(r); });
+  } else {
+    reveals.forEach(function (r) { r.classList.add('lk-in'); });
+  }
+
+  /* License box demo: in memory only, texts as the drop-in client shows them. */
+  var scen = document.getElementById('lk-scen');
+  if (!scen) return;
+  var state = { scenario: 'valid', active: false };
+  var el = function (id) { return document.getElementById(id); };
+  var TEXT = {
+    none: 'No license yet. The plugin works without one; a license brings updates.',
+    valid: 'Active on this site. · Plan: lifetime (updates) · Lifetime',
+    domain_limit: 'This license is already active on old.example.org. Deactivate it there first, or free that site on the store\u2019s My licenses page.',
+    email_mismatch: 'This key belongs to a different email address. Use the email the key was sent to.',
+    expired: 'This license has ended. The plugin keeps working; updates need a renewed license.',
+    deactivated: 'License deactivated on this site. You can now activate it on another site.'
+  };
+  var ANSWER = {
+    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets",\n "plan":"lifetime","includes":"updates",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
+    domain_limit: '{"status":<s>"domain_limit"</s>,"domain":"old.example.org",\n "error":"This license is active on another site. ..."}',
+    email_mismatch: '{"status":<s>"email_mismatch"</s>,\n "error":"This key belongs to a different email address."}',
+    expired: '{"status":<s>"expired"</s>,"expires":"2026-06-30",\n "error":"License has expired."}'
+  };
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function term(action, answer) {
+    var email = el('lk-email').value || 'pat@example.com';
+    var key = (el('lk-key').value || '').slice(0, 10);
+    var out = '<span class="lk-c"># What the client sends and the server answers</span>\nPOST /wp-json/cielo-licenses/v1/' + action + '\n' +
+      esc('{"license_key":"' + key + '…","email":"' + email + '",\n "domain":"shop.example.net","plugin":"acme-widgets","version":"1.0.0"}') +
+      '\n\n<span class="lk-c"># answer</span>\n' + esc(answer).replace(/&lt;s&gt;/g, '<span class="lk-s">').replace(/&lt;\/s&gt;/g, '</span>');
+    el('lk-term').innerHTML = out;
+  }
+  function render(text, tone) {
+    el('lk-status-text').textContent = text;
+    el('lk-status').setAttribute('data-tone', tone);
+    el('lk-form').hidden = state.active;
+    el('lk-activate').hidden = state.active;
+    el('lk-check').hidden = !state.active;
+    el('lk-deactivate').hidden = !state.active;
+    el('lk-upd-text').innerHTML = state.active
+      ? '<a href="#demo">Update now</a>.'
+      : '<a href="#demo">Add your license</a> to get this update.';
+  }
+  scen.addEventListener('click', function (e) {
+    var b = e.target.closest('[role="radio"]');
+    if (!b) return;
+    pick(b);
+  });
+  scen.addEventListener('keydown', function (e) {
+    var keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    var all = Array.prototype.slice.call(scen.querySelectorAll('[role="radio"]'));
+    var i = all.indexOf(document.activeElement);
+    var n = all[(i + keys[e.key] + all.length) % all.length];
+    pick(n); n.focus();
+  });
+  function pick(b) {
+    scen.querySelectorAll('[role="radio"]').forEach(function (x) {
+      x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1;
+    });
+    state.scenario = b.getAttribute('data-s');
+  }
+  scen.querySelectorAll('[role="radio"]').forEach(function (x, i) { x.tabIndex = i === 0 ? 0 : -1; });
+  el('lk-activate').addEventListener('click', function () {
+    var s = state.scenario;
+    state.active = s === 'valid';
+    term('activate', ANSWER[s]);
+    render(TEXT[s], s === 'valid' ? 'ok' : 'bad');
+  });
+  el('lk-check').addEventListener('click', function () {
+    term('verify', ANSWER.valid);
+    render(TEXT.valid, 'ok');
+  });
+  el('lk-deactivate').addEventListener('click', function () {
+    state.active = false;
+    term('deactivate', '{"status":<s>"deactivated"</s>}');
+    render(TEXT.deactivated, '');
+  });
+})();
+</script>
+</body>
+</html>

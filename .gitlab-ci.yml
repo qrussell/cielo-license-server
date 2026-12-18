@@ -12,7 +12,17 @@ workflow:
 .lint: &lint
   stage: lint
   script:
-    - find cielo-license-server -name '*.php' -print0 | xargs -0 -n1 php -l
+    - find cielo-license-server examples -name '*.php' -print0 | xargs -0 -n1 php -l
+
+site-version:
+  stage: lint
+  image: alpine:3.20
+  script:
+    # The website draft (docs/index.html) must show the plugin's version.
+    - PLUGIN=$(grep -o "CLS_VERSION', '[^']*'" cielo-license-server/cielo_license_server.php | cut -d"'" -f3)
+    - PAGE=$(grep -o 'data-version="[^"]*"' docs/index.html | head -1 | cut -d'"' -f2)
+    - echo "plugin $PLUGIN, page $PAGE"
+    - test -n "$PLUGIN" && test "$PLUGIN" = "$PAGE"
 
 lint-php74:
   <<: *lint
@@ -34,6 +44,7 @@ test:
     - WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
     - python3 tests/api_test.py
     - python3 tests/woo_test.py
+    - tests/client_test.sh
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
   artifacts:
