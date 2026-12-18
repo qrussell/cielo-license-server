@@ -85,7 +85,7 @@ class CLS_Frontend {
 		return ob_get_clean();
 	}
 
-	private static function news_text() {
+	public static function news_text() {
 		$text = (string) get_option( 'cls_news_text', '' );
 		/* translators: %s: store name */
 		return $text ? $text : sprintf( __( 'Send me news and offers from %s by email. You can stop them at any time.', 'cielo-license-server' ), cls_store_name() );
@@ -128,28 +128,7 @@ class CLS_Frontend {
 			);
 		}
 
-		// One free license per person and product: signing up again resends it.
-		$existing = 0;
-		foreach ( cls_user_licenses( $user ) as $license ) {
-			if ( $license['plugin'] === $slug && 'free' === $license['kind'] ) {
-				$existing = $license['id'];
-				break;
-			}
-		}
-		$free_plan = cls_plan( $slug, 'free' );
-		$id = $existing ? $existing : cls_create_license(
-			array(
-				'plugin'      => $slug,
-				'email'       => $email,
-				'kind'        => 'free',
-				'plan'        => 'free',
-				'expires'     => cls_expiry_from_rule( $free_plan['term'] ),
-				'max_domains' => (int) $free_plan['max_domains'],
-				'owner'       => $user->ID,
-				/* translators: 1: email, 2: product name */
-				'title'       => sprintf( __( '%1$s (free %2$s)', 'cielo-license-server' ), $email, $product['name'] ),
-			)
-		);
+		$id = cls_free_license_for( $slug, $user );
 		if ( $id ) {
 			cls_send_license_email( $id );
 		}

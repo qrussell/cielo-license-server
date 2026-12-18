@@ -119,6 +119,32 @@ switch ( getenv( 'STEP' ) ) {
 		$r = $c->activate( 'pat@example.com', $key );
 		ok( 'client: a second real site gets domain_limit naming the first', is_wp_error( $r ) && 'domain_limit' === $c->get()['status'] && false !== strpos( $r->get_error_message(), 'shop.example.net' ), $r );
 		break;
+	case 'get-license':
+		global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'" );
+		$p = get_option( 'cls_products' ); $p['notebook']['free_until'] = gmdate( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ); update_option( 'cls_products', $p ); // api_test.py closes it.
+		ok( 'client: nothing waits before Get license is clicked', 'none' === $c->poll_claim() );
+		$r = $c->claim( 'free', 'not-an-email' );
+		ok( 'client: Get license needs an email', is_wp_error( $r ) );
+		$r = $c->claim( 'free', 'Cl@Example.com', 'https://claim.example.net/wp-admin/options-general.php' );
+		ok( 'client: Get license asks the server and waits', ! is_wp_error( $r ) && 'pending' === $r['status'] && $c->pending_claim() && 'cl@example.com' === $c->pending_claim()['email'], $r );
+		ok( 'client: still waiting before the email link is confirmed', 'pending' === $c->poll_claim() && ! $c->is_active() );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'client: the box says to open the emailed link and checks by itself', false !== strpos( $box, 'We emailed a link to cl@example.com' ) && false !== strpos( $box, '_poll' ), $box );
+		$mails = array_reverse( array_map( 'json_decode', file( WP_CONTENT_DIR . '/mail.log' ) ) );
+		$link  = '';
+		foreach ( $mails as $m ) { if ( 'cl@example.com' === $m->to && preg_match( '#(http\S+/claim/verify\S+)#', $m->message, $mm ) ) { $link = $mm[1]; break; } }
+		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $q );
+		wp_remote_post( strtok( $link, '?' ), array( 'body' => $q ) );
+		ok( 'client: once confirmed, the next check activates the key by itself', 'active' === $c->poll_claim() && $c->is_active() && 'cl@example.com' === $c->get()['email'] && ! $c->pending_claim(), $c->get() );
+		ok( 'client: the server has the site on that free license', in_array( 'claim.example.net', cls_license( cls_find_license( $c->get()['key'] ) )['domains'], true ) );
+		$c->deactivate();
+		$r = $c->claim( 'free', 'someone-else@example.com' );
+		ok( 'client: once the site is deactivated, Get license works there with another email', ! is_wp_error( $r ), $r );
+		$c->forget_claim();
+		ok( 'client: Cancel forgets the request', null === $c->pending_claim() && 'none' === $c->poll_claim() );
+		$r = $c->claim( 'buy', 'cl@example.com' );
+		ok( 'client: Buy without a plan sold in WooCommerce says so', is_wp_error( $r ) && 'license_no_checkout' === $r->get_error_code(), $r );
+		break;
 	case 'revoked':
 		update_post_meta( $id, '_license_status', 'revoked' );
 		$c->activate( 'pat@example.com', $key );
@@ -142,6 +168,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked
+  run DOM=claim.example.net STEP=get-license
 } 2>&1 )
 echo "$OUT"
 echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"
