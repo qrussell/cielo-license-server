@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-18)
 
 Get license: plugins can get their license with one click.
 
