@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-18)
 
 Ready for launch on cielocloud.org and for paid sales.
 
@@ -34,7 +34,7 @@ Ready for launch on cielocloud.org and for paid sales.
 ### Under the hood
 - CI: PHP lint on 7.4 and 8.4, the API tests (105 checks), the WooCommerce tests (25 checks), the drop-in client tests and a check that the website shows the plugin's version.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (not released on its own; included in 1.2.0)
 
 - **Fix:** the plugin no longer fails to load (`endfor` closing a `foreach` in the license screen).
 - **New:** licenses carry the owner's email; new clients must send it. One site at a time per license (setting per product and per license), activate and deactivate calls, `verify` says `site_inactive` for other domains, the product is checked.
