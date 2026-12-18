@@ -1,0 +1,346 @@
+<?php
+/**
+ * WordPress admin: the Licenses list, the license screen, and Licenses > Settings.
+ *
+ * @package Cielo_License_Server
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CLS_Admin {
+
+	public static function init() {
+		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_action( 'add_meta_boxes', array( __CLASS__, 'add_meta_boxes' ) );
+		add_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10, 2 );
+		add_filter( 'manage_cielo_license_posts_columns', array( __CLASS__, 'columns' ) );
+		add_action( 'manage_cielo_license_posts_custom_column', array( __CLASS__, 'column' ), 10, 2 );
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_post_cls_settings', array( __CLASS__, 'save_settings' ) );
+	}
+
+	public static function register_post_type() {
+		register_post_type(
+			'cielo_license',
+			array(
+				'labels'          => array(
+					'name'          => __( 'Licenses', 'cielo-license-server' ),
+					'singular_name' => __( 'License', 'cielo-license-server' ),
+					'add_new_item'  => __( 'Add license', 'cielo-license-server' ),
+					'edit_item'     => __( 'Edit license', 'cielo-license-server' ),
+				),
+				'public'          => false,
+				'show_ui'         => true,
+				'show_in_menu'    => true,
+				'show_in_rest'    => false,
+				'menu_icon'       => 'dashicons-admin-network',
+				'supports'        => array( 'title' ),
+				'capability_type' => 'post',
+				'capabilities'    => array( 'create_posts' => 'manage_options' ),
+				'map_meta_cap'    => true,
+			)
+		);
+	}
+
+	public static function add_meta_boxes() {
+		add_meta_box( 'cielo_license_details', __( 'License', 'cielo-license-server' ), array( __CLASS__, 'render' ), 'cielo_license', 'normal', 'high' );
+	}
+
+	public static function render( $post ) {
+		wp_nonce_field( 'cielo_save_license', 'cielo_license_nonce' );
+		$license = cls_license( $post->ID );
+		$key     = $license['key'] ? $license['key'] : cls_new_key();
+		$new     = '' === $license['key'];
+		$choices = array();
+		foreach ( cls_products() as $slug => $product ) {
+			$choices[ $slug ] = $product['name'];
+		}
+		if ( $license['plugin'] && ! isset( $choices[ $license['plugin'] ] ) && 'all-access' !== $license['plugin'] ) {
+			$choices[ $license['plugin'] ] = $license['plugin'];
+		}
+		$choices['all-access'] = __( 'All plugins (all-access)', 'cielo-license-server' );
+		?>
+		<table class="form-table" role="presentation">
+			<tr><th><label for="cielo_license_key"><?php esc_html_e( 'License key', 'cielo-license-server' ); ?></label></th>
+				<td><input type="text" id="cielo_license_key" name="cielo_license_key" value="<?php echo esc_attr( $key ); ?>" class="regular-text code" readonly>
+				<p class="description"><?php esc_html_e( 'Made automatically. It never changes, also when the license is renewed or upgraded.', 'cielo-license-server' ); ?></p></td></tr>
+			<tr><th><label for="cielo_license_email"><?php esc_html_e( 'Owner email', 'cielo-license-server' ); ?></label></th>
+				<td><input type="email" id="cielo_license_email" name="cielo_license_email" value="<?php echo esc_attr( $license['email'] ); ?>" class="regular-text">
+				<p class="description"><?php esc_html_e( 'Sites activate with this email and the key. The account with this email sees the license under My licenses.', 'cielo-license-server' ); ?>
+				<?php
+				$owner = $license['owner'] ? get_userdata( $license['owner'] ) : null;
+				if ( $owner ) {
+					/* translators: %s: user name */
+					echo ' ' . esc_html( sprintf( __( 'Account: %s.', 'cielo-license-server' ), $owner->user_login ) );
+				}
+				?>
+				</p></td></tr>
+			<tr><th><label for="cielo_license_plugin"><?php esc_html_e( 'Plugin', 'cielo-license-server' ); ?></label></th>
+				<td><select id="cielo_license_plugin" name="cielo_license_plugin">
+				<?php foreach ( $choices as $slug => $name ) : ?>
+					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $license['plugin'], $slug ); ?>><?php echo esc_html( $name ); ?></option>
+				<?php endforeach; ?>
+				</select></td></tr>
+			<tr><th><label for="cielo_license_kind"><?php esc_html_e( 'Kind', 'cielo-license-server' ); ?></label></th>
+				<td><select id="cielo_license_kind" name="cielo_license_kind">
+				<?php foreach ( array( 'free' => __( 'Free', 'cielo-license-server' ), 'paid' => __( 'Paid', 'cielo-license-server' ), 'manual' => __( 'Given by hand', 'cielo-license-server' ) ) as $kind => $label ) : ?>
+					<option value="<?php echo esc_attr( $kind ); ?>" <?php selected( $license['kind'], $kind ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+				</select></td></tr>
+			<tr><th><label for="cielo_license_status"><?php esc_html_e( 'Status', 'cielo-license-server' ); ?></label></th>
+				<td><select id="cielo_license_status" name="cielo_license_status">
+					<option value="active" <?php selected( $license['status'], 'active' ); ?>><?php esc_html_e( 'Active', 'cielo-license-server' ); ?></option>
+					<option value="revoked" <?php selected( $license['status'], 'revoked' ); ?>><?php esc_html_e( 'Revoked (turned off)', 'cielo-license-server' ); ?></option>
+					<option value="expired" <?php selected( $license['status'], 'expired' ); ?>><?php esc_html_e( 'Expired', 'cielo-license-server' ); ?></option>
+				</select></td></tr>
+			<tr><th><label for="cielo_license_expires"><?php esc_html_e( 'Updates through', 'cielo-license-server' ); ?></label></th>
+				<td><input type="date" id="cielo_license_expires" name="cielo_license_expires" value="<?php echo esc_attr( $license['expires'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Leave blank for a lifetime license. Updates stop after this day (UTC); the plugin keeps working.', 'cielo-license-server' ); ?></p></td></tr>
+			<tr><th><label for="cielo_license_max"><?php esc_html_e( 'Sites at a time', 'cielo-license-server' ); ?></label></th>
+				<td><input type="number" min="0" id="cielo_license_max" name="cielo_license_max" value="<?php echo esc_attr( $new ? 1 : $license['max_domains'] ); ?>" class="small-text">
+				<p class="description"><?php esc_html_e( '0 = no limit.', 'cielo-license-server' ); ?></p></td></tr>
+			<tr><th><?php esc_html_e( 'Active on', 'cielo-license-server' ); ?></th>
+				<td>
+				<?php if ( ! $license['domains'] ) : ?>
+					<p><em><?php esc_html_e( 'Not active on any site.', 'cielo-license-server' ); ?></em></p>
+				<?php else : ?>
+					<?php foreach ( $license['domains'] as $domain ) : ?>
+						<label style="display:block"><input type="checkbox" name="cielo_license_free[]" value="<?php echo esc_attr( $domain ); ?>"> <?php echo esc_html( $domain ); ?></label>
+					<?php endforeach; ?>
+					<p class="description"><?php esc_html_e( 'Tick a site and update to free it.', 'cielo-license-server' ); ?></p>
+				<?php endif; ?>
+				</td></tr>
+			<?php if ( ! $new && $license['email'] ) : ?>
+			<tr><th></th><td><label><input type="checkbox" name="cielo_license_send" value="1"> <?php esc_html_e( 'Email the key to the owner when I update', 'cielo-license-server' ); ?></label></td></tr>
+			<?php endif; ?>
+		</table>
+		<?php
+	}
+
+	public static function save( $post_id, $post ) {
+		if ( ! isset( $_POST['cielo_license_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cielo_license_nonce'] ) ), 'cielo_save_license' ) ) {
+			return;
+		}
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$key = isset( $_POST['cielo_license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', sanitize_text_field( wp_unslash( $_POST['cielo_license_key'] ) ) ) : '';
+		if ( '' === (string) get_post_meta( $post_id, '_license_key', true ) ) {
+			// A new license: keep the shown key unless another license has it.
+			$other = cls_find_license( $key );
+			update_post_meta( $post_id, '_license_key', ( $key && ( ! $other || $other === $post_id ) ) ? $key : cls_new_key() );
+			update_post_meta( $post_id, '_license_domains', array() );
+		}
+		if ( isset( $_POST['cielo_license_email'] ) ) {
+			$email = strtolower( sanitize_email( wp_unslash( $_POST['cielo_license_email'] ) ) );
+			update_post_meta( $post_id, '_license_email', $email );
+			$user = $email ? get_user_by( 'email', $email ) : null;
+			if ( $user && (int) $post->post_author !== (int) $user->ID ) {
+				remove_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10 );
+				wp_update_post( array( 'ID' => $post_id, 'post_author' => $user->ID ) );
+				add_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10, 2 );
+			}
+		}
+		if ( isset( $_POST['cielo_license_plugin'] ) ) {
+			update_post_meta( $post_id, '_license_plugin', sanitize_key( wp_unslash( $_POST['cielo_license_plugin'] ) ) );
+		}
+		if ( isset( $_POST['cielo_license_kind'] ) && in_array( $_POST['cielo_license_kind'], array( 'free', 'paid', 'manual' ), true ) ) {
+			update_post_meta( $post_id, '_license_kind', sanitize_key( wp_unslash( $_POST['cielo_license_kind'] ) ) );
+		}
+		$old_expires = (string) get_post_meta( $post_id, '_license_expires', true );
+		$expires     = isset( $_POST['cielo_license_expires'] ) ? sanitize_text_field( wp_unslash( $_POST['cielo_license_expires'] ) ) : '';
+		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $expires ) ) {
+			update_post_meta( $post_id, '_license_expires', $expires );
+		} else {
+			delete_post_meta( $post_id, '_license_expires' );
+			$expires = '';
+		}
+		if ( isset( $_POST['cielo_license_status'] ) && in_array( $_POST['cielo_license_status'], array( 'active', 'revoked', 'expired' ), true ) ) {
+			$status = sanitize_key( wp_unslash( $_POST['cielo_license_status'] ) );
+			// Moving the end date into the future brings an expired license back.
+			if ( 'expired' === $status && $expires !== $old_expires && ! cls_is_past( $expires ) ) {
+				$status = 'active';
+			}
+			update_post_meta( $post_id, '_license_status', $status );
+		}
+		if ( isset( $_POST['cielo_license_max'] ) ) {
+			update_post_meta( $post_id, '_license_max_domains', absint( $_POST['cielo_license_max'] ) );
+		}
+		if ( ! empty( $_POST['cielo_license_free'] ) && is_array( $_POST['cielo_license_free'] ) ) {
+			foreach ( array_map( 'sanitize_text_field', wp_unslash( $_POST['cielo_license_free'] ) ) as $domain ) {
+				cls_remove_domain( $post_id, cls_normalize_domain( $domain ) );
+			}
+		}
+		if ( ! empty( $_POST['cielo_license_send'] ) ) {
+			cls_send_license_email( $post_id );
+		}
+	}
+
+	public static function columns( $columns ) {
+		return array(
+			'cb'          => $columns['cb'],
+			'title'       => __( 'License', 'cielo-license-server' ),
+			'cls_plugin'  => __( 'Plugin', 'cielo-license-server' ),
+			'cls_kind'    => __( 'Kind', 'cielo-license-server' ),
+			'cls_updates' => __( 'Updates', 'cielo-license-server' ),
+			'cls_domains' => __( 'Active on', 'cielo-license-server' ),
+			'date'        => $columns['date'],
+		);
+	}
+
+	public static function column( $column, $post_id ) {
+		$license = cls_license( $post_id );
+		if ( 'cls_plugin' === $column ) {
+			echo esc_html( $license['plugin'] );
+		} elseif ( 'cls_kind' === $column ) {
+			echo esc_html( $license['kind'] );
+		} elseif ( 'cls_updates' === $column ) {
+			echo esc_html( 'revoked' === $license['status'] ? __( 'Revoked', 'cielo-license-server' ) : ( cls_is_past( $license['expires'] ) ? __( 'Ended', 'cielo-license-server' ) : cls_expiry_text( $license['expires'] ) ) );
+		} elseif ( 'cls_domains' === $column ) {
+			echo esc_html( $license['domains'] ? implode( ', ', $license['domains'] ) : '—' );
+		}
+	}
+
+	/* ---------- Licenses > Settings ---------- */
+
+	public static function menu() {
+		add_submenu_page( 'edit.php?post_type=cielo_license', __( 'License settings', 'cielo-license-server' ), __( 'Settings', 'cielo-license-server' ), 'manage_options', 'cls-settings', array( __CLASS__, 'settings_page' ) );
+	}
+
+	public static function settings_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$products   = cls_products();
+		$products[] = array(); // An empty row to add a product.
+		$fields     = array(
+			'slug'           => __( 'Slug', 'cielo-license-server' ),
+			'name'           => __( 'Name', 'cielo-license-server' ),
+			'repo'           => __( 'GitHub repo', 'cielo-license-server' ),
+			'woo_product_id' => __( 'WooCommerce product id', 'cielo-license-server' ),
+			'free_from'      => __( 'Free from', 'cielo-license-server' ),
+			'free_until'     => __( 'Free until', 'cielo-license-server' ),
+			'free_expires'   => __( 'Free updates end', 'cielo-license-server' ),
+			'paid_expires'   => __( 'Paid updates end', 'cielo-license-server' ),
+			'max_domains'    => __( 'Sites', 'cielo-license-server' ),
+			'updates_end'    => __( 'Support ends', 'cielo-license-server' ),
+		);
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
+		$saved = ! empty( $_GET['saved'] );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
+		$too_soon = isset( $_GET['too_soon'] ) ? sanitize_text_field( wp_unslash( $_GET['too_soon'] ) ) : '';
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'License settings', 'cielo-license-server' ); ?></h1>
+			<?php if ( $saved ) : ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'cielo-license-server' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( $too_soon ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: 1: product slugs, 2: days */ __( 'Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept.', 'cielo-license-server' ), $too_soon, CLS_END_NOTICE_DAYS ) ); ?></p></div>
+			<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cls_settings">
+				<?php wp_nonce_field( 'cls_settings', 'cls_nonce' ); ?>
+				<h2><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></h2>
+				<p><?php esc_html_e( 'One row per plugin. The slug is what the plugin sends as "plugin". Dates are YYYY-MM-DD (UTC). "Updates end" takes a date, a time such as +1 year, or blank for lifetime. Clear the slug to remove a row.', 'cielo-license-server' ); ?></p>
+				<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( '"Support ends" announces the last day of support and updates. It must be at least %d days away. Saving a new date emails every holder of a license for that plugin and shows the notice on My licenses and in the plugin. Leave empty while support continues.', 'cielo-license-server' ), CLS_END_NOTICE_DAYS ) ); ?></p>
+				<table class="widefat striped">
+					<thead><tr><?php foreach ( $fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
+					<tbody>
+					<?php $i = 0; foreach ( $products as $slug => $product ) : ?>
+						<tr>
+						<?php foreach ( $fields as $field => $label ) : ?>
+							<?php $value = 'slug' === $field ? ( is_string( $slug ) ? $slug : '' ) : ( isset( $product[ $field ] ) ? $product[ $field ] : '' ); ?>
+							<td><input type="text" name="products[<?php echo esc_attr( $i ); ?>][<?php echo esc_attr( $field ); ?>]" value="<?php echo esc_attr( $value ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" style="width:100%"></td>
+						<?php endforeach; ?>
+						</tr>
+					<?php $i++; endforeach; ?>
+					</tbody>
+				</table>
+				<h2><?php esc_html_e( 'Store', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>
+						<td><input type="text" id="cls-store" name="store_name" class="regular-text" value="<?php echo esc_attr( get_option( 'cls_store_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"></td></tr>
+					<tr><th><label for="cls-account"><?php esc_html_e( 'My licenses page', 'cielo-license-server' ); ?></label></th>
+						<td><input type="url" id="cls-account" name="account_url" class="regular-text" value="<?php echo esc_attr( get_option( 'cls_account_url', '' ) ); ?>">
+						<p class="description"><?php esc_html_e( 'The page with [cielo_my_licenses]. Emails link to it. Put [cielo_license_signup product="slug"] on a page to offer free licenses.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><label for="cls-news"><?php esc_html_e( 'News box text', 'cielo-license-server' ); ?></label></th>
+						<td><input type="text" id="cls-news" name="news_text" class="large-text" value="<?php echo esc_attr( get_option( 'cls_news_text', '' ) ); ?>">
+						<p class="description"><?php esc_html_e( 'The unticked box on the sign-up form. The text someone agreed to is saved with their consent.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><label for="cls-terms"><?php esc_html_e( 'License terms', 'cielo-license-server' ); ?></label></th>
+						<td><textarea id="cls-terms" name="terms_text" class="large-text" rows="3" placeholder="<?php echo esc_attr( cls_terms_text() ); ?>"><?php echo esc_textarea( get_option( 'cls_terms_text', '' ) ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown.', 'cielo-license-server' ); ?></p></td></tr>
+				</table>
+				<?php submit_button(); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public static function save_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'cielo-license-server' ), 403 );
+		}
+		check_admin_referer( 'cls_settings', 'cls_nonce' );
+		$products = array();
+		$old      = cls_products();
+		$too_soon = array();
+		$notify   = array();
+		$rows     = isset( $_POST['products'] ) && is_array( $_POST['products'] ) ? wp_unslash( $_POST['products'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
+		foreach ( $rows as $row ) {
+			$slug = isset( $row['slug'] ) ? sanitize_key( $row['slug'] ) : '';
+			if ( '' === $slug || 'all-access' === $slug ) {
+				continue;
+			}
+			$date = function ( $v ) {
+				$v = sanitize_text_field( (string) $v );
+				return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) ? $v : '';
+			};
+			$rule = function ( $v ) {
+				$v = sanitize_text_field( (string) $v );
+				return ( '' === $v || 'lifetime' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) || preg_match( '/^\+\d+ (day|week|month|year)s?$/', $v ) ) ? $v : '';
+			};
+			$repo                = isset( $row['repo'] ) ? sanitize_text_field( $row['repo'] ) : '';
+			$products[ $slug ] = array(
+				'name'           => isset( $row['name'] ) && '' !== trim( $row['name'] ) ? sanitize_text_field( $row['name'] ) : $slug,
+				'repo'           => preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', $repo ) ? $repo : '',
+				'woo_product_id' => isset( $row['woo_product_id'] ) ? absint( $row['woo_product_id'] ) : 0,
+				'free_from'      => $date( isset( $row['free_from'] ) ? $row['free_from'] : '' ),
+				'free_until'     => $date( isset( $row['free_until'] ) ? $row['free_until'] : '' ),
+				'free_expires'   => $rule( isset( $row['free_expires'] ) ? $row['free_expires'] : '' ),
+				'paid_expires'   => $rule( isset( $row['paid_expires'] ) ? $row['paid_expires'] : '' ),
+				'max_domains'    => isset( $row['max_domains'] ) && '' !== $row['max_domains'] ? absint( $row['max_domains'] ) : 1,
+				'updates_end'    => '',
+			);
+			// Support can only end with at least a year's notice: a new or earlier date
+			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.
+			$old_end = isset( $old[ $slug ]['updates_end'] ) ? (string) $old[ $slug ]['updates_end'] : '';
+			$new_end = $date( isset( $row['updates_end'] ) ? $row['updates_end'] : '' );
+			$soonest = gmdate( 'Y-m-d', time() + CLS_END_NOTICE_DAYS * DAY_IN_SECONDS );
+			if ( '' !== $new_end && $new_end !== $old_end && ( '' === $old_end || $new_end < $old_end ) && $new_end < $soonest ) {
+				$too_soon[] = $slug;
+				$new_end    = $old_end;
+			}
+			$products[ $slug ]['updates_end'] = $new_end;
+			if ( '' !== $new_end && $new_end !== $old_end ) {
+				$notify[] = $slug;
+			}
+		}
+		update_option( 'cls_products', $products );
+		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
+		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
+		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
+		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
+		foreach ( $notify as $slug ) {
+			wp_schedule_single_event( time(), 'cls_send_end_notices', array( $slug ) );
+		}
+		$args = array( 'saved' => 1 );
+		if ( $too_soon ) {
+			$args['too_soon'] = rawurlencode( implode( ', ', $too_soon ) );
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' ) ) );
+		exit;
+	}
+}
