@@ -30,7 +30,7 @@ SITE="$ROOT/site" php -r '$_SERVER["HTTP_HOST"]="localhost:8098"; $_SERVER["REQU
   update_option("cls_account_url", get_permalink($a));
   $today = gmdate("Y-m-d");
   update_option("cls_products", array(
-    "notebook" => array("name"=>"Notebook","repo"=>"acme/notebook","woo_product_id"=>0,"free_from"=>gmdate("Y-m-d", time()-86400),"free_until"=>gmdate("Y-m-d", time()+86400*30),"free_expires"=>gmdate("Y-m-d", time()+86400*365),"paid_expires"=>"","max_domains"=>1),
+    "notebook" => array("name"=>"Notebook","repo"=>"acme/notebook","updates_from"=>"server","woo_product_id"=>0,"free_from"=>gmdate("Y-m-d", time()-86400),"free_until"=>gmdate("Y-m-d", time()+86400*30),"free_expires"=>gmdate("Y-m-d", time()+86400*365),"paid_expires"=>"","max_domains"=>1),
     "later" => array("name"=>"Later","repo"=>"","woo_product_id"=>0,"free_from"=>gmdate("Y-m-d", time()+86400*10),"free_until"=>"","free_expires"=>"","paid_expires"=>"","max_domains"=>1)));
   flush_rewrite_rules(); echo "set up\n";'
 "$HERE/server.sh" start "$ROOT"

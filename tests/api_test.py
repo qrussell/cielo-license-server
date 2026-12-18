@@ -148,6 +148,7 @@ p = admin.get(SITE + '/wp-admin/post-new.php?post_type=cielo_license').text
 check('the admin license screen loads with a generated key', re.search(r'id="cielo_license_key" name="cielo_license_key" value="CIELO-[A-Z0-9]{20}"', p), '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('the settings page lists the products', 'acme/notebook' in p, '')
+check('each product says where its updates come from (GitHub or this server)', re.search(r'<select name="products\[\d+\]\[updates_from\]".*?<option value="server"\s+selected', p, re.S) is not None and 'value="github"' in p, '')
 check('the terms promise at least a year\'s notice', "at least one year" in requests.get(SITE + '/free/').text.replace('&#039;', "'"), '')
 
 # ---- Ending support needs a year's notice ----
@@ -155,11 +156,12 @@ def save_end(date):
     page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
     nonce = re.search(r'name="cls_nonce" value="([^"]+)"', page).group(1)
     data = {'action': 'cls_settings', 'cls_nonce': nonce, 'store_name': '', 'account_url': php("echo get_option('cls_account_url');"), 'news_text': '', 'terms_text': ''}
-    for i, m in enumerate(re.finditer(r'<tr>\s*((?:<td><input[^>]+></td>\s*)+)</tr>', page)):
-        for f, v in re.findall(r'name="products\[\d+\]\[(\w+)\]" value="([^"]*)"', m.group(1)):
-            data[f'products[{i}][{f}]'] = html.unescape(v)
-        if data.get(f'products[{i}][slug]') == 'notebook':
-            data[f'products[{i}][updates_end]'] = date
+    for i, f, v in re.findall(r'name="products\[(\d+)\]\[(\w+)\]" value="([^"]*)"', page):
+        data[f'products[{i}][{f}]'] = html.unescape(v)
+    for i, f, v in re.findall(r'<select name="products\[(\d+)\]\[(\w+)\]".*?<option value="(\w+)"\s+selected', page, re.S):
+        data[f'products[{i}][{f}]'] = v
+    for k in [k for k in data if k.endswith('[slug]') and data[k] == 'notebook']:
+        data[k.replace('[slug]', '[updates_end]')] = date
     return admin.post(SITE + '/wp-admin/admin-post.php', data=data, allow_redirects=False).headers.get('Location', '')
 soon = php("echo gmdate('Y-m-d', time() + 200*86400);")
 later = php("echo gmdate('Y-m-d', time() + 400*86400);")
@@ -168,6 +170,7 @@ check('an end of support less than a year away is refused', 'too_soon' in loc an
 before = len(mails('pat@example.test'))
 loc = save_end(later)
 check('an end of support a year or more away is saved', 'too_soon' not in loc and php("echo cls_product('notebook')['updates_end'];") == later, loc)
+check('saving the settings keeps where updates come from', php("echo cls_product('notebook')['updates_from'] . ',' . cls_product('later')['updates_from'] . ',' . cls_product('notebook')['betas'];") == 'server,github,beta_sites', '')
 php("do_action('cls_send_end_notices', 'notebook');")
 check('every license holder is emailed the notice once', len([m for m in mails('pat@example.test')[before:] if 'Notice' in m['subject']]) == 1 and any('Notice' in m['subject'] for m in mails('sam@example.test')), '')
 php("do_action('cls_send_end_notices', 'notebook');")
@@ -306,6 +309,56 @@ php("update_option('cls_api_url', 'https://licenses.example.com/wp-json/cielo-li
 code, r = api('update', **dict(base, domain='shop-site.com'))
 check('with a License API address set, download links use it', r.get('package', '').startswith('https://licenses.example.com/wp-json/cielo-licenses/v1/download?'), r.get('package'))
 php("delete_option('cls_api_url');")
+
+# Where updates come from is the server's choice, per product.
+def set_product(**kw):
+    php("$p = get_option('cls_products'); $p['notebook'] = array_merge($p['notebook'], json_decode('%s', true)); update_option('cls_products', $p);" % json.dumps(kw))
+old_link = r.get('package', '')
+set_product(updates_from='github')
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('updates from GitHub: a valid license is pointed at the GitHub repo, signed', r.get('package') == 'github:acme/notebook' and 'package_sha256' not in r and sig_ok('update', r) and r.get('new_version') == '2.0.0', r)
+d = requests.get(old_link.replace('https://licenses.example.com', SITE), allow_redirects=False)
+check('and this server serves no downloads for it', d.status_code == 404 and d.json().get('status') == 'not_served', (d.status_code, d.text[:200]))
+code, r = api('update', **dict(base, domain='shop-site.com', version='2.1.0-beta.1'))
+check('a site running a beta is pointed at betas too (Betas: sites running a beta, the default)', r.get('package') == 'github:acme/notebook#betas' and sig_ok('update', r), r)
+set_product(betas='off')
+code, r = api('update', **dict(base, domain='shop-site.com', version='2.1.0-beta.1'))
+check('Betas off: no betas, even for a beta site', r.get('package') == 'github:acme/notebook', r)
+set_product(betas='everyone')
+code, r = api('update', **dict(base, domain='shop-site.com', version='1.0.0'))
+check('Betas for every site', r.get('package') == 'github:acme/notebook#betas', r)
+set_product(betas='beta_sites')
+code, r = api('update', **dict(base, domain='other-site.com'))
+check('updates from GitHub: an inactive site is not told where to download', r.get('status') == 'site_inactive' and r.get('package') == '', r)
+php("update_post_meta(cls_find_license('%s'), '_license_includes', array('templates'));" % KEY)
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('updates from GitHub: a plan without updates is not told where to download', r.get('status') == 'valid' and r.get('package') == '', r)
+php("delete_post_meta(cls_find_license('%s'), '_license_includes');" % KEY)
+set_product(updates_from='url', updates_url='https://dl.example.com/notebook/latest.json')
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('updates from another host: pointed at its latest.json, the version read from it', r.get('package') == 'url:https://dl.example.com/notebook/latest.json' and r.get('new_version') == '2.2.0' and sig_ok('update', r), r)
+set_product(updates_from='github')
+# Sites without a license: the server decides what they get.
+anon = dict(license_key='', email='', domain='fresh-site.com', plugin='notebook', version='1.0.0')
+code, r = api('update', **anon)
+check('no license, "Nothing" (default): no version, no download, signed', r.get('status') == 'no_license' and r.get('new_version') == '' and r.get('package') == '' and sig_ok('update', r), r)
+set_product(unlicensed='notify')
+code, r = api('update', **anon)
+check('no license, "See new versions": the version but no download', r.get('status') == 'no_license' and r.get('new_version') == '2.0.0' and r.get('package') == '', r)
+set_product(unlicensed='update')
+code, r = api('update', **anon)
+check('no license, "Can update": pointed at GitHub too', r.get('package') == 'github:acme/notebook' and sig_ok('update', r), r)
+set_product(updates_from='server')
+code, r = api('update', **anon)
+d = requests.get(r.get('package', ''), allow_redirects=False) if r.get('package') else None
+check('no license, "Can update", from this server: a working one-hour link', d is not None and d.status_code == 302, r)
+set_product(unlicensed='notify')
+d = requests.get(r.get('package', ''), allow_redirects=False) if r.get('package') else None
+check('and that link stops once sites without a license may no longer update', d is not None and d.status_code == 403, d.status_code if d is not None else None)
+set_product(unlicensed='nothing')
+php("$p = get_option('cls_products'); foreach (array('updates_from','updates_url','unlicensed','betas') as $f) unset($p['notebook'][$f]); update_option('cls_products', $p);")
+check('a product saved before these settings: GitHub, nothing for sites without a license, betas for beta sites', php("$p = cls_product('notebook'); echo $p['updates_from'] . ',' . $p['unlicensed'] . ',' . $p['betas'];") == 'github,nothing,beta_sites', '')
+set_product(updates_from='server')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings show the License API address and the public key to build into clients', 'name="api_url"' in p and pk['public_key'] in p and '308 redirect' in p, '')
 

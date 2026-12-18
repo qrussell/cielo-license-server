@@ -35,11 +35,20 @@
  *   refusal such as a wrong key.
  * - Accepts only answers signed by the store's built-in public key, for this
  *   site and no more than 24 hours old.
- * - Installs an update only from a fresh signed answer's package, and only when
- *   the zip matches the answer's package_sha256 (when given).
- * - Sends nothing until the site owner saves a license.
+ * - The license server decides where updates come from (its product settings);
+ *   the plugin follows the signed answer and decides nothing itself. The
+ *   answer's package is either a download link (with package_sha256) or a
+ *   pointer: "github:owner/name" (the newest release of that GitHub repo, its
+ *   first asset, checked against GitHub's SHA-256 digest) or
+ *   "url:https://…/latest.json" (another host: version, package, sha256), with
+ *   "#betas" when this site may take betas and release candidates too. Every
+ *   download first asks the server again and follows that fresh answer.
+ * - Without a saved license it asks the server with no key, at most every 12
+ *   hours; the store decides whether such sites see new versions, may update,
+ *   or get nothing.
  * - Sends only the key, the license email, this site's domain, the product
- *   slug and the installed version.
+ *   slug and the installed version. GitHub and other update hosts get a plain
+ *   GET with nothing about the site or the license.
  * - Asks the server at most every 12 hours, when WordPress checks for updates.
  * - Keeps the last good answer when the server can't be reached, with a notice
  *   in the License box after 30 days; the plugin never switches anything off.
@@ -373,7 +382,7 @@ class Cielo_License_Client {
 	public function check( $force = false ) {
 		$license = $this->get();
 		if ( '' === $license['key'] || $this->site() !== $license['site'] ) {
-			return null; // No license, or a copy of the site on another domain: send nothing.
+			return $this->check_unlicensed( $force ); // No license, or a copy of the site on another domain.
 		}
 		$cache = 'cls_client_' . md5( $this->args['option'] );
 		if ( ! $force ) {
@@ -388,6 +397,36 @@ class Cielo_License_Client {
 			return null;
 		}
 		$this->save( $this->remember( $license, $data ) );
+		set_transient( $cache, $data, self::TTL );
+		return $data;
+	}
+
+	/**
+	 * For a site without a license here: asks the server, with no key or email,
+	 * what the store lets such sites have (nothing, the new version number, or
+	 * the download too). At most every 12 hours; nothing is saved but the cache.
+	 *
+	 * @return array|null The signed answer (status no_license), or null.
+	 */
+	protected function check_unlicensed( $force = false ) {
+		$cache = 'cls_client_anon_' . md5( $this->args['option'] );
+		if ( ! $force ) {
+			$cached = get_transient( $cache );
+			if ( is_array( $cached ) ) {
+				return $cached ? $cached : null;
+			}
+		}
+		$data = $this->request(
+			'update',
+			array(
+				'key'   => '',
+				'email' => '',
+			)
+		);
+		if ( is_wp_error( $data ) || 'no_license' !== $data['status'] ) {
+			set_transient( $cache, array(), HOUR_IN_SECONDS );
+			return null;
+		}
 		set_transient( $cache, $data, self::TTL );
 		return $data;
 	}
@@ -546,27 +585,129 @@ class Cielo_License_Client {
 	/* ---------- WordPress updates ---------- */
 
 	/**
-	 * Adds this plugin to WordPress's update list when the server has a newer
-	 * version. Without a valid license the update shows with no download link.
+	 * The update the server's signed answer allows, or null.
+	 *
+	 * @param bool $fresh Ask the server (and GitHub or the other host) again.
+	 * @return array|null { version, package ('' when this site may not download
+	 *                    it), sha256 }
+	 */
+	public function latest( $fresh = false ) {
+		$data = $this->check( $fresh );
+		if ( ! is_array( $data ) || empty( $data['status'] ) ) {
+			return null;
+		}
+		$release = array(
+			'version' => isset( $data['new_version'] ) ? sanitize_text_field( (string) $data['new_version'] ) : '',
+			'package' => '',
+			'sha256'  => '',
+		);
+		$package = isset( $data['package'] ) ? (string) $data['package'] : '';
+		$may     = '' !== $package && ( ( 'valid' === $data['status'] && $this->answer_includes( $data, 'updates' ) ) || 'no_license' === $data['status'] );
+		if ( $may && preg_match( '/^(github|url):/', $package ) ) {
+			$found = $this->source_release( $package, $fresh );
+			if ( $found && ( '' === $release['version'] || version_compare( $found['version'], $release['version'], '>=' ) ) ) {
+				$release = $found;
+			}
+		} elseif ( $may ) {
+			$release['package'] = esc_url_raw( $package, array( 'https', 'http' ) );
+			$release['sha256']  = isset( $data['package_sha256'] ) ? strtolower( (string) $data['package_sha256'] ) : '';
+		}
+		return '' === $release['version'] ? null : $release;
+	}
+
+	/**
+	 * Finds the newest release where the server's answer points: a GitHub repo
+	 * ("github:owner/name") or another host's latest.json ("url:https://…"),
+	 * betas included when it ends in "#betas". Cached for 12 hours (an hour after
+	 * a failure, keeping the last release seen).
+	 *
+	 * @return array|null { version, package, sha256 }
+	 */
+	protected function source_release( $pointer, $fresh = false ) {
+		$betas = '#betas' === substr( $pointer, -6 );
+		$where = $betas ? substr( $pointer, 0, -6 ) : $pointer;
+		$cache = 'cls_client_rel_' . md5( $this->args['option'] . '|' . $pointer );
+		$saved = get_transient( $cache );
+		if ( ! $fresh && is_array( $saved ) && isset( $saved['at'] ) && time() - $saved['at'] < ( empty( $saved['release'] ) ? HOUR_IN_SECONDS : self::TTL ) ) {
+			return $saved['release'] ? $saved['release'] : null;
+		}
+		$release = null;
+		if ( 0 === strpos( $where, 'github:' ) && preg_match( '#^github:([A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+)$#', $where, $m ) ) {
+			$response = wp_remote_get(
+				'https://api.github.com/repos/' . $m[1] . '/releases?per_page=30',
+				array(
+					'timeout' => 10,
+					'headers' => array( 'Accept' => 'application/vnd.github+json' ),
+				)
+			);
+			$list = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+			foreach ( is_array( $list ) ? $list : array() as $item ) {
+				if ( ! is_array( $item ) || ! empty( $item['draft'] ) || ( ! $betas && ! empty( $item['prerelease'] ) ) || empty( $item['tag_name'] ) || empty( $item['assets'][0]['browser_download_url'] ) ) {
+					continue;
+				}
+				$digest = isset( $item['assets'][0]['digest'] ) ? (string) $item['assets'][0]['digest'] : '';
+				$found  = array(
+					'version' => ltrim( (string) $item['tag_name'], 'v' ),
+					'package' => (string) $item['assets'][0]['browser_download_url'],
+					'sha256'  => preg_match( '/^sha256:([0-9a-f]{64})$/', $digest, $d ) ? $d[1] : '',
+				);
+				if ( ! $release || version_compare( $found['version'], $release['version'], '>' ) ) {
+					$release = $found;
+				}
+			}
+		} elseif ( 0 === strpos( $where, 'url:https://' ) ) {
+			$response = wp_remote_get( substr( $where, 4 ), array( 'timeout' => 10 ) );
+			$json     = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+			foreach ( array( $json, $betas && is_array( $json ) && isset( $json['beta'] ) ? $json['beta'] : null ) as $entry ) {
+				if ( ! is_array( $entry ) || empty( $entry['version'] ) || ! is_scalar( $entry['version'] ) ) {
+					continue;
+				}
+				$package = isset( $entry['package'] ) ? $entry['package'] : ( isset( $entry['download_url'] ) ? $entry['download_url'] : '' );
+				$sha256  = isset( $entry['sha256'] ) && is_string( $entry['sha256'] ) ? strtolower( $entry['sha256'] ) : '';
+				$found   = array(
+					'version' => ltrim( (string) $entry['version'], 'v' ),
+					'package' => is_string( $package ) ? $package : '',
+					'sha256'  => preg_match( '/^[0-9a-f]{64}$/', $sha256 ) ? $sha256 : '',
+				);
+				if ( ! $release || version_compare( $found['version'], $release['version'], '>' ) ) {
+					$release = $found;
+				}
+			}
+		}
+		if ( $release ) {
+			$release['version'] = sanitize_text_field( $release['version'] );
+			$release['package'] = 0 === strpos( $release['package'], 'https://' ) ? esc_url_raw( $release['package'], array( 'https' ) ) : '';
+			if ( '' === $release['version'] || '' === $release['package'] ) {
+				$release = null;
+			}
+		}
+		if ( ! $release && is_array( $saved ) && ! empty( $saved['release'] ) ) {
+			set_transient( $cache, array( 'at' => time() - self::TTL + HOUR_IN_SECONDS, 'release' => $saved['release'] ), WEEK_IN_SECONDS );
+			return $saved['release']; // Can't be reached: keep the last release seen, ask again in an hour.
+		}
+		set_transient( $cache, array( 'at' => time(), 'release' => $release ), WEEK_IN_SECONDS );
+		return $release;
+	}
+
+	/**
+	 * Adds this plugin to WordPress's update list when the server (or the
+	 * GitHub repo or host it points to) has a newer version. Without a license
+	 * the store allows to update, the update shows with no download link.
 	 */
 	public function add_update( $transient ) {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
-		$data = $this->check();
-		if ( empty( $data['new_version'] ) ) {
+		$release = $this->latest();
+		if ( ! $release ) {
 			return $transient;
-		}
-		$package = '';
-		if ( 'valid' === $data['status'] && ! empty( $data['package'] ) && $this->answer_includes( $data, 'updates' ) ) {
-			$package = esc_url_raw( (string) $data['package'], array( 'https', 'http' ) );
 		}
 		$item = (object) array(
 			'id'          => $this->basename,
 			'slug'        => dirname( $this->basename ),
 			'plugin'      => $this->basename,
-			'new_version' => sanitize_text_field( (string) $data['new_version'] ),
-			'package'     => $package,
+			'new_version' => $release['version'],
+			'package'     => $release['package'],
 			'url'         => $this->args['get_url'],
 		);
 		if ( version_compare( $item->new_version, $this->version(), '>' ) ) {
@@ -578,9 +719,10 @@ class Cielo_License_Client {
 	}
 
 	/**
-	 * Downloads this plugin's update from a fresh signed answer instead of the
-	 * link saved in WordPress's update list (which lasts an hour), and refuses a
-	 * zip that does not match the answer's package_sha256.
+	 * Downloads this plugin's update from a fresh signed answer (and a fresh
+	 * look at the GitHub repo or host it points to) instead of the link saved
+	 * in WordPress's update list, and refuses a zip that does not match the
+	 * SHA-256 given for it.
 	 *
 	 * @param false|string|WP_Error $reply      Another filter's answer.
 	 * @param string                $package    The package WordPress would download.
@@ -592,22 +734,24 @@ class Cielo_License_Client {
 		if ( false !== $reply || ! is_array( $hook_extra ) || ! isset( $hook_extra['plugin'] ) || $this->basename !== $hook_extra['plugin'] ) {
 			return $reply;
 		}
-		$data = $this->check( true );
-		if ( is_array( $data ) && 'valid' === $data['status'] && ! $this->answer_includes( $data, 'updates' ) ) {
-			return new WP_Error( 'license_package', $this->status_text( 'no_updates' ) );
-		}
-		if ( ! is_array( $data ) || 'valid' !== $data['status'] || empty( $data['package'] ) ) {
-			return new WP_Error( 'license_package', $this->status_text( is_array( $data ) && ! empty( $data['status'] ) ? $data['status'] : 'unreachable' ) );
+		$release = $this->latest( true );
+		if ( ! $release || '' === $release['package'] ) {
+			$license = $this->get();
+			if ( $this->is_active() ) {
+				$status = $this->includes( 'updates' ) ? 'unreachable' : 'no_updates';
+			} else {
+				$status = '' !== $license['key'] && '' !== $license['status'] ? $license['status'] : 'none';
+			}
+			return new WP_Error( 'license_package', $this->status_text( $status ) );
 		}
 		if ( ! function_exists( 'download_url' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
-		$file = download_url( esc_url_raw( (string) $data['package'] ) );
+		$file = download_url( $release['package'] );
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
-		$expected = isset( $data['package_sha256'] ) ? strtolower( (string) $data['package_sha256'] ) : '';
-		if ( '' !== $expected && ! hash_equals( $expected, (string) hash_file( 'sha256', $file ) ) ) {
+		if ( '' !== $release['sha256'] && ! hash_equals( $release['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
 			wp_delete_file( $file );
 			return new WP_Error( 'license_package_mismatch', __( 'The downloaded update does not match the one the license server announced, so it was not installed.', 'cielo-license-client' ) );
 		}

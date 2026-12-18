@@ -370,6 +370,15 @@ class CLS_Admin {
 			'max_domains'    => __( 'Sites', 'cielo-license-server' ),
 			'updates_end'    => __( 'Support ends', 'cielo-license-server' ),
 			'buy_url'        => __( 'Buy page', 'cielo-license-server' ),
+			'updates_from'   => __( 'Updates from', 'cielo-license-server' ),
+			'updates_url'    => __( 'latest.json address', 'cielo-license-server' ),
+			'unlicensed'     => __( 'Sites without a license', 'cielo-license-server' ),
+			'betas'          => __( 'Betas', 'cielo-license-server' ),
+		);
+		$choices = array(
+			'updates_from' => cls_updates_from_choices(),
+			'unlicensed'   => cls_unlicensed_choices(),
+			'betas'        => cls_betas_choices(),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
 		$saved = ! empty( $_GET['saved'] );
@@ -389,6 +398,7 @@ class CLS_Admin {
 				<?php wp_nonce_field( 'cls_settings', 'cls_nonce' ); ?>
 				<h2><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></h2>
 				<p><?php esc_html_e( 'One row per plugin. The slug is what the plugin sends as "plugin". Dates are YYYY-MM-DD (UTC). "Updates end" takes a date, a time such as +1 year, or blank for lifetime. Clear the slug to remove a row.', 'cielo-license-server' ); ?></p>
+				<p><?php esc_html_e( 'Updates are decided here, never by the plugin: the plugin asks this server and follows its signed answer. "Updates from": GitHub releases (the default; the plugin finds the newest release of the GitHub repo itself and downloads its zip from GitHub, so the release assets must be public), Another host (the same from the latest.json address: {"version", "package", "sha256", "beta": {…}}), or This server (a one-hour link on this server that works only for that site; it redirects to the GitHub zip, or serves a private zip through the cls_download_url filter). Only sites whose license includes updates are told where to download, unless "Sites without a license" is Can update. "See new versions" shows them the new version without a download. "Betas": who is also offered GitHub pre-releases (betas, release candidates) or the latest.json beta.', 'cielo-license-server' ); ?></p>
 				<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( '"Support ends" announces the last day of support and updates. It must be at least %d days away. Saving a new date emails every holder of a license for that plugin and shows the notice on My licenses and in the plugin. Leave empty while support continues.', 'cielo-license-server' ), CLS_END_NOTICE_DAYS ) ); ?></p>
 				<table class="widefat striped">
 					<thead><tr><?php foreach ( $fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
@@ -397,7 +407,15 @@ class CLS_Admin {
 						<tr>
 						<?php foreach ( $fields as $field => $label ) : ?>
 							<?php $value = 'slug' === $field ? ( is_string( $slug ) ? $slug : '' ) : ( isset( $product[ $field ] ) ? $product[ $field ] : '' ); ?>
+							<?php if ( isset( $choices[ $field ] ) ) : ?>
+							<td><select name="products[<?php echo esc_attr( $i ); ?>][<?php echo esc_attr( $field ); ?>]" aria-label="<?php echo esc_attr( $label ); ?>">
+								<?php foreach ( $choices[ $field ] as $choice => $choice_label ) : ?>
+									<option value="<?php echo esc_attr( $choice ); ?>" <?php selected( '' === $value ? ( 'betas' === $field ? 'beta_sites' : key( $choices[ $field ] ) ) : $value, $choice ); ?>><?php echo esc_html( $choice_label ); ?></option>
+								<?php endforeach; ?>
+							</select></td>
+							<?php else : ?>
 							<td><input type="text" name="products[<?php echo esc_attr( $i ); ?>][<?php echo esc_attr( $field ); ?>]" value="<?php echo esc_attr( $value ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" style="width:100%"></td>
+							<?php endif; ?>
 						<?php endforeach; ?>
 						</tr>
 					<?php $i++; endforeach; ?>
@@ -535,6 +553,10 @@ class CLS_Admin {
 				'max_domains'    => isset( $row['max_domains'] ) && '' !== $row['max_domains'] ? absint( $row['max_domains'] ) : 1,
 				'updates_end'    => '',
 				'buy_url'        => isset( $row['buy_url'] ) ? esc_url_raw( $row['buy_url'] ) : '',
+				'updates_from'   => cls_clean_updates_from( isset( $row['updates_from'] ) ? sanitize_key( $row['updates_from'] ) : '' ),
+				'updates_url'    => isset( $row['updates_url'] ) && 0 === strpos( trim( (string) $row['updates_url'] ), 'https://' ) ? esc_url_raw( trim( (string) $row['updates_url'] ), array( 'https' ) ) : '',
+				'unlicensed'     => cls_clean_unlicensed( isset( $row['unlicensed'] ) ? sanitize_key( $row['unlicensed'] ) : '' ),
+				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
 			);
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.

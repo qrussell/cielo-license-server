@@ -32,6 +32,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  * announced at least a year ahead; empty = no end announced), buy_url (where
  * to buy once free licenses are no longer offered).
  *
+ * Updates (decided here, never by the plugin): updates_from says where sites
+ * download them: "github" (default) = the GitHub release asset itself, never
+ * through this site; "url" = another host, from the latest.json at updates_url
+ * ({"version", "package", "sha256"}); "server" = a one-hour signed link on this
+ * server's License API, which redirects to the zip or serves it through the
+ * `cls_download_url` filter. unlicensed says what sites without a license get:
+ * "nothing" (default), "notify" (the new version number, no download) or
+ * "update" (the download too, as for a free plugin). betas says who is offered
+ * betas and release candidates (GitHub pre-releases, or the latest.json's
+ * "beta"): "off", "beta_sites" (default: sites already running one) or
+ * "everyone".
+ *
  * @return array<string, array>
  */
 function cls_products() {
@@ -51,8 +63,15 @@ function cls_products() {
 				'max_domains'    => 1,
 				'updates_end'    => '',
 				'buy_url'        => '',
+				'updates_from'   => 'github',
+				'updates_url'    => '',
+				'unlicensed'     => 'nothing',
+				'betas'          => 'beta_sites',
 			)
 		);
+		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
+		$products[ $slug ]['updates_from'] = cls_clean_updates_from( $products[ $slug ]['updates_from'] );
+		$products[ $slug ]['unlicensed']   = cls_clean_unlicensed( $products[ $slug ]['unlicensed'] );
 	}
 	/**
 	 * Filters the licensed products.
@@ -60,6 +79,45 @@ function cls_products() {
 	 * @param array $products Products keyed by slug.
 	 */
 	return apply_filters( 'cls_products', $products );
+}
+
+/** Where sites download updates: "github" (default), "url" (another host) or "server". */
+function cls_updates_from_choices() {
+	return array(
+		'github' => __( 'GitHub releases', 'cielo-license-server' ),
+		'url'    => __( 'Another host (latest.json)', 'cielo-license-server' ),
+		'server' => __( 'This server', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_updates_from( $value ) {
+	return isset( cls_updates_from_choices()[ $value ] ) ? $value : 'github';
+}
+
+/** What sites without a license get: "nothing" (default), "notify" or "update". */
+function cls_unlicensed_choices() {
+	return array(
+		'nothing' => __( 'Nothing', 'cielo-license-server' ),
+		'notify'  => __( 'See new versions', 'cielo-license-server' ),
+		'update'  => __( 'Can update', 'cielo-license-server' ),
+	);
+}
+
+/** Who gets betas and release candidates: "off", "beta_sites" (default) or "everyone". */
+function cls_betas_choices() {
+	return array(
+		'off'        => __( 'No one', 'cielo-license-server' ),
+		'beta_sites' => __( 'Sites running a beta', 'cielo-license-server' ),
+		'everyone'   => __( 'Every site', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_betas( $value ) {
+	return isset( cls_betas_choices()[ $value ] ) ? $value : 'beta_sites';
+}
+
+function cls_clean_unlicensed( $value ) {
+	return isset( cls_unlicensed_choices()[ $value ] ) ? $value : 'nothing';
 }
 
 function cls_product( $slug ) {
@@ -77,6 +135,7 @@ function cls_include_types() {
 			'updates'   => __( 'Updates', 'cielo-license-server' ),
 			'templates' => __( 'Templates and content', 'cielo-license-server' ),
 			'addons'    => __( 'Add-ons', 'cielo-license-server' ),
+			'support'   => __( 'Support', 'cielo-license-server' ),
 		)
 	);
 }
