@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-18)
 
 Updates: the license server decides where plugins get them, and never has to host the zip.
 
