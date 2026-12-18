@@ -83,6 +83,30 @@ class CLS_Admin {
 					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $license['plugin'], $slug ); ?>><?php echo esc_html( $name ); ?></option>
 				<?php endforeach; ?>
 				</select></td></tr>
+			<tr><th><label for="cielo_license_plan"><?php esc_html_e( 'Plan', 'cielo-license-server' ); ?></label></th>
+				<td><select id="cielo_license_plan" name="cielo_license_plan">
+				<?php
+				$plan_choices = $license['plugin'] ? cls_plans( $license['plugin'] ) : array();
+				if ( ! $plan_choices ) {
+					$first        = current( array_keys( cls_products() ) );
+					$plan_choices = $first ? cls_plans( $first ) : array();
+				}
+				foreach ( $plan_choices as $plan_slug => $plan ) :
+					?>
+					<option value="<?php echo esc_attr( $plan_slug ); ?>" <?php selected( $license['plan'], $plan_slug ); ?>><?php echo esc_html( $plan['name'] . ' (' . $plan_slug . ')' ); ?></option>
+				<?php endforeach; ?>
+				</select>
+				<?php
+				$own = get_post_meta( $post->ID, '_license_includes', true );
+				$inc = $new ? array() : cls_license_includes( $license );
+				?>
+				<fieldset style="margin-top:6px">
+					<label><input type="checkbox" name="cielo_license_own_includes" value="1" <?php checked( is_array( $own ) ); ?>> <?php esc_html_e( 'This license includes, instead of its plan:', 'cielo-license-server' ); ?></label>
+					<?php foreach ( cls_include_types() as $type => $label ) : ?>
+						<label style="margin-left:12px"><input type="checkbox" name="cielo_license_includes[]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $inc, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+					<?php endforeach; ?>
+				</fieldset>
+				<p class="description"><?php esc_html_e( 'Plans come from Licenses > Settings. Save after changing the plugin to see its plans.', 'cielo-license-server' ); ?></p></td></tr>
 			<tr><th><label for="cielo_license_kind"><?php esc_html_e( 'Kind', 'cielo-license-server' ); ?></label></th>
 				<td><select id="cielo_license_kind" name="cielo_license_kind">
 				<?php foreach ( array( 'free' => __( 'Free', 'cielo-license-server' ), 'paid' => __( 'Paid', 'cielo-license-server' ), 'manual' => __( 'Given by hand', 'cielo-license-server' ) ) as $kind => $label ) : ?>
@@ -178,6 +202,14 @@ class CLS_Admin {
 		if ( isset( $_POST['cielo_license_plugin'] ) ) {
 			update_post_meta( $post_id, '_license_plugin', sanitize_key( wp_unslash( $_POST['cielo_license_plugin'] ) ) );
 		}
+		if ( isset( $_POST['cielo_license_plan'] ) ) {
+			update_post_meta( $post_id, '_license_plan', sanitize_key( wp_unslash( $_POST['cielo_license_plan'] ) ) );
+		}
+		if ( ! empty( $_POST['cielo_license_own_includes'] ) ) {
+			update_post_meta( $post_id, '_license_includes', cls_clean_includes( isset( $_POST['cielo_license_includes'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['cielo_license_includes'] ) ) : array() ) );
+		} elseif ( isset( $_POST['cielo_license_plan'] ) ) {
+			delete_post_meta( $post_id, '_license_includes' );
+		}
 		if ( isset( $_POST['cielo_license_kind'] ) && in_array( $_POST['cielo_license_kind'], array( 'free', 'paid', 'manual' ), true ) ) {
 			update_post_meta( $post_id, '_license_kind', sanitize_key( wp_unslash( $_POST['cielo_license_kind'] ) ) );
 		}
@@ -252,6 +284,7 @@ class CLS_Admin {
 			'title'       => __( 'License', 'cielo-license-server' ),
 			'cls_plugin'  => __( 'Plugin', 'cielo-license-server' ),
 			'cls_kind'    => __( 'Kind', 'cielo-license-server' ),
+			'cls_plan'    => __( 'Plan', 'cielo-license-server' ),
 			'cls_updates' => __( 'Updates', 'cielo-license-server' ),
 			'cls_domains' => __( 'Active on', 'cielo-license-server' ),
 			'date'        => $columns['date'],
@@ -264,6 +297,8 @@ class CLS_Admin {
 			echo esc_html( $license['plugin'] );
 		} elseif ( 'cls_kind' === $column ) {
 			echo esc_html( $license['kind'] );
+		} elseif ( 'cls_plan' === $column ) {
+			echo esc_html( $license['plan'] . ' (' . implode( ', ', cls_license_includes( $license ) ) . ')' );
 		} elseif ( 'cls_updates' === $column ) {
 			echo esc_html( 'revoked' === $license['status'] ? __( 'Revoked', 'cielo-license-server' ) : ( cls_is_past( $license['expires'] ) ? __( 'Ended', 'cielo-license-server' ) : cls_expiry_text( $license['expires'] ) ) );
 		} elseif ( 'cls_domains' === $column ) {
@@ -368,6 +403,38 @@ class CLS_Admin {
 					<?php $i++; endforeach; ?>
 					</tbody>
 				</table>
+				<h2><?php esc_html_e( 'Plans', 'cielo-license-server' ); ?></h2>
+				<p><?php esc_html_e( 'License types per plugin, such as lifetime, yearly, or templates and add-ons. Every plugin already has a "free" plan (its free sign-up) and a "paid" plan (its WooCommerce product id and Paid updates end), both with updates only; add a row with that slug to change one. Term: blank for lifetime, a time such as +1 year, or a date. Includes: updates, templates, addons, separated by commas. Buying a dated plan again within 30 days of its end, or after it has ended, renews the same key from its end date. Clear the plan slug to remove a row.', 'cielo-license-server' ); ?></p>
+				<?php
+				$plan_fields = array(
+					'product'        => __( 'Plugin slug', 'cielo-license-server' ),
+					'plan'           => __( 'Plan slug', 'cielo-license-server' ),
+					'name'           => __( 'Name', 'cielo-license-server' ),
+					'woo_product_id' => __( 'WooCommerce product id', 'cielo-license-server' ),
+					'term'           => __( 'Term', 'cielo-license-server' ),
+					'max_domains'    => __( 'Sites', 'cielo-license-server' ),
+					'includes'       => __( 'Includes', 'cielo-license-server' ),
+				);
+				$plan_rows   = array();
+				foreach ( (array) get_option( 'cls_plans', array() ) as $product_slug => $plans ) {
+					foreach ( (array) $plans as $plan_slug => $plan ) {
+						$plan_rows[] = array_merge( (array) $plan, array( 'product' => $product_slug, 'plan' => $plan_slug, 'includes' => implode( ', ', (array) ( isset( $plan['includes'] ) ? $plan['includes'] : array() ) ) ) );
+					}
+				}
+				$plan_rows[] = array();
+				?>
+				<table class="widefat striped">
+					<thead><tr><?php foreach ( $plan_fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
+					<tbody>
+					<?php foreach ( $plan_rows as $i => $row ) : ?>
+						<tr>
+						<?php foreach ( $plan_fields as $field => $label ) : ?>
+							<td><input type="text" name="plans[<?php echo esc_attr( $i ); ?>][<?php echo esc_attr( $field ); ?>]" value="<?php echo esc_attr( isset( $row[ $field ] ) ? $row[ $field ] : '' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" style="width:100%"></td>
+						<?php endforeach; ?>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
 				<h2><?php esc_html_e( 'Store', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>
@@ -443,19 +510,19 @@ class CLS_Admin {
 		$too_soon = array();
 		$notify   = array();
 		$rows     = isset( $_POST['products'] ) && is_array( $_POST['products'] ) ? wp_unslash( $_POST['products'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
+		$date = function ( $v ) {
+			$v = sanitize_text_field( (string) $v );
+			return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) ? $v : '';
+		};
+		$rule = function ( $v ) {
+			$v = sanitize_text_field( (string) $v );
+			return ( '' === $v || 'lifetime' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) || preg_match( '/^\+\d+ (day|week|month|year)s?$/', $v ) ) ? $v : '';
+		};
 		foreach ( $rows as $row ) {
 			$slug = isset( $row['slug'] ) ? sanitize_key( $row['slug'] ) : '';
 			if ( '' === $slug || 'all-access' === $slug ) {
 				continue;
 			}
-			$date = function ( $v ) {
-				$v = sanitize_text_field( (string) $v );
-				return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) ? $v : '';
-			};
-			$rule = function ( $v ) {
-				$v = sanitize_text_field( (string) $v );
-				return ( '' === $v || 'lifetime' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) || preg_match( '/^\+\d+ (day|week|month|year)s?$/', $v ) ) ? $v : '';
-			};
 			$repo                = isset( $row['repo'] ) ? sanitize_text_field( $row['repo'] ) : '';
 			$products[ $slug ] = array(
 				'name'           => isset( $row['name'] ) && '' !== trim( $row['name'] ) ? sanitize_text_field( $row['name'] ) : $slug,
@@ -484,6 +551,23 @@ class CLS_Admin {
 			}
 		}
 		update_option( 'cls_products', $products );
+		$plans     = array();
+		$plan_rows = isset( $_POST['plans'] ) && is_array( $_POST['plans'] ) ? wp_unslash( $_POST['plans'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
+		foreach ( $plan_rows as $row ) {
+			$product_slug = isset( $row['product'] ) ? sanitize_key( $row['product'] ) : '';
+			$plan_slug    = isset( $row['plan'] ) ? sanitize_key( $row['plan'] ) : '';
+			if ( '' === $plan_slug || ! isset( $products[ $product_slug ] ) ) {
+				continue;
+			}
+			$plans[ $product_slug ][ $plan_slug ] = array(
+				'name'           => isset( $row['name'] ) && '' !== trim( $row['name'] ) ? sanitize_text_field( $row['name'] ) : $plan_slug,
+				'woo_product_id' => isset( $row['woo_product_id'] ) ? absint( $row['woo_product_id'] ) : 0,
+				'term'           => $rule( isset( $row['term'] ) ? $row['term'] : '' ),
+				'max_domains'    => isset( $row['max_domains'] ) && '' !== $row['max_domains'] ? absint( $row['max_domains'] ) : 1,
+				'includes'       => cls_clean_includes( isset( $row['includes'] ) ? sanitize_text_field( $row['includes'] ) : '' ),
+			);
+		}
+		update_option( 'cls_plans', $plans );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );

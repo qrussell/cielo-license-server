@@ -25,6 +25,14 @@ It stays **private** (GitLab only, never on GitHub or WordPress.org) but is buil
 - Each purchase makes a new license (a second site needs a second key). Renewing a license that has ended keeps its key.
 - **Anyone can report issues** on each plugin's GitHub repo, with or without a license.
 
+## 2a. License types: plans (Quentin, 2026-12-17)
+
+Quentin wants several license types: lifetime, yearly, free, add-on access and template access. Each plugin has **plans** (Licenses > Settings > Plans): a WooCommerce product, a term (lifetime, `+1 year` or the like, or a date), sites at a time, and what it includes (`updates`, `templates`, `addons`). Every plugin has a `free` plan (its free sign-up) and a `paid` plan (its product row) by default, both updates only; a row with that slug changes them.
+
+- A license records its plan; what it includes follows the plan (so changing a plan changes its licenses), unless the license screen gives it its own list. All-access licenses include everything.
+- Buying a dated plan (such as yearly) again within 30 days of its end, or after any license for that plugin has ended, renews the same key from its end date. Otherwise each purchase makes a new license. Refunding a renewal puts the old end date back.
+- An add-on that is its own plugin can still be its own product row with its own key.
+
 ## 3. Terms (Quentin)
 
 "Lifetime updates" means updates for as long as cielocloud.org offers them for that plugin. **cielocloud.org may discontinue support or updates at its sole discretion, with at least one year's advance notice.** The plugin keeps working either way.
@@ -103,6 +111,7 @@ Premium material lives on the server and downloads only to a licensed site, so a
 - **Storage:** a private uploads folder with a deny-all rule, served by PHP after the license check; never on public GitHub releases.
 - **API:** `catalog` and `fetch` (see [API.md](API.md), "Planned"), signed like every answer, with checksums.
 - **After a license ends:** no new items or versions; installed items keep working (recommended, decision 12).
+- Items are served only to licenses whose plan includes them (`templates` for templates and content, `addons` for add-ons).
 - **To confirm (decisions 11 to 15):** Professional Notebook's template packs first; installed items keep working; add-on code GPL, templates and content under the store's terms (have them checked); free 2027 licenses get premium items; server-side generation later as its own decision.
 
 ## 9. Later: becoming a product

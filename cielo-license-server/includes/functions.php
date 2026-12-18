@@ -67,11 +67,128 @@ function cls_product( $slug ) {
 	return isset( $products[ $slug ] ) ? $products[ $slug ] : null;
 }
 
+/* ---------- Plans ---------- */
+
+/** What a plan can include. Filter `cls_include_types` to add more. */
+function cls_include_types() {
+	return (array) apply_filters(
+		'cls_include_types',
+		array(
+			'updates'   => __( 'Updates', 'cielo-license-server' ),
+			'templates' => __( 'Templates and content', 'cielo-license-server' ),
+			'addons'    => __( 'Add-ons', 'cielo-license-server' ),
+		)
+	);
+}
+
+/** Cleans a list of includes (array or comma-separated) to known types, in order. */
+function cls_clean_includes( $includes ) {
+	$list = is_array( $includes ) ? $includes : explode( ',', (string) $includes );
+	$list = array_map( 'sanitize_key', array_map( 'trim', $list ) );
+	return array_values( array_intersect( array_keys( cls_include_types() ), $list ) );
+}
+
+/**
+ * A product's plans, keyed by plan slug (Licenses > Settings > Plans). Each:
+ * name, woo_product_id, term ('' lifetime, "+1 year" and the like, or a date),
+ * max_domains, includes (array of cls_include_types() keys).
+ *
+ * A product always has a "free" plan (its free sign-up: Free updates end, Sites,
+ * updates) and, when it has a WooCommerce product id, a "paid" plan (Paid updates
+ * end), unless plans of those slugs are set. Licenses made before plans existed
+ * use "free" or "paid" by kind.
+ *
+ * @param string $slug Product slug.
+ * @return array<string, array>
+ */
+function cls_plans( $slug ) {
+	$product = cls_product( $slug );
+	if ( ! $product ) {
+		return array();
+	}
+	$plans = array(
+		'free' => array(
+			'name'           => __( 'Free', 'cielo-license-server' ),
+			'woo_product_id' => 0,
+			'term'           => $product['free_expires'],
+			'max_domains'    => (int) $product['max_domains'],
+			'includes'       => array( 'updates' ),
+		),
+		'paid' => array(
+			'name'           => __( 'Paid', 'cielo-license-server' ),
+			'woo_product_id' => (int) $product['woo_product_id'],
+			'term'           => $product['paid_expires'],
+			'max_domains'    => (int) $product['max_domains'],
+			'includes'       => array( 'updates' ),
+		),
+	);
+	$saved = get_option( 'cls_plans', array() );
+	foreach ( ( is_array( $saved ) && isset( $saved[ $slug ] ) ) ? (array) $saved[ $slug ] : array() as $plan_slug => $plan ) {
+		$plans[ $plan_slug ] = wp_parse_args(
+			(array) $plan,
+			array(
+				'name'           => $plan_slug,
+				'woo_product_id' => 0,
+				'term'           => '',
+				'max_domains'    => 1,
+				'includes'       => array( 'updates' ),
+			)
+		);
+		$plans[ $plan_slug ]['includes'] = cls_clean_includes( $plans[ $plan_slug ]['includes'] );
+	}
+	/**
+	 * Filters a product's plans.
+	 *
+	 * @param array  $plans Plans keyed by slug.
+	 * @param string $slug  Product slug.
+	 */
+	return (array) apply_filters( 'cls_plans', $plans, $slug );
+}
+
+/** A product's plan, or null. */
+function cls_plan( $slug, $plan_slug ) {
+	$plans = cls_plans( $slug );
+	return isset( $plans[ $plan_slug ] ) ? $plans[ $plan_slug ] : null;
+}
+
+/** The product and plan sold as a WooCommerce product: array( product slug, plan slug ) or null. */
+function cls_plan_for_woo_product( $woo_product_id ) {
+	$woo_product_id = (int) $woo_product_id;
+	if ( $woo_product_id <= 0 ) {
+		return null;
+	}
+	foreach ( array_keys( cls_products() ) as $slug ) {
+		foreach ( cls_plans( $slug ) as $plan_slug => $plan ) {
+			if ( (int) $plan['woo_product_id'] === $woo_product_id ) {
+				return array( $slug, $plan_slug );
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * What a license includes: its own list when set on the license screen,
+ * otherwise its plan's (so changing a plan changes its licenses), otherwise
+ * updates only. All-access licenses include everything.
+ */
+function cls_license_includes( $license ) {
+	if ( 'all-access' === $license['plugin'] ) {
+		return array_keys( cls_include_types() );
+	}
+	$own = get_post_meta( $license['id'], '_license_includes', true );
+	if ( is_array( $own ) ) {
+		return cls_clean_includes( $own );
+	}
+	$plan = cls_plan( $license['plugin'], $license['plan'] );
+	return $plan ? $plan['includes'] : array( 'updates' );
+}
+
 /**
  * Turns a product's expiry rule into a date: '' (lifetime), a Y-m-d date, or a
  * relative time ("+1 year") counted from now.
  */
-function cls_expiry_from_rule( $rule ) {
+function cls_expiry_from_rule( $rule, $from = 0 ) {
 	$rule = trim( (string) $rule );
 	if ( '' === $rule || 'lifetime' === $rule ) {
 		return '';
@@ -79,7 +196,7 @@ function cls_expiry_from_rule( $rule ) {
 	if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $rule ) ) {
 		return $rule;
 	}
-	$time = strtotime( $rule );
+	$time = strtotime( $rule, $from ? (int) $from : time() );
 	return $time ? gmdate( 'Y-m-d', $time ) : '';
 }
 
@@ -232,6 +349,8 @@ function cls_license( $id ) {
 		'max_domains' => '' === $max ? 0 : max( 0, (int) $max ),
 		'email'       => (string) get_post_meta( $id, '_license_email', true ),
 		'kind'        => (string) get_post_meta( $id, '_license_kind', true ) ?: 'manual',
+		// Licenses from before plans: "free" for free ones, "paid" for the rest.
+		'plan'        => (string) get_post_meta( $id, '_license_plan', true ) ?: ( 'free' === get_post_meta( $id, '_license_kind', true ) ? 'free' : 'paid' ),
 		'owner'       => (int) get_post_field( 'post_author', $id ),
 	);
 }
@@ -239,7 +358,7 @@ function cls_license( $id ) {
 /**
  * Creates a license.
  *
- * @param array $args plugin, email, kind, expires, max_domains, owner, title.
+ * @param array $args plugin, email, kind, plan, expires, max_domains, owner, title.
  * @return int License post id, or 0.
  */
 function cls_create_license( $args ) {
@@ -249,6 +368,7 @@ function cls_create_license( $args ) {
 			'plugin'      => '',
 			'email'       => '',
 			'kind'        => 'manual',
+			'plan'        => '',
 			'expires'     => '',
 			'max_domains' => 1,
 			'owner'       => 0,
@@ -271,6 +391,9 @@ function cls_create_license( $args ) {
 	update_post_meta( $id, '_license_status', 'active' );
 	update_post_meta( $id, '_license_email', strtolower( sanitize_email( $args['email'] ) ) );
 	update_post_meta( $id, '_license_kind', $args['kind'] );
+	if ( '' !== $args['plan'] ) {
+		update_post_meta( $id, '_license_plan', sanitize_key( $args['plan'] ) );
+	}
 	update_post_meta( $id, '_license_max_domains', (int) $args['max_domains'] );
 	update_post_meta( $id, '_license_domains', array() );
 	if ( '' !== $args['expires'] ) {

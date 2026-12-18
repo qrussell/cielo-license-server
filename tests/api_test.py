@@ -279,11 +279,11 @@ from cryptography.exceptions import InvalidSignature
 clear_limits()
 pk = requests.get(API + 'public-key').json()
 pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(pk.get('public_key', '')))
-FIELDS = ['action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'ts']
+FIELDS = ['action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'ts']
 def sig_ok(action, r, plugin='notebook'):
     sg = r.get('signature') or {}
     f = {'action': action, 'site': sg.get('site', ''), 'plugin': plugin, 'ts': sg.get('ts', '')}
-    for k in ['status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256']:
+    for k in ['status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes']:
         f[k] = r.get(k, '')
     msg = '\n'.join(['cls-sig-v1'] + [str(f[k]) for k in FIELDS]).encode()
     try:
@@ -308,6 +308,24 @@ check('with a License API address set, download links use it', r.get('package', 
 php("delete_option('cls_api_url');")
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings show the License API address and the public key to build into clients', 'name="api_url"' in p and pk['public_key'] in p and '308 redirect' in p, '')
+
+# ---- Plans: what a license includes ----
+clear_limits()
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+check('a free sign-up is on the "free" plan, which includes updates', r.get('plan') == 'free' and r.get('includes') == 'updates' and sig_ok('verify', r), r)
+check('a forged "includes" fails the signature check', not sig_ok('verify', dict(r, includes='updates,templates,addons')), '')
+php("update_option('cls_plans', array('notebook' => array('free' => array('name'=>'Early adopter','term'=>'','max_domains'=>1,'includes'=>array('updates','templates')))));")
+code, r = api('verify', **dict(base, domain='shop-site.com'))
+check('changing a plan changes what its licenses include', r.get('includes') == 'updates,templates', r)
+php("update_post_meta(cls_find_license('%s'), '_license_includes', array('templates'));" % KEY)
+code, r = api('update', **dict(base, domain='shop-site.com'))
+check('a license whose own list leaves out updates gets the version but no download', r.get('status') == 'valid' and r.get('includes') == 'templates' and r.get('package') == '' and r.get('new_version') == '2.0.0', r)
+php("delete_post_meta(cls_find_license('%s'), '_license_includes'); delete_option('cls_plans');" % KEY)
+php("$p = get_option('cls_products'); $p['notebook']['free_until'] = gmdate('Y-m-d', time()+86400*30); update_option('cls_products', $p);")
+page = pat.get(SITE + '/my-licenses/').text
+check('My licenses shows each license\'s plan and what it includes', '(Free)' in page and 'cls-includes' in page and 'Updates' in page, '')
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
+check('Settings has a Plans table', 'name="plans[0][plan]"' in p and 'Includes' in p, '')
 
 exp = json.loads(php("echo wp_json_encode(CLS_Privacy::export('pat@example.test'));"))
 flat = json.dumps(exp)

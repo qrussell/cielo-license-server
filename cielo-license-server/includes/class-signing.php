@@ -12,7 +12,7 @@
  *
  * Signed text (lines joined by "\n", missing fields as ""):
  *   cls-sig-v1, action, site, plugin, status, expires, updates_end,
- *   new_version, package, package_sha256, ts
+ *   new_version, package, package_sha256, includes, ts
  * `site` is the domain as the server stored it; clients check it is their own
  * and that `ts` is recent.
  *
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CLS_Signing {
 
 	/** Fields covered by the signature, in order. */
-	const FIELDS = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'ts' );
+	const FIELDS = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'ts' );
 
 	/** The 64-byte secret key, or '' when signing is not possible. */
 	private static function secret() {
@@ -88,7 +88,7 @@ class CLS_Signing {
 			'plugin' => $plugin,
 			'ts'     => time(),
 		);
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256' ) as $field ) {
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' ) as $field ) {
 			$fields[ $field ] = isset( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
 		$data['signature'] = array(

@@ -10,7 +10,7 @@ Base: the store's **License API address** (Licenses > Settings), such as `https:
 
 | Endpoint | Answers |
 | --- | --- |
-| `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`) · `domain_limit` (+ `domain`: where it is active) · refusals |
+| `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain`: where it is active) · refusals |
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (a download link for one hour, only when `valid`) |
@@ -29,6 +29,10 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 **Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set to `cielo-product-fields` when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+
+## Plans and what a license includes
+
+Every `valid` answer carries `plan` (the license's plan slug, such as `free`, `lifetime`, `yearly`) and `includes`: what the license unlocks, comma-separated, from `updates`, `templates`, `addons` (filter `cls_include_types` adds more). `update` gives a `package` only when `includes` has `updates`. A client unlocks templates or add-ons only from a signed answer that includes them; Phase 6 will serve those items only to licenses that include them.
 
 ## Signed answers
 
@@ -51,6 +55,7 @@ cls-sig-v1
 <new_version>
 <package>
 <package_sha256>
+<includes>
 <ts: signature.ts>
 ```
 

@@ -95,6 +95,42 @@ free = php("$id = cls_create_license(array('plugin'=>'pro','email'=>'fan@example
 k4 = keys_of(order('fan@example.test'))
 check('someone with a free license who buys gets a second, paid license', len(k4) == 1 and k4[0] != free and lic(free)['kind'] == 'free', (k4, free))
 
+# ---- Plans: lifetime, yearly, templates ----
+plans = json.loads(php("""$ids = array(); foreach (array('Pro lifetime'=>59, 'Pro yearly'=>29, 'Pro templates'=>19) as $n => $price) { $p = new WC_Product_Simple(); $p->set_name($n); $p->set_regular_price($price); $p->set_virtual(true); $p->save(); $ids[] = $p->get_id(); }
+update_option('cls_plans', array('pro' => array(
+  'lifetime' => array('name'=>'Lifetime','woo_product_id'=>$ids[0],'term'=>'','max_domains'=>1,'includes'=>array('updates')),
+  'yearly' => array('name'=>'Yearly','woo_product_id'=>$ids[1],'term'=>'+1 year','max_domains'=>1,'includes'=>array('updates')),
+  'templates' => array('name'=>'Templates','woo_product_id'=>$ids[2],'term'=>'+1 year','max_domains'=>1,'includes'=>array('templates','addons')))));
+echo wp_json_encode($ids);"""))
+def order_of(pid, email, customer=0):
+    return php("""$o = wc_create_order(array('customer_id'=>%d)); $o->add_product(wc_get_product(%s), 1); $o->set_billing_email('%s'); $o->calculate_totals(); $o->save(); $o->payment_complete(); echo $o->get_id();""" % (customer, pid, email))
+uid = php("$u = cls_get_or_create_customer('plans@example.test'); echo $u->ID;")
+k_life = keys_of(order_of(plans[0], 'plans@example.test', int(uid)))
+L = lic(k_life[0]) if k_life else {}
+check('a lifetime plan sells a lifetime license on that plan', L.get('expires') == '' and L.get('plan') == 'lifetime', L)
+k_year = keys_of(order_of(plans[1], 'plans@example.test', int(uid)))
+Y = lic(k_year[0]) if k_year else {}
+year = php("echo gmdate('Y-m-d', strtotime('+1 year'));")
+check('a yearly plan ends a year from today', Y.get('plan') == 'yearly' and Y.get('expires') == year and k_year[0] != k_life[0], Y)
+k_again = keys_of(order_of(plans[1], 'plans@example.test', int(uid)))
+check('buying the yearly plan again while it has most of a year left makes a second license', k_again and k_again[0] != k_year[0], (k_again, k_year))
+soon = php("echo gmdate('Y-m-d', time() + 10*86400);")
+php("update_post_meta(cls_find_license('%s'), '_license_expires', '%s');" % (k_year[0], soon))
+oid_renew = order_of(plans[1], 'plans@example.test', int(uid))
+k_renew = keys_of(oid_renew)
+after = php("echo gmdate('Y-m-d', strtotime('%s 12:00:00 UTC +1 year'));" % soon)
+check('renewing within 30 days of the end keeps the key and adds a year from the end date', k_renew == [k_year[0]] and lic(k_year[0])['expires'] == after and lic(k_year[0])['status'] == 'active', (k_renew, lic(k_year[0])))
+php("wc_get_order(%s)->update_status('refunded');" % oid_renew)
+R = lic(k_year[0])
+check('refunding an early renewal puts back the old end date, still active', R['expires'] == soon and R['status'] == 'active' and R['plan'] == 'yearly', R)
+k_tpl = keys_of(order_of(plans[2], 'plans@example.test', int(uid)))
+code, r = api('activate', license_key=k_tpl[0], email='plans@example.test', domain='tpl-site.com', plugin='pro')
+code, r = api('update', license_key=k_tpl[0], email='plans@example.test', domain='tpl-site.com', plugin='pro')
+check('a templates-and-add-ons plan includes those, and no updates', r.get('status') == 'valid' and r.get('includes') == 'templates,addons' and r.get('package') == '', r)
+code, r = api('activate', license_key=k_life[0], email='plans@example.test', domain='life-site.com', plugin='pro')
+code, r = api('update', license_key=k_life[0], email='plans@example.test', domain='life-site.com', plugin='pro')
+check('the lifetime plan includes updates and gets the download', r.get('includes') == 'updates' and '/download' in r.get('package', ''), r)
+
 log = ROOT + '/site/wp-content/debug.log'
 errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]
 check('no PHP errors, warnings or notices from the plugin', not errs, errs[:5])

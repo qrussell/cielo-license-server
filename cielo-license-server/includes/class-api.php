@@ -157,9 +157,12 @@ class CLS_API {
 
 	private static function valid( $license, $plugin = '' ) {
 		$out     = array(
-			'status'  => 'valid',
-			'expires' => '' === $license['expires'] ? 'lifetime' : $license['expires'],
-			'plugin'  => $license['plugin'],
+			'status'   => 'valid',
+			'expires'  => '' === $license['expires'] ? 'lifetime' : $license['expires'],
+			'plugin'   => $license['plugin'],
+			'plan'     => $license['plan'],
+			// What this license unlocks: updates, templates, addons (comma-separated).
+			'includes' => implode( ',', cls_license_includes( $license ) ),
 		);
 		$product = cls_product( $plugin ? $plugin : $license['plugin'] );
 		if ( $product && '' !== $product['updates_end'] ) {
@@ -272,7 +275,7 @@ class CLS_API {
 		cls_mark_seen( $license['id'], $p['domain'] );
 		$out                = self::valid( $license, $p['plugin'] );
 		$out['new_version'] = $version;
-		$out['package']     = ( $release && ! cls_updates_ended( $product ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
+		$out['package']     = ( $release && ! cls_updates_ended( $product ) && in_array( 'updates', cls_license_includes( $license ), true ) ) ? self::signed_link( $license['id'], $p['domain'], $p['plugin'] ) : '';
 		if ( '' !== $out['package'] && ! empty( $release['sha256'] ) ) {
 			$out['package_sha256'] = $release['sha256']; // Clients check the zip against it.
 		}
@@ -319,7 +322,7 @@ class CLS_API {
 			return self::answer( array( 'status' => 'link_expired', 'error' => __( 'This download link has expired. Check for updates again in WordPress.', 'cielo-license-server' ) ), 403 );
 		}
 		$license = cls_license( $args['l'] );
-		if ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( $args['d'], $license['domains'], true ) || ! cls_license_covers( $license, $args['p'] ) ) {
+		if ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( 'updates', cls_license_includes( $license ), true ) || ! in_array( $args['d'], $license['domains'], true ) || ! cls_license_covers( $license, $args['p'] ) ) {
 			return self::answer( array( 'status' => 'invalid' ), 403 );
 		}
 		$product = cls_product( $args['p'] );

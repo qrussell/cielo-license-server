@@ -37,13 +37,12 @@ class CLS_Woo {
 
 	/** Product slug for a WooCommerce product id, or ''. */
 	private static function slug_for( $product_id ) {
-		foreach ( cls_products() as $slug => $product ) {
-			if ( (int) $product['woo_product_id'] > 0 && (int) $product['woo_product_id'] === (int) $product_id ) {
-				return $slug;
-			}
-		}
-		return '';
+		$found = cls_plan_for_woo_product( $product_id );
+		return $found ? $found[0] : '';
 	}
+
+	/** Days before a yearly (or other dated) license ends when buying the same plan renews it. */
+	const RENEW_WINDOW_DAYS = 30;
 
 	public static function order_paid( $order_id ) {
 		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
@@ -52,9 +51,9 @@ class CLS_Woo {
 		}
 		$items = array();
 		foreach ( $order->get_items() as $item_id => $item ) {
-			$slug = self::slug_for( $item->get_product_id() );
-			if ( '' !== $slug ) {
-				$items[ $item_id ] = array( $item, $slug );
+			$found = cls_plan_for_woo_product( $item->get_product_id() );
+			if ( $found ) {
+				$items[ $item_id ] = array( $item, $found[0], $found[1] );
 			}
 		}
 		if ( ! $items ) {
@@ -69,21 +68,28 @@ class CLS_Woo {
 			// Guest checkout: licenses are managed from an account, so find or make one.
 			$user = cls_get_or_create_customer( $email, trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) );
 		}
-		foreach ( $items as $item_id => list( $item, $slug ) ) {
-			$product = cls_product( $slug );
-			$expires = cls_expiry_from_rule( $product['paid_expires'] );
-			$ids     = array();
+		foreach ( $items as $item_id => list( $item, $slug, $plan_slug ) ) {
+			$plan = cls_plan( $slug, $plan_slug );
+			$ids  = array();
 			// One license per unit bought.
 			for ( $n = 0; $n < max( 1, (int) $item->get_quantity() ); $n++ ) {
 				$id = 0;
-				// Renewal: a buyer whose license for this plugin has ended keeps the same
-				// key. Anyone else (no license, or one still running) gets a new license.
+				// Renewal keeps the key: a buyer whose license for this plugin has ended,
+				// or whose license on this same dated plan (such as yearly) ends within
+				// RENEW_WINDOW_DAYS, renews it; a running license's new term starts from
+				// its end date. Anyone else gets a new license (for example a second site).
+				$renew_by = gmdate( 'Y-m-d', time() + self::RENEW_WINDOW_DAYS * DAY_IN_SECONDS );
 				foreach ( $user ? cls_user_licenses( $user ) : array() as $license ) {
-					if ( $license['plugin'] === $slug && 'revoked' !== $license['status'] && cls_is_past( $license['expires'] ) && ! in_array( $license['id'], $ids, true ) ) {
+					if ( $license['plugin'] !== $slug || 'revoked' === $license['status'] || in_array( $license['id'], $ids, true ) || '' === $license['expires'] ) {
+						continue;
+					}
+					if ( cls_is_past( $license['expires'] ) || ( $license['plan'] === $plan_slug && $license['expires'] <= $renew_by ) ) {
 						$id = $license['id'];
 						break;
 					}
 				}
+				$from    = ( $id && ! cls_is_past( get_post_meta( $id, '_license_expires', true ) ) ) ? strtotime( get_post_meta( $id, '_license_expires', true ) . ' 12:00:00 UTC' ) : time();
+				$expires = cls_expiry_from_rule( $plan['term'], $from );
 				if ( $id ) {
 					$renewed = get_post_meta( $id, '_cls_renewed', true );
 					$renewed = is_array( $renewed ) ? $renewed : array();
@@ -91,9 +97,12 @@ class CLS_Woo {
 					$renewed[ $order->get_id() ] = array(
 						'expires' => (string) get_post_meta( $id, '_license_expires', true ),
 						'kind'    => (string) get_post_meta( $id, '_license_kind', true ),
+						'plan'    => (string) get_post_meta( $id, '_license_plan', true ),
+						'status'  => (string) get_post_meta( $id, '_license_status', true ),
 					);
 					update_post_meta( $id, '_cls_renewed', $renewed );
 					update_post_meta( $id, '_license_kind', 'paid' );
+					update_post_meta( $id, '_license_plan', $plan_slug );
 					update_post_meta( $id, '_license_status', 'active' );
 					if ( '' === $expires ) {
 						delete_post_meta( $id, '_license_expires' );
@@ -106,8 +115,9 @@ class CLS_Woo {
 							'plugin'      => $slug,
 							'email'       => $user ? $user->user_email : $email,
 							'kind'        => 'paid',
+							'plan'        => $plan_slug,
 							'expires'     => $expires,
-							'max_domains' => (int) $product['max_domains'],
+							'max_domains' => (int) $plan['max_domains'],
 							'owner'       => $user ? $user->ID : 0,
 							/* translators: 1: email, 2: order number */
 							'title'       => sprintf( __( '%1$s (order #%2$s)', 'cielo-license-server' ), $email, $order->get_order_number() ),
@@ -158,7 +168,13 @@ class CLS_Woo {
 					$before = $renewed[ $order->get_id() ];
 					update_post_meta( $id, '_license_kind', $before['kind'] ? $before['kind'] : 'paid' );
 					update_post_meta( $id, '_license_expires', $before['expires'] );
-					update_post_meta( $id, '_license_status', 'expired' );
+					if ( ! empty( $before['plan'] ) ) {
+						update_post_meta( $id, '_license_plan', $before['plan'] );
+					} else {
+						delete_post_meta( $id, '_license_plan' );
+					}
+					// Back to how it was: ended, or still running until its old end date.
+					update_post_meta( $id, '_license_status', cls_is_past( $before['expires'] ) ? 'expired' : ( ! empty( $before['status'] ) ? $before['status'] : 'active' ) );
 				} else {
 					foreach ( cls_license( $id )['domains'] as $domain ) {
 						cls_remove_domain( $id, $domain, 'refunded' );
