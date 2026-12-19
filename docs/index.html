@@ -102,6 +102,11 @@ html[data-lk-mode="auto"] .lk-theme .lk-i-auto,html[data-lk-mode="light"] .lk-th
 html:not([data-lk-mode]) .lk-theme .lk-i-auto{display:block}
 html.embedded .lk-theme,html.igp-embedded .lk-theme{display:none}
 main section{scroll-margin-top:80px}
+@media (min-width:861px) and (max-width:1120px){
+  #site-nav{gap:0}
+  #site-nav a{padding:6px 6px;font-size:13px}
+  .lk-badge{display:none}
+}
 @media (max-width:860px){
   .site-header{position:relative}
   #site-nav{display:none;order:3;flex-basis:100%;flex-direction:column;padding:6px 0 4px}
@@ -210,6 +215,16 @@ main [hidden]{display:none!important}
 .lk-tbl tr:last-child td{border-bottom:0}
 .lk-tbl code{font-size:13px;color:var(--lk-teal)}
 .lk-h3{font-size:20px;margin:30px 0 12px}
+.lk-cmp{min-width:940px}
+.lk-cmp th:first-child,.lk-cmp td:first-child{font-weight:600;width:150px}
+.lk-cmp td,.lk-cmp th{font-size:13.5px}
+.lk-cmp tbody th{font:600 14px var(--lk-body);text-transform:none;letter-spacing:0;color:var(--lk-ink)}
+.lk-cmp .lk-us{background:color-mix(in srgb,var(--lk-accent) 12%,transparent)}
+.lk-cmp thead .lk-us{color:var(--lk-ink)}
+.lk-ahead{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+.lk-ahead>div{min-width:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;padding:16px 18px;box-shadow:var(--lk-shadow)}
+.lk-ahead h4{font:700 16px var(--lk-head);color:var(--lk-ink);margin:0 0 4px}
+.lk-ahead p{margin:0;font-size:14.5px;color:var(--lk-muted)!important}
 
 /* Compatibility & privacy */
 .lk-two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
@@ -284,7 +299,7 @@ html.lk-js .lk-panels{display:block}
   .lk-rail>li+li{border-left:0;margin-top:36px}
 }
 @media (max-width:640px){
-  .lk-ledger,.lk-yes,.lk-shot-row{grid-template-columns:1fr}
+  .lk-ledger,.lk-yes,.lk-shot-row,.lk-ahead{grid-template-columns:1fr}
   .lk-wrap{padding:0 16px}
   .site-header{padding:10px 16px}
   .hero{padding:44px 0 36px}
@@ -314,6 +329,7 @@ html.lk-js .lk-panels{display:block}
     <a href="#demo">Try it</a>
     <a href="#features">Features</a>
     <a href="#developers">For developers</a>
+    <a href="#compare">Compare</a>
     <a href="#requirements">Requirements</a>
     <a href="#faq">FAQ</a>
     <a href="#license">License</a>
@@ -589,7 +605,40 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
     </div>
   </section>
 
-  <section id="requirements" class="lk-sec">
+  <section id="compare" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">COMPARE</p>
+      <h2>How it compares</h2>
+      <p class="lk-lead">The closest match is License Manager for WooCommerce: both are free, GPL and run on your own store. License Manager for WooCommerce mainly makes keys on WooCommerce orders and offers a REST API to activate and check them. Cielo License Server adds signed answers, updates and terms decided by your store, installs counted with or without a license, and a ready-made License page your plugin gets in two lines.</p>
+      <div class="lk-tblwrap" tabindex="0" role="region" aria-label="Comparison table, scrolls sideways">
+        <table class="lk-tbl lk-cmp">
+          <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">License Manager for WooCommerce</th><th scope="col">EDD Software Licensing</th><th scope="col">Freemius</th><th scope="col">Keygen</th><th scope="col">Lemon Squeezy</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Your WooCommerce store</td><td>Your Easy Digital Downloads store</td><td>Freemius (hosted)</td><td>Keygen cloud, or self-hosted</td><td>Lemon Squeezy (hosted)</td></tr>
+            <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Free; Pro paid</td><td>Professional plan, yearly fee</td><td>Share of each sale</td><td>Free tier, paid tiers by volume</td><td>Share of each sale</td></tr>
+            <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>Your own code against its REST API</td><td>SDK, a few lines</td><td>Generated snippet</td><td>Your own code against its API</td><td>Your own code against its API</td></tr>
+            <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>None built in</td><td>Plugins-screen link and box</td><td>Opt-in, activation and account pages</td><td>None</td><td>None</td></tr>
+            <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>No</td><td>No</td><td>Not documented</td><td>Yes, Ed25519</td><td>Not documented</td></tr>
+            <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>Pro: version and changelog per product</td><td>The store</td><td>Freemius</td><td>Distribution API (paid tiers)</td><td>Not offered</td></tr>
+            <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>Not covered</td><td>See the version, no download</td><td>Free version on WordPress.org</td><td>Not applicable</td><td>Not applicable</td></tr>
+            <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>No</td><td>No</td><td>Opt-in flow</td><td>No</td><td>No</td></tr>
+            <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Activation limits</td><td>Yes</td><td>Yes; clone handling</td><td>Machines, floating, node-locked</td><td>Activation limit</td></tr>
+            <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>Not documented</td><td>Yes</td><td>Beta list</td><td>Release channels</td><td>No</td></tr>
+            <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>WooCommerce</td><td>Full, with renewal reminders</td><td>Full, merchant of record</td><td>None (billing elsewhere)</td><td>Full, merchant of record</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lk-small">From each product's own documentation, read in December 2026. "Not documented" means its documentation doesn't say; it may still exist. Products change, so check before you choose.</p>
+      <h3 class="lk-h3">Where others are ahead</h3>
+      <div class="lk-ahead">
+        <div><h4>Track record</h4><p>License Manager for WooCommerce has years of production use, thousands of active installs on WordPress.org and more WooCommerce extras. Cielo License Server is young and still in beta (1.4.x).</p></div>
+        <div><h4>Tax and selling</h4><p>Freemius and Lemon Squeezy act as merchant of record and handle sales tax for you. Here, checkout and tax are WooCommerce's job.</p></div>
+        <div><h4>Beyond WordPress</h4><p>Keygen licenses desktop apps and other software, with offline license files. Cielo License Server is for WordPress plugins only.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">REQUIREMENTS AND PRIVACY</p>
       <h2>Will it run on my store?</h2>
@@ -617,7 +666,7 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
     </div>
   </section>
 
-  <section id="faq" class="lk-sec lk-band">
+  <section id="faq" class="lk-sec">
     <div class="lk-wrap">
       <p class="lk-num">FAQ</p>
       <h2>Questions plugin makers ask</h2>
@@ -634,7 +683,7 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
     </div>
   </section>
 
-  <section id="license" class="lk-sec">
+  <section id="license" class="lk-sec lk-band">
     <div class="lk-wrap lk-gpl">
       <div class="lk-stub">
         <div class="lk-stub-top"><span>License</span><span class="lk-pill">free software</span></div>
@@ -657,7 +706,7 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
     </div>
   </section>
 
-  <section id="get" class="lk-sec lk-band">
+  <section id="get" class="lk-sec">
     <div class="lk-wrap lk-get">
       <div>
         <p class="lk-num">GET IT</p>
