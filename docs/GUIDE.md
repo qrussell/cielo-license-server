@@ -72,6 +72,22 @@ You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reli
 5. **Optional:** if you are behind Cloudflare, add the rate limiting rule described at the bottom of the Settings page.
 6. **Privacy page:** add the suggested text from Settings > Privacy (license accounts, licensed sites, news consent).
 
+### Give the license API its own address
+
+A subdomain such as `licenses.example.com` that points at the store is optional but recommended: plugins build the address in, so with a subdomain you can later move the license server by changing one DNS record. It is the same WordPress site; nothing is installed twice.
+
+1. **DNS.** Add a **CNAME** record: name `licenses`, target your store's domain (`example.com`). A CNAME holds only a host name, never a path. On Cloudflare, leave it **Proxied** (orange cloud); Cloudflare's certificate covers the subdomain.
+2. **Web host.** Tell the host that the new name belongs to the store's site. Without this the host answers **404** (or its default page) before WordPress sees the request.
+   - **cPanel:** Domains > Create a New Domain, enter `licenses.example.com`, tick **Share document root** with the store's domain. Older cPanel: Aliases or Parked Domains.
+   - **Plesk:** the store's domain > Add Domain Alias.
+   - **Managed WordPress hosts:** the site's Domains page > add a domain or alias.
+3. **HTTPS.** The origin needs a certificate for the new name when Cloudflare's SSL mode is *Full (strict)* or there is no Cloudflare: use the host's SSL / Let's Encrypt page (often automatic once the domain is added).
+4. **Check in a browser:** `https://licenses.example.com/wp-json/cielo-licenses/v1/public-key` shows the same JSON (`alg`, `kid`, `public_key`) as the store's own address. WordPress answers API calls on the extra name without redirecting to the main domain.
+5. **Settings:** enter `https://licenses.example.com/wp-json/cielo-licenses/v1/` as *License API address*, save, then press **Check the address** on Licenses > Setup.
+6. In each plugin, list the subdomain address first and the store's own address (`https://example.com/wp-json/cielo-licenses/v1/`) as the fallback (section 6), and keep both answering.
+
+If the subdomain doesn't answer yet, leave *License API address* empty: everything keeps using the store's own address.
+
 ## 4. Add a product for each plugin
 
 Licenses > Settings > Products has one row per plugin. The empty last row adds one; clearing a slug removes a row.
@@ -335,6 +351,10 @@ What the License box shows, why, and what to do:
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or press **Check now**. |
 | Download fails after "Update now" | Link older than an hour, the license changed, or the asset is private. | Check again for updates; make release assets public or use `cls_download_url`. |
 | Free sign-up says closed | Outside *Free from / Free until* (UTC). | Fix the dates. |
+| Subdomain shows a 404 or the host's default page | DNS and Cloudflare work, but the web host doesn't know the name belongs to the store. | Add it to the store's site as a domain or alias with a shared document root (section 3, "Give the license API its own address"). |
+| Subdomain: "This site can't be reached" | The DNS record is missing, misspelled or not spread yet. | Check the CNAME (name only, target the store's domain, no path); wait a few minutes. |
+| Subdomain: certificate warning | The certificate doesn't cover the new name. | Issue one on the host (Let's Encrypt), or keep the record proxied on Cloudflare with SSL mode *Full*. |
+| Setup says the address check failed | The address doesn't answer, or answers with another key (another site or an old copy). | Open `<address>public-key` in a browser and compare `kid` with Licenses > Setup. |
 | No emails arrive | The store's mail isn't delivered. | Set up SMTP on the store and test with a password reset. |
 
 ## 11. Reference
