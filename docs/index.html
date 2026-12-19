@@ -221,10 +221,30 @@ main [hidden]{display:none!important}
 .lk-cmp tbody th{font:600 14px var(--lk-body);text-transform:none;letter-spacing:0;color:var(--lk-ink)}
 .lk-cmp .lk-us{background:color-mix(in srgb,var(--lk-accent) 12%,transparent)}
 .lk-cmp thead .lk-us{color:var(--lk-ink)}
-.lk-ahead{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
-.lk-ahead>div{min-width:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;padding:16px 18px;box-shadow:var(--lk-shadow)}
-.lk-ahead h4{font:700 16px var(--lk-head);color:var(--lk-ink);margin:0 0 4px}
-.lk-ahead p{margin:0;font-size:14.5px;color:var(--lk-muted)!important}
+.lk-vs-tools{display:none;gap:8px;margin:0 0 14px}
+html.lk-js .lk-vs-tools{display:flex}
+.lk-vs-tools .lk-btn{padding:8px 14px;font-size:14px}
+.lk-vs-list{display:grid;gap:12px}
+.lk-vs{min-width:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;box-shadow:var(--lk-shadow)}
+.lk-vs[open]{border-color:color-mix(in srgb,var(--lk-accent) 55%,var(--lk-line))}
+.lk-vs summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:16px 48px 16px 20px;position:relative}
+.lk-vs summary::-webkit-details-marker{display:none}
+.lk-vs summary::after{content:"+";position:absolute;right:18px;top:14px;font:600 22px/1 var(--lk-mono);color:var(--lk-accent)}
+.lk-vs[open] summary::after{content:"\2212"}
+.lk-vs-name{font:700 18px var(--lk-head);color:var(--lk-ink)}
+.lk-vs-kind{font:500 12px var(--lk-mono);color:var(--lk-muted);align-self:center;text-transform:uppercase;letter-spacing:.06em}
+.lk-vs-line{grid-column:1/-1;color:var(--lk-muted);font-size:14.5px}
+.lk-vs-body{padding:0 20px 20px;min-width:0}
+.lk-cmp2 th:first-child{width:24%}
+.lk-cmp2 tbody th{font:600 14px var(--lk-body);text-transform:none;letter-spacing:0;color:var(--lk-ink)}
+.lk-cmp2 td{width:38%}
+.lk-cmp2 .lk-us{background:color-mix(in srgb,var(--lk-accent) 12%,transparent)}
+.lk-vs-notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.lk-vs-notes>div{min-width:0;background:var(--lk-card2);border-radius:10px;padding:14px 16px}
+.lk-vs-notes h4{font:700 15px var(--lk-head);color:var(--lk-ink);margin:0 0 6px}
+.lk-vs-notes ul{margin:0;padding-left:18px}
+.lk-vs-notes li,.lk-vs-notes p{font-size:14.5px;margin:0 0 4px;color:var(--lk-ink)}
+@media (max-width:640px){.lk-vs-notes{grid-template-columns:1fr}.lk-vs summary{grid-template-columns:1fr}.lk-vs-kind{display:none}.lk-cmp2 td,.lk-cmp2 th{font-size:13px;padding:8px 10px}}
 
 /* Compatibility & privacy */
 .lk-two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
@@ -299,7 +319,7 @@ html.lk-js .lk-panels{display:block}
   .lk-rail>li+li{border-left:0;margin-top:36px}
 }
 @media (max-width:640px){
-  .lk-ledger,.lk-yes,.lk-shot-row,.lk-ahead{grid-template-columns:1fr}
+  .lk-ledger,.lk-yes,.lk-shot-row{grid-template-columns:1fr}
   .lk-wrap{padding:0 16px}
   .site-header{padding:10px 16px}
   .hero{padding:44px 0 36px}
@@ -609,8 +629,148 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
     <div class="lk-wrap">
       <p class="lk-num">COMPARE</p>
       <h2>How it compares</h2>
-      <p class="lk-lead">The closest match is License Manager for WooCommerce: both are free, GPL and run on your own store. License Manager for WooCommerce mainly makes keys on WooCommerce orders and offers a REST API to activate and check them. Cielo License Server adds signed answers, updates and terms decided by your store, installs counted with or without a license, and a ready-made License page your plugin gets in two lines.</p>
-      <div class="lk-tblwrap" tabindex="0" role="region" aria-label="Comparison table, scrolls sideways">
+      <p class="lk-lead">The closest match is License Manager for WooCommerce: both are free, GPL and run on your own store. License Manager for WooCommerce mainly makes keys on WooCommerce orders and offers a REST API to activate and check them. Cielo License Server adds signed answers, updates and terms decided by your store, installs counted with or without a license, and a ready-made License page your plugin gets in two lines. Open any alternative below to see it next to Cielo License Server, row by row.</p>
+      <div class="lk-vs-tools lk-js-only"><button type="button" class="lk-btn" data-vs="open">Open all</button><button type="button" class="lk-btn" data-vs="close">Close all</button></div>
+      <div class="lk-vs-list">
+        <details class="lk-vs" open>
+          <summary><span class="lk-vs-name">Cielo vs License Manager for WooCommerce</span><span class="lk-vs-kind">WooCommerce add-on</span><span class="lk-vs-line">The closest match: free, GPL, on your own store.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap">
+              <table class="lk-tbl lk-cmp2">
+                <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">License Manager for WooCommerce</th></tr></thead>
+                <tbody>
+              <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Your WooCommerce store</td></tr>
+              <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Free; Pro paid</td></tr>
+              <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>Your own code against its REST API</td></tr>
+              <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>None built in</td></tr>
+              <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>No</td></tr>
+              <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>Pro: version and changelog per product</td></tr>
+              <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>Not covered</td></tr>
+              <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>No</td></tr>
+              <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Activation limits</td></tr>
+              <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>Not documented</td></tr>
+              <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>WooCommerce</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lk-vs-notes">
+              <div><h4>Where License Manager for WooCommerce is ahead</h4><ul><li>Years of production use and thousands of active installs on WordPress.org.</li><li>More WooCommerce extras around keys and orders.</li></ul></div>
+              <div><h4>What to weigh</h4><p>Keys from WooCommerce orders and a REST API to check them; your plugin needs its own client code and update handling.</p></div>
+            </div>
+          </div>
+        </details>
+        <details class="lk-vs">
+          <summary><span class="lk-vs-name">Cielo vs EDD Software Licensing</span><span class="lk-vs-kind">Easy Digital Downloads add-on</span><span class="lk-vs-line">A mature store-plus-licensing suite, if you sell with EDD.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap">
+              <table class="lk-tbl lk-cmp2">
+                <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">EDD Software Licensing</th></tr></thead>
+                <tbody>
+              <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Your Easy Digital Downloads store</td></tr>
+              <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Professional plan, yearly fee</td></tr>
+              <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>SDK, a few lines</td></tr>
+              <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>Plugins-screen link and box</td></tr>
+              <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>No</td></tr>
+              <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>The store</td></tr>
+              <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>See the version, no download</td></tr>
+              <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>No</td></tr>
+              <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Yes</td></tr>
+              <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>Yes</td></tr>
+              <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>Full, with renewal reminders</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lk-vs-notes">
+              <div><h4>Where EDD Software Licensing is ahead</h4><ul><li>A full store built for digital goods, with renewal reminders and discounts.</li><li>A long-established SDK and many add-ons.</li></ul></div>
+              <div><h4>What to weigh</h4><p>Needs Easy Digital Downloads rather than WooCommerce, and a paid yearly plan. Answers are plain JSON.</p></div>
+            </div>
+          </div>
+        </details>
+        <details class="lk-vs">
+          <summary><span class="lk-vs-name">Cielo vs Freemius</span><span class="lk-vs-kind">Hosted platform</span><span class="lk-vs-line">Everything hosted, including tax, for a share of each sale.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap">
+              <table class="lk-tbl lk-cmp2">
+                <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">Freemius</th></tr></thead>
+                <tbody>
+              <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Freemius (hosted)</td></tr>
+              <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Share of each sale</td></tr>
+              <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>Generated snippet</td></tr>
+              <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>Opt-in, activation and account pages</td></tr>
+              <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>Not documented</td></tr>
+              <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>Freemius</td></tr>
+              <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>Free version on WordPress.org</td></tr>
+              <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>Opt-in flow</td></tr>
+              <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Yes; clone handling</td></tr>
+              <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>Beta list</td></tr>
+              <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>Full, merchant of record</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lk-vs-notes">
+              <div><h4>Where Freemius is ahead</h4><ul><li>Merchant of record: sales tax and VAT handled for you.</li><li>Usage analytics and opt-in flows built in, nothing to run yourself.</li></ul></div>
+              <div><h4>What to weigh</h4><p>Takes a share of every sale and owns the checkout; your licenses and customers live on its platform.</p></div>
+            </div>
+          </div>
+        </details>
+        <details class="lk-vs">
+          <summary><span class="lk-vs-name">Cielo vs Keygen</span><span class="lk-vs-kind">Licensing API (cloud or self-hosted)</span><span class="lk-vs-line">A general licensing API for any kind of software.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap">
+              <table class="lk-tbl lk-cmp2">
+                <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">Keygen</th></tr></thead>
+                <tbody>
+              <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Keygen cloud, or self-hosted</td></tr>
+              <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Free tier, paid tiers by volume</td></tr>
+              <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>Your own code against its API</td></tr>
+              <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>None</td></tr>
+              <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>Yes, Ed25519</td></tr>
+              <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>Distribution API (paid tiers)</td></tr>
+              <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>Not applicable</td></tr>
+              <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>No</td></tr>
+              <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Machines, floating, node-locked</td></tr>
+              <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>Release channels</td></tr>
+              <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>None (billing elsewhere)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lk-vs-notes">
+              <div><h4>Where Keygen is ahead</h4><ul><li>Desktop apps and other software, not only WordPress, with offline license files.</li><li>Machine, floating and node-locked models.</li></ul></div>
+              <div><h4>What to weigh</h4><p>No WordPress License page or updater out of the box; you write the client.</p></div>
+            </div>
+          </div>
+        </details>
+        <details class="lk-vs">
+          <summary><span class="lk-vs-name">Cielo vs Lemon Squeezy</span><span class="lk-vs-kind">Hosted store</span><span class="lk-vs-line">A hosted store with simple license keys.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap">
+              <table class="lk-tbl lk-cmp2">
+                <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">Lemon Squeezy</th></tr></thead>
+                <tbody>
+              <tr><th scope="row">Runs on</th><td class="lk-us">Your WordPress site</td><td>Lemon Squeezy (hosted)</td></tr>
+              <tr><th scope="row">Cost</th><td class="lk-us">Free (GPL)</td><td>Share of each sale</td></tr>
+              <tr><th scope="row">Adding it to a plugin</th><td class="lk-us">Two lines + a downloaded settings file</td><td>Your own code against its API</td></tr>
+              <tr><th scope="row">License page in wp-admin</th><td class="lk-us">Built in (Add license link, License page)</td><td>None</td></tr>
+              <tr><th scope="row">Answers signed</th><td class="lk-us">Yes, Ed25519</td><td>Not documented</td></tr>
+              <tr><th scope="row">Where updates come from</th><td class="lk-us">Set per plugin on the store: GitHub, another host or the store</td><td>Not offered</td></tr>
+              <tr><th scope="row">Sites without a license</th><td class="lk-us">Set per plugin on the store: update, see versions, or nothing; counted either way</td><td>Not applicable</td></tr>
+              <tr><th scope="row">Free license from inside the plugin</th><td class="lk-us">Yes, one click + email confirm</td><td>No</td></tr>
+              <tr><th scope="row">Site limits</th><td class="lk-us">Yes; local and test sites free; staging copies and moves</td><td>Activation limit</td></tr>
+              <tr><th scope="row">Betas</th><td class="lk-us">Per plugin: beta sites, everyone, none</td><td>No</td></tr>
+              <tr><th scope="row">Checkout and renewals</th><td class="lk-us">WooCommerce; renewal reminders</td><td>Full, merchant of record</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="lk-vs-notes">
+              <div><h4>Where Lemon Squeezy is ahead</h4><ul><li>Merchant of record: sales tax handled for you.</li><li>A hosted checkout with nothing to run.</li></ul></div>
+              <div><h4>What to weigh</h4><p>No WordPress updates or License page; license keys only, checked by your own code.</p></div>
+            </div>
+          </div>
+        </details>
+        <details class="lk-vs">
+          <summary><span class="lk-vs-name">All six side by side</span><span class="lk-vs-kind">Full table</span><span class="lk-vs-line">Every row for every product; scrolls sideways on small screens.</span></summary>
+          <div class="lk-vs-body">
+            <div class="lk-tblwrap" tabindex="0" role="region" aria-label="Comparison table, scrolls sideways">
         <table class="lk-tbl lk-cmp">
           <thead><tr><th scope="col"></th><th scope="col" class="lk-us">Cielo License Server</th><th scope="col">License Manager for WooCommerce</th><th scope="col">EDD Software Licensing</th><th scope="col">Freemius</th><th scope="col">Keygen</th><th scope="col">Lemon Squeezy</th></tr></thead>
           <tbody>
@@ -628,13 +788,10 @@ if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
           </tbody>
         </table>
       </div>
-      <p class="lk-small">From each product's own documentation, read in December 2026. "Not documented" means its documentation doesn't say; it may still exist. Products change, so check before you choose.</p>
-      <h3 class="lk-h3">Where others are ahead</h3>
-      <div class="lk-ahead">
-        <div><h4>Track record</h4><p>License Manager for WooCommerce has years of production use, thousands of active installs on WordPress.org and more WooCommerce extras. Cielo License Server is young and still in beta (1.4.x).</p></div>
-        <div><h4>Tax and selling</h4><p>Freemius and Lemon Squeezy act as merchant of record and handle sales tax for you. Here, checkout and tax are WooCommerce's job.</p></div>
-        <div><h4>Beyond WordPress</h4><p>Keygen licenses desktop apps and other software, with offline license files. Cielo License Server is for WordPress plugins only.</p></div>
+          </div>
+        </details>
       </div>
+      <p class="lk-small">From each product's own documentation, read in December 2026. "Not documented" means its documentation doesn't say; it may still exist. Products change, so check before you choose.</p>
     </div>
   </section>
 
@@ -824,6 +981,13 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
   } else {
     document.querySelectorAll('.lk-zoom').forEach(function (z) { z.style.cursor = 'default'; });
   }
+
+  /* Compare: open or close every card. */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-vs]');
+    if (!t) return;
+    document.querySelectorAll('.lk-vs').forEach(function (d) { d.open = t.getAttribute('data-vs') === 'open'; });
+  });
 
   /* License box demo: in memory only, texts as the drop-in client shows them. */
   var scen = document.getElementById('lk-scen');
