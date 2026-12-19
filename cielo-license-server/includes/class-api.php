@@ -329,10 +329,13 @@ class CLS_API {
 			$data                = $refusal->get_data();
 			$data['new_version'] = $version;
 			$data['package']     = '';
+			if ( 'rate_limited' !== $data['status'] ) {
+				$data = self::as_unlicensed( $data, $release, $p, $product );
+			}
 			return self::answer( $data, $refusal->get_status() );
 		}
 		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
-			return self::answer( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ) );
+			return self::answer( self::as_unlicensed( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ), $release, $p, $product ) );
 		}
 		cls_mark_seen( $license['id'], $p['domain'] );
 		$out                = self::for_site( self::valid( $license, $p['plugin'] ), $license, $p['domain'] );
@@ -340,6 +343,8 @@ class CLS_API {
 		$out['package']     = '';
 		if ( in_array( 'updates', cls_license_includes( $license ), true ) ) {
 			$out = self::add_package( $out, $release, $license['id'], $p, $product );
+		} else {
+			$out = self::as_unlicensed( $out, $release, $p, $product );
 		}
 		if ( '' !== $version ) {
 			$out['info'] = self::release_info( $release );
@@ -426,6 +431,19 @@ class CLS_API {
 			$out['info'] = self::release_info( $release );
 		}
 		return self::answer( $out );
+	}
+
+	/**
+	 * A site whose license gives it no updates (ended, revoked, not active on this
+	 * site, a wrong key, or a plan without updates) is never worse off than a site
+	 * with no license at all: when the product lets sites without a license update
+	 * ("Can update"), it gets the same package they would.
+	 */
+	private static function as_unlicensed( $out, $release, $p, $product ) {
+		if ( ! $product || 'update' !== $product['unlicensed'] || '' === $p['domain'] ) {
+			return $out;
+		}
+		return self::add_package( $out, $release, 0, $p, $product );
 	}
 
 	/**
