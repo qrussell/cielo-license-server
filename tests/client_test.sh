@@ -7,7 +7,9 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
 ROOT="${SITE_ROOT:-/tmp/cls-site}"; P="$ROOT/site/wp-content/plugins/acme-widgets"
 mkdir -p "$P"
-cp "$REPO/examples/license-client/class-cielo-license-client.php" "$P/"
+# Renamed with the plugin's prefix, as the guide says (the store's own SDK copy
+# already defines Cielo_License_Client on this site).
+sed 's/\bCielo_License_Client\b/Acme_License_Client/g' "$REPO/examples/license-client/class-cielo-license-client.php" > "$P/class-cielo-license-client.php"
 cat > "$P/acme-widgets.php" <<'PHP'
 <?php
 /**
@@ -20,7 +22,7 @@ require_once __DIR__ . '/class-cielo-license-client.php';
 // on the same site (so it waits for the store's plugin to load). The first address
 // is dead, so every call uses the fallback.
 function acme_license_start() {
-	$GLOBALS['acme_license'] = new Cielo_License_Client(
+	$GLOBALS['acme_license'] = new Acme_License_Client(
 		array(
 			'servers'     => array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/', 'http://localhost:8098/wp-json/cielo-licenses/v1/' ),
 			'public_keys' => getenv( 'BAD_KEY' ) ? array( CLS_Signing::key_id() => base64_encode( str_repeat( 'k', 32 ) ) ) : array( CLS_Signing::key_id() => CLS_Signing::public_key() ),

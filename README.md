@@ -1,6 +1,6 @@
 # Cielo License Server
 
-A WordPress plugin for cielocloud.org that sells and checks license keys for Cielo Cloud's own plugins. **Private**: this project is not mirrored to GitHub.
+A WordPress plugin for cielocloud.org that sells and checks license keys for Cielo Cloud's own plugins. GitLab `lab/cielo-license-server` is the main repository; its push mirror copies `main` and `v*` tags to GitHub `qrussell/cielo-license-server`, whose releases the plugin updates itself from (see [docs/RELEASING.md](docs/RELEASING.md)).
 
 - **Free licenses by email**: `[cielo_license_signup product="slug"]` creates a subscriber account (with a choose-password email) and emails the key. One free license per person and product; open only between the product's "Free from" and "Free until" dates. An unticked box records news consent with its text and time.
 - **Paid licenses from WooCommerce**: a paid order for the product's WooCommerce product id gives a license; a buyer whose license has ended keeps the same key (renewal); otherwise each order makes a new license. Works with WooCommerce order tables (HPOS).

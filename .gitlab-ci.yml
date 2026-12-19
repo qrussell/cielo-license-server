@@ -1,7 +1,13 @@
 # Cielo License Server CI: PHP lint on the oldest and newest supported PHP, then the
-# API and WooCommerce tests on a throwaway WordPress (SQLite, php -S). No deploy
-# jobs and no secrets: this project is private and never mirrored.
-stages: [lint, test]
+# API and WooCommerce tests on a throwaway WordPress (SQLite, php -S), then the
+# release zip. On a vX.Y.Z tag the zip goes to the generic package registry and
+# the GitLab release is made from CHANGELOG.md. The push mirror copies main and
+# v* tags to GitHub qrussell/cielo-license-server, where .github/workflows/release.yml
+# makes the GitHub release that sites update from.
+stages: [lint, test, build, release]
+
+variables:
+  PACKAGE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/cielo-license-server/${CI_COMMIT_TAG}/cielo-license-server.zip"
 
 workflow:
   rules:
@@ -53,3 +59,42 @@ test:
     when: always
     paths: [test-logs/]
     expire_in: 2 weeks
+
+build:
+  stage: build
+  image: debian:bookworm-slim
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq zip curl ca-certificates > /dev/null
+  script:
+    - RELEASE_TAG="${CI_COMMIT_TAG:-}" bin/build-zip.sh
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        curl --fail --show-error --silent \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file dist/cielo-license-server.zip \
+          "${PACKAGE_URL}"
+      fi
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 30 days
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  needs:
+    - job: build
+      artifacts: true
+  script:
+    - echo "Creating GitLab release ${CI_COMMIT_TAG}"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: $CI_COMMIT_TAG
+    description: ./dist/release-notes.md
+    assets:
+      links:
+        - name: cielo-license-server.zip
+          url: $PACKAGE_URL
+          link_type: package
