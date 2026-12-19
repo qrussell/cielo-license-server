@@ -252,6 +252,37 @@ cielo_license_register( __FILE__ );</textarea>
 		return $text;
 	}
 
+	/**
+	 * Writes the SDK zip (files under cielo-license/) with PHP's zip extension, or
+	 * WordPress's bundled PclZip where the extension is missing.
+	 *
+	 * @param string $path  Zip file to write.
+	 * @param array  $files Name in the folder => path.
+	 */
+	public static function make_zip( $path, array $files ) {
+		if ( class_exists( 'ZipArchive' ) ) {
+			$zip = new ZipArchive();
+			if ( true !== $zip->open( $path, ZipArchive::OVERWRITE ) ) {
+				return false;
+			}
+			foreach ( $files as $name => $file ) {
+				$zip->addFile( $file, self::SDK_FOLDER . '/' . $name );
+			}
+			return $zip->close();
+		}
+		require_once ABSPATH . 'wp-admin/includes/class-pclzip.php';
+		wp_delete_file( $path ); // PclZip makes the file itself.
+		$list = array();
+		foreach ( $files as $name => $file ) {
+			$list[] = array(
+				PCLZIP_ATT_FILE_NAME          => $file,
+				PCLZIP_ATT_FILE_NEW_FULL_NAME => self::SDK_FOLDER . '/' . $name,
+			);
+		}
+		$zip = new PclZip( $path );
+		return 0 !== $zip->create( $list );
+	}
+
 	/** admin-post: the SDK zip or a product's cielo-license.json. */
 	public static function download() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -272,18 +303,13 @@ cielo_license_register( __FILE__ );</textarea>
 			exit;
 		}
 		$files = self::sdk_files();
-		if ( ! $files || ! class_exists( 'ZipArchive' ) ) {
-			wp_die( esc_html__( 'The SDK zip can\'t be made here (files or PHP\'s zip extension missing).', 'cielo-license-server' ), 500 );
-		}
-		$tmp = wp_tempnam( 'cielo-license-sdk' );
-		$zip = new ZipArchive();
-		if ( true !== $zip->open( $tmp, ZipArchive::OVERWRITE ) ) {
+		$tmp   = $files ? wp_tempnam( 'cielo-license-sdk' ) : '';
+		if ( ! $files || ! self::make_zip( $tmp, $files ) ) {
+			if ( $tmp ) {
+				wp_delete_file( $tmp );
+			}
 			wp_die( esc_html__( 'The SDK zip can\'t be made here.', 'cielo-license-server' ), 500 );
 		}
-		foreach ( $files as $name => $path ) {
-			$zip->addFile( $path, self::SDK_FOLDER . '/' . $name );
-		}
-		$zip->close();
 		nocache_headers();
 		header( 'Content-Type: application/zip' );
 		header( 'Content-Disposition: attachment; filename="cielo-license-sdk.zip"' );
