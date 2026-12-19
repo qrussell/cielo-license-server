@@ -42,7 +42,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * "update" (the download too, as for a free plugin). betas says who is offered
  * betas and release candidates (GitHub pre-releases, or the latest.json's
  * "beta"): "off", "beta_sites" (default: sites already running one) or
- * "everyone".
+ * "everyone". features says what the plugin itself does for sites without a
+ * license, once it has heard from this server: "full" (default: everything
+ * works, licenses are optional) or "licensed" (the plugin's licensed features
+ * need a valid license). A plugin that has never heard from the server works
+ * fully either way.
  *
  * @return array<string, array>
  */
@@ -67,8 +71,10 @@ function cls_products() {
 				'updates_url'    => '',
 				'unlicensed'     => 'nothing',
 				'betas'          => 'beta_sites',
+				'features'       => 'full',
 			)
 		);
+		$products[ $slug ]['features'] = cls_clean_features( $products[ $slug ]['features'] );
 		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
 		$products[ $slug ]['updates_from'] = cls_clean_updates_from( $products[ $slug ]['updates_from'] );
 		$products[ $slug ]['unlicensed']   = cls_clean_unlicensed( $products[ $slug ]['unlicensed'] );
@@ -101,6 +107,18 @@ function cls_unlicensed_choices() {
 		'notify'  => __( 'See new versions', 'cielo-license-server' ),
 		'update'  => __( 'Can update', 'cielo-license-server' ),
 	);
+}
+
+/** What the plugin does for sites without a license: "full" (default) or "licensed". */
+function cls_features_choices() {
+	return array(
+		'full'     => __( 'Work fully', 'cielo-license-server' ),
+		'licensed' => __( 'Need a license', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_features( $value ) {
+	return isset( cls_features_choices()[ $value ] ) ? $value : 'full';
 }
 
 /** Who gets betas and release candidates: "off", "beta_sites" (default) or "everyone". */
@@ -353,7 +371,8 @@ add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
  * offers: comma list of "free" (the free window is open) and "buy" (a plan is
  * sold through WooCommerce on this store, so the plugin can open its checkout);
  * unlicensed: nothing | notify | update ("Sites without a license"); buy_url:
- * the product's Buy page, or "". Null for an unknown product.
+ * the product's Buy page, or ""; features: full | licensed (see cls_products()).
+ * Null for an unknown product.
  *
  * @param string $slug Product slug.
  * @return array|null
@@ -379,11 +398,12 @@ function cls_product_offers( $slug ) {
 		'offers'     => implode( ',', $offers ),
 		'unlicensed' => (string) $product['unlicensed'],
 		'buy_url'    => (string) $product['buy_url'],
+		'features'   => (string) $product['features'],
 	);
 	/**
 	 * Filters what a product offers in signed answers.
 	 *
-	 * @param array  $out  offers, unlicensed, buy_url.
+	 * @param array  $out  offers, unlicensed, buy_url, features.
 	 * @param string $slug Product slug.
 	 */
 	return (array) apply_filters( 'cls_product_offers', $out, $slug );

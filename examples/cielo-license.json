@@ -12,6 +12,7 @@
   "updates_from": "github",
   "updates_url": "",
   "unlicensed": "notify",
+  "features": "full",
   "betas": "beta_sites",
   "plans": {
     "free": { "name": "Free", "includes": ["updates"] },

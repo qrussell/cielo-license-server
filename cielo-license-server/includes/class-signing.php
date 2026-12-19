@@ -19,7 +19,7 @@
  * Answers also carry a second signature, `signature2` (v 2), over:
  *   cls-sig-v2, action, site, plugin, status, expires, updates_end,
  *   new_version, package, package_sha256, includes, offers, unlicensed,
- *   buy_url, ts
+ *   buy_url, features, ts
  * so newer clients can trust the product's offers (what the License box shows)
  * too. `signature` (v 1) stays exactly as before, so clients already shipped
  * keep checking it and ignore the new fields.
@@ -37,7 +37,7 @@ class CLS_Signing {
 	const FIELDS = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'ts' );
 
 	/** Fields covered by the second (v2) signature, in order. */
-	const FIELDS_V2 = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'ts' );
+	const FIELDS_V2 = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features', 'ts' );
 
 	/** The 64-byte secret key, or '' when signing is not possible. */
 	private static function secret() {
@@ -99,7 +99,7 @@ class CLS_Signing {
 			'plugin' => $plugin,
 			'ts'     => time(),
 		);
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url' ) as $field ) {
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features' ) as $field ) {
 			$fields[ $field ] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
 		foreach ( array( 1 => 'signature', 2 => 'signature2' ) as $version => $key ) {

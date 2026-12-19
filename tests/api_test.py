@@ -293,7 +293,7 @@ def sig_ok(action, r, plugin='notebook'):
         pub.verify(base64.b64decode(sg.get('sig', '')), msg); return sg.get('kid') == pk.get('kid')
     except (InvalidSignature, ValueError):
         return False
-FIELDS_V2 = FIELDS[:-1] + ['offers', 'unlicensed', 'buy_url', 'ts']
+FIELDS_V2 = FIELDS[:-1] + ['offers', 'unlicensed', 'buy_url', 'features', 'ts']
 def sig2_ok(action, r, plugin='notebook'):
     sg = r.get('signature2') or {}
     f = {'action': action, 'site': sg.get('site', ''), 'plugin': plugin, 'ts': sg.get('ts', '')}
@@ -323,11 +323,16 @@ php("delete_option('cls_api_url');")
 
 # Each product's offers ride in every answer under a second signature; the first is unchanged.
 code, ro = api('verify', **dict(base, domain='shop-site.com'))
-check('answers carry the product\'s offers (free window open, no WooCommerce plan, Sites without a license: Nothing)', ro.get('offers') == 'free' and ro.get('unlicensed') == 'nothing' and ro.get('buy_url') == '', ro)
+check('answers carry the product\'s offers (free window open, no WooCommerce plan, Sites without a license: Nothing)', ro.get('offers') == 'free' and ro.get('unlicensed') == 'nothing' and ro.get('buy_url') == '' and ro.get('features') == 'full', ro)
 check('the offers are covered by a second signature, and the first still checks out as before', sig_ok('verify', ro) and sig2_ok('verify', ro), ro)
-check('changed offers fail the second signature', not sig2_ok('verify', dict(ro, offers='free,buy')) and not sig2_ok('verify', dict(ro, buy_url='https://evil.example.com/')) and not sig2_ok('verify', dict(ro, unlicensed='update')), '')
+check('changed offers fail the second signature', not sig2_ok('verify', dict(ro, offers='free,buy')) and not sig2_ok('verify', dict(ro, buy_url='https://evil.example.com/')) and not sig2_ok('verify', dict(ro, unlicensed='update')) and not sig2_ok('verify', dict(ro, features='full' if ro.get('features') != 'full' else 'licensed')), '')
 code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='later', version='1.0.0')
 check('a keyless answer carries the offers too (free window not open yet)', ro.get('status') == 'no_license' and ro.get('offers') == '' and sig2_ok('update', ro, plugin='later'), ro)
+php("$p = get_option('cls_products'); $p['later']['features'] = 'licensed'; update_option('cls_products', $p);")
+code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='later', version='1.0.0')
+check('Features without a license: Need a license is sent, signed', ro.get('features') == 'licensed' and sig2_ok('update', ro, plugin='later'), ro)
+php("$p = get_option('cls_products'); unset($p['later']['features']); update_option('cls_products', $p);")
+check('products saved before this setting: features work fully without a license', php("echo cls_product('later')['features'];") == 'full', '')
 code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='no-such-product', version='1.0.0')
 check('no offers for a product the store does not have', 'offers' not in ro and sig_ok('update', ro, plugin='no-such-product'), ro)
 
@@ -407,7 +412,7 @@ check('the filled-in row has the file\'s values (name cleaned, the linked repo, 
 check('its plans are filled in too, unknown includes dropped', 'value="updates, support"' in page and 'bogus' not in page and 'value="yearly"' in page, '')
 r = submit_settings(page)
 W = json.loads(php("echo wp_json_encode(array('p'=>cls_product('widgets'),'y'=>cls_plan('widgets','yearly'),'f'=>cls_plan('widgets','free'),'n'=>cls_product('notebook')));"))
-check('after Save the product and its plans are stored, other products kept', W['p'] and W['p']['name'] == 'Acme Widgets Pro' and W['p']['repo'] == 'acme/widgets' and W['p']['max_domains'] == 2 and W['p']['unlicensed'] == 'notify' and W['p']['betas'] == 'everyone' and W['y'] and W['y']['includes'] == ['updates', 'support'] and W['y']['max_domains'] == 3 and W['f']['includes'] == ['templates'] and W['n'] and W['n']['repo'] == 'acme/notebook', W)
+check('after Save the product and its plans are stored, other products kept', W['p'] and W['p']['name'] == 'Acme Widgets Pro' and W['p']['repo'] == 'acme/widgets' and W['p']['max_domains'] == 2 and W['p']['unlicensed'] == 'notify' and W['p']['betas'] == 'everyone' and W['p']['features'] == 'licensed' and W['y'] and W['y']['includes'] == ['updates', 'support'] and W['y']['max_domains'] == 3 and W['f']['includes'] == ['templates'] and W['n'] and W['n']['repo'] == 'acme/notebook', W)
 check('"Support ends" is never taken from the file', W['p']['updates_end'] == '', W['p'])
 page = import_link('acme/private-widgets')
 check('a private repo without a GitHub token says to save one', 'save a GitHub token' in page and 'value="private-widgets"' not in page, page[:300])

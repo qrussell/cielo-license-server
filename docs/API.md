@@ -108,6 +108,7 @@ Answers for a product the store has also carry what that product offers right no
 | `offers` | comma list: `free` while the product's free window is open; `buy` when one of its plans is sold through WooCommerce on this store (the client can open the checkout). Empty when neither. |
 | `unlicensed` | the product's *Sites without a license*: `nothing`, `notify` or `update` |
 | `buy_url` | the product's Buy page, or empty |
+| `features` | the product's *Features without a license*: `full` (default: the plugin works fully without a license) or `licensed` (its licensed features need a valid license) |
 
 These are covered by a second signature, `signature2` (`"v": 2`, same key, `site` and `ts`), over:
 
@@ -126,6 +127,7 @@ cls-sig-v2
 <offers>
 <unlicensed>
 <buy_url>
+<features>
 <ts>
 ```
 
@@ -140,7 +142,7 @@ cls-sig-v2
 3. **Packages:** install an update only where a signed `package` says: a link (checked against `package_sha256` when given), or a `github:` / `url:` pointer (checked against GitHub's digest or the latest.json `sha256` when given). Never pick an update source the server did not name.
 4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable.
 5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
-6. **Offers:** take the License box's buttons (Get license, Buy a license, or a link to `buy_url`) and the no-license wording from the last signed `offers` / `unlicensed` (checked with `signature2`), keeping the plugin's own settings only until such an answer has arrived.
+6. **Offers and features:** a plugin that has never had a signed answer works fully without a license, until further notice. Once it has one, follow the product's last signed `features` (licensed features need a valid license only when it says `licensed`), and take the License box's buttons (Get license, Buy a license, or a link to `buy_url`) and the no-license wording from the last signed `offers` / `unlicensed` (checked with `signature2`), keeping the plugin's own settings only until such an answer has arrived.
 7. Without a saved license, send only a keyless `update` (domain, plugin, version) and follow its answer (1.4.0; before, nothing was sent); check at most every 12 hours; free the license on uninstall; list the store, and GitHub or the other host when a product uses them, under External services in the readme.
 
 ## Planned: licensed templates and add-ons (not built yet)

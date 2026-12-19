@@ -46,6 +46,7 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 			'updates_from' => 'github',
 			'unlicensed'   => 'notify',
 			'betas'        => 'everyone',
+			'features'     => 'licensed',
 			'updates_end'  => '2020-01-01',
 			'plans'        => array(
 				'free'   => array( 'name' => 'Free', 'includes' => array( 'templates' ) ),

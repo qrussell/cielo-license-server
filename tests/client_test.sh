@@ -169,6 +169,11 @@ switch ( getenv( 'STEP' ) ) {
 		delete_option( 'notebook_license_offers' ); $no_cache();
 		$o = $c->offers();
 		ok( 'offers: before any answer the plugin\'s own settings are used', $o['free'] && ! $o['buy'] && '' === $o['unlicensed'], $o );
+		ok( 'features: a plugin that has never heard from the store works fully without a license', $c->features_unlocked() && $c->features_unlocked( 'addons' ) );
+		$set_product( array( 'features' => 'licensed' ) ); $item();
+		ok( 'features: once the store says Need a license, licensed features stay off without one', ! $c->features_unlocked() && 'licensed' === $c->offers()['features'], $c->offers() );
+		$set_product( array( 'features' => 'full' ) ); $no_cache(); $item();
+		ok( 'features: back to Work fully, they run again', $c->features_unlocked(), $c->offers() );
 		$item();
 		$o = $c->offers();
 		ok( 'offers: a keyless answer brings the store\'s offers (free window open, Nothing for sites without a license)', $o['free'] && ! $o['buy'] && 'nothing' === $o['unlicensed'] && '' === $o['buy_url'], $o );

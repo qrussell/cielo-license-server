@@ -292,7 +292,7 @@ class Cielo_License_Client {
 		}
 		$fields = array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' );
 		if ( 2 === $version ) {
-			array_push( $fields, 'offers', 'unlicensed', 'buy_url' );
+			array_push( $fields, 'offers', 'unlicensed', 'buy_url', 'features' );
 		}
 		$lines = array( 2 === $version ? 'cls-sig-v2' : 'cls-sig-v1', $action, $site, $this->args['product'] );
 		foreach ( $fields as $field ) {
@@ -326,6 +326,7 @@ class Cielo_License_Client {
 			'offers'     => $offers,
 			'unlicensed' => in_array( $data['unlicensed'], array( 'nothing', 'notify', 'update' ), true ) ? (string) $data['unlicensed'] : 'nothing',
 			'buy_url'    => $buy_url,
+			'features'   => isset( $data['features'] ) && 'licensed' === $data['features'] ? 'licensed' : 'full',
 		);
 		if ( get_option( $this->args['option'] . '_offers' ) !== $kept ) {
 			update_option( $this->args['option'] . '_offers', $kept, false );
@@ -336,7 +337,7 @@ class Cielo_License_Client {
 	 * What the License box offers: the store's last signed offers, or the
 	 * plugin's own settings until the store has sent some.
 	 *
-	 * @return array { free: bool, buy: bool, buy_url: string, unlicensed: string ('' = unknown) }
+	 * @return array { free: bool, buy: bool, buy_url: string, unlicensed: string ('' = unknown), features: full|licensed }
 	 */
 	public function offers() {
 		$kept = get_option( $this->args['option'] . '_offers' );
@@ -346,6 +347,7 @@ class Cielo_License_Client {
 				'buy'        => in_array( 'buy', (array) $kept['offers'], true ),
 				'buy_url'    => isset( $kept['buy_url'] ) ? (string) $kept['buy_url'] : '',
 				'unlicensed' => (string) $kept['unlicensed'],
+				'features'   => isset( $kept['features'] ) ? (string) $kept['features'] : 'full',
 			);
 		}
 		return array(
@@ -353,7 +355,27 @@ class Cielo_License_Client {
 			'buy'        => (bool) $this->args['buy_button'],
 			'buy_url'    => '',
 			'unlicensed' => '',
+			'features'   => 'full',
 		);
+	}
+
+	/**
+	 * Whether the plugin's licensed features may run here. Until the store says
+	 * otherwise they always may: a plugin that has never heard from the store, or
+	 * whose product is set to "Features without a license: Work fully", works
+	 * fully without a license. Once the store's signed answer says "Need a
+	 * license", they need a valid license here (and, with $type, one whose plan
+	 * includes it, such as "addons"). Reads saved answers only; no request.
+	 * Like the rest of the saved answer, the store's last word stays in force
+	 * while it can't be reached.
+	 *
+	 * @param string $type Optional: what the license's plan must include.
+	 */
+	public function features_unlocked( $type = '' ) {
+		if ( 'licensed' !== $this->offers()['features'] ) {
+			return true;
+		}
+		return '' === $type ? $this->is_active() : $this->includes( $type );
 	}
 
 	/** The installed version, from the plugin header. */
