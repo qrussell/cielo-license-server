@@ -333,6 +333,7 @@ class CLS_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Active installations', 'cielo-license-server' ); ?></h1>
 			<p><?php esc_html_e( 'Sites that checked in recently, with or without a license: the plugin asks this server about twice a day either way (sites without a license send no key or email, only their address, plugin and version). Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
+			<p class="description"><?php echo esc_html( sprintf( /* translators: %d: days */ __( 'Sites without a license are forgotten %d days after their last check. Anyone can send such a check, so treat that count as an estimate.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ); ?></p>
 			<?php if ( ! $stats ) : ?>
 				<p><em><?php esc_html_e( 'No site has checked in during the last 30 days.', 'cielo-license-server' ); ?></em></p>
 			<?php endif; ?>

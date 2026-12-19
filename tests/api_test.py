@@ -455,6 +455,7 @@ n = php("global $wpdb; echo $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix
 check('sites gone over 30 days are left out and removed after 90', '0.1.0' not in st.get('versions', {}) and '0.2.0' not in st.get('versions', {}) and n == '1', (st, n))
 page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs').text
 check('Licenses > Installations shows the sites without a license', 'without a license (7 / 30 days)' in page and 'with or without a license' in page, '')
+check('Installations says the count without a license is an estimate', 'treat that count as an estimate' in page and '90 days after their last check' in page, '')
 n = php("global $wpdb; $wpdb->query(\"DROP TABLE {$wpdb->prefix}cls_sites\"); update_option('cls_data_version', 2); cls_upgrade(); echo get_option('cls_data_version') . ',' . (int) $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix}cls_sites\");")
 check('updating from 1.4.0 adds the table (data version 3)', n == '3,0', n)
 n = php("$p = get_option('cls_products'); $p['notebook']['unlicensed'] = 'nothing'; $p['later']['unlicensed'] = 'notify'; update_option('cls_products', $p); update_option('cls_data_version', 2); cls_upgrade(); $p = get_option('cls_products'); echo $p['notebook']['unlicensed'] . ',' . $p['later']['unlicensed'] . ',' . cls_clean_unlicensed('');")
@@ -511,7 +512,9 @@ after = json.loads(php("$l = cls_license(%s); echo wp_json_encode(array('l'=>$l,
 check('Erase removes the email, owner and sites from the license, and the news consent', after['l']['email'] == '' and after['l']['domains'] == [] and after['l']['owner'] == 0 and after['c'] == '', after)
 code, r = api('verify', license_key=SAM, email='sam@example.test', domain='c-site.com', plugin='notebook')
 check('an erased license can no longer be used', r.get('status') == 'email_mismatch', r)
-check('the privacy policy guide mentions licenses', 'Cielo License Server' in admin.get(SITE + '/wp-admin/options-privacy.php?tab=policyguide').text, '')
+policy = admin.get(SITE + '/wp-admin/options-privacy.php?tab=policyguide').text
+check('the privacy policy guide mentions licenses', 'Cielo License Server' in policy, '')
+check('the privacy policy guide covers sites without a license', 'without a license send only' in policy and 'delete them 90 days after' in policy, '')
 
 # ---- Get license (one click from the plugin) ----
 php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
