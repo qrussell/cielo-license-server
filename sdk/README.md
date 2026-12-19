@@ -35,6 +35,8 @@ Done. Your plugin now has:
 - updates in **Dashboard > Updates**, from wherever the store says (GitHub releases, another host, or the store itself), checked against the store's signature and the zip's SHA-256;
 - no change in behaviour without a license: the store decides, per product, whether unlicensed sites get nothing, see new versions, or can update. The plugin never switches features off.
 
+Every plugin that ships the SDK must follow the store's integration standard (`docs/STANDARD.md` in Cielo License Server).
+
 ## Optional
 
 ```php
