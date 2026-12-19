@@ -46,6 +46,7 @@ test:
     - python3 tests/woo_test.py
     - tests/client_test.sh
     - tests/sdk_test.sh
+    - python3 tests/extras_test.py
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
   artifacts:

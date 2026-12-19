@@ -476,7 +476,74 @@ function cls_license( $id ) {
 		// Licenses from before plans: "free" for free ones, "paid" for the rest.
 		'plan'        => (string) get_post_meta( $id, '_license_plan', true ) ?: ( 'free' === get_post_meta( $id, '_license_kind', true ) ? 'free' : 'paid' ),
 		'owner'       => (int) get_post_field( 'post_author', $id ),
+		// Staging copies: domain => time their 14 days end (see cls_license_has_site()).
+		'staging'     => cls_staging_sites( $id ),
 	);
+}
+
+/** How long a staging copy gets updates without using a site. */
+const CLS_STAGING_DAYS = 14;
+
+/** Staging copies a license may have at a time. */
+const CLS_STAGING_MAX = 3;
+
+/**
+ * A license's staging copies: domain => Unix time their days end. Ended ones are
+ * kept (so the same domain can't start again) until the license is deactivated there.
+ *
+ * @param int $id License post id.
+ * @return array<string, int>
+ */
+function cls_staging_sites( $id ) {
+	$staging = get_post_meta( $id, '_license_staging', true );
+	return is_array( $staging ) ? array_map( 'intval', $staging ) : array();
+}
+
+/**
+ * Whether a license is active on a domain: one of its sites, or a staging copy
+ * whose days have not ended.
+ *
+ * @param array  $license From cls_license().
+ * @param string $domain  Normalized domain.
+ */
+function cls_license_has_site( $license, $domain ) {
+	if ( '' === $domain ) {
+		return false;
+	}
+	if ( in_array( $domain, $license['domains'], true ) ) {
+		return true;
+	}
+	return isset( $license['staging'][ $domain ] ) && $license['staging'][ $domain ] > time();
+}
+
+/**
+ * Marks a domain as a staging copy of a license for CLS_STAGING_DAYS. Returns the
+ * end time, or a WP_Error: staging_used (this domain's days already ran out) or
+ * staging_limit (CLS_STAGING_MAX copies running).
+ *
+ * @param array  $license From cls_license().
+ * @param string $domain  Normalized domain.
+ * @return int|WP_Error
+ */
+function cls_add_staging( $license, $domain ) {
+	$staging = $license['staging'];
+	if ( isset( $staging[ $domain ] ) ) {
+		return $staging[ $domain ] > time() ? $staging[ $domain ] : new WP_Error( 'staging_used', __( 'This staging copy\'s 14 days have ended. Move the license here, or use a key of its own.', 'cielo-license-server' ) );
+	}
+	$running = array_filter(
+		$staging,
+		function ( $until ) {
+			return $until > time();
+		}
+	);
+	if ( count( $running ) >= CLS_STAGING_MAX ) {
+		/* translators: %d: number of staging copies */
+		return new WP_Error( 'staging_limit', sprintf( __( 'This license already has %d staging copies running. Wait for one to end, or deactivate it there.', 'cielo-license-server' ), CLS_STAGING_MAX ) );
+	}
+	$staging[ $domain ] = time() + CLS_STAGING_DAYS * DAY_IN_SECONDS;
+	update_post_meta( $license['id'], '_license_staging', $staging );
+	cls_log( $license['id'], 'staging', $domain );
+	return $staging[ $domain ];
 }
 
 /**

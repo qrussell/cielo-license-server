@@ -12,7 +12,7 @@ rm -rf "$A" "$B"; mkdir -p "$A" "$B"
 "$REPO/bin/copy-sdk.sh" "$A/cielo-license" > /dev/null
 "$REPO/bin/copy-sdk.sh" "$B/cielo-license" > /dev/null
 # Beta Gadgets ships a "newer" SDK: same code, version 9.9.9, and a marker.
-sed -i "s/'1\.0\.0'/'9.9.9'/g" "$B/cielo-license/cielo-license.php"
+sed -i "s/'1\.[0-9]\.[0-9]'/'9.9.9'/g" "$B/cielo-license/cielo-license.php"
 printf "\ndefine( 'CLS_TEST_SDK_FROM', 'beta-gadgets' );\n" >> "$B/cielo-license/class-cielo-license-sdk.php"
 cat > "$A/acme-sdk.php" <<'PHP'
 <?php
@@ -58,7 +58,7 @@ require_once ABSPATH . 'wp-admin/includes/admin.php';
 function ok( $n, $c, $i = '' ) { echo ( $c ? 'PASS ' : 'FAIL ' ) . $n . ( $c ? '' : ' ' . print_r( $i, true ) ) . "\n"; }
 wp_set_current_user( 1 );
 if ( 'setup' !== getenv( 'STEP' ) ) {
-	add_filter( 'home_url', function () { return 'https://sdk.example.net'; } );
+	add_filter( 'home_url', function () { return 'https://' . ( getenv( 'DOM' ) ? getenv( 'DOM' ) : 'sdk.example.net' ); } );
 }
 switch ( getenv( 'STEP' ) ) {
 	case 'setup':
@@ -120,6 +120,49 @@ switch ( getenv( 'STEP' ) ) {
 		$html = ob_get_clean();
 		ok( 'sdk: License page shows the box with Deactivate', false !== strpos( $html, 'id="notebook_license"' ) && false !== strpos( $html, 'Deactivate on this site' ), substr( $html, 0, 400 ) );
 		break;
+	case 'batch':
+		// Release notes and requirements as the server would read them from GitHub.
+		set_transient( 'cls_release_' . md5( 'acme/notebook' ), array( 'version' => '1.1.0', 'zip' => 'https://github.com/acme/notebook/releases/download/v1.1.0/notebook.zip', 'sha256' => str_repeat( 'a', 64 ), 'notes' => "## 1.1.0\n- **New:** [docs](https://example.com/docs) <script>x</script>", 'date' => '2026-12-01', 'requires' => '6.2', 'requires_php' => '99.0', 'tested' => '6.9' ), HOUR_IN_SECONDS );
+		global $wpdb;
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_client_%'" );
+		wp_cache_flush();
+		$calls = array();
+		add_filter( 'http_request_args', function ( $a, $url ) use ( &$calls ) { $calls[] = preg_replace( '#^.*/cielo-licenses/v1/#', '', $url ); return $a; }, 10, 2 );
+		$t = apply_filters( 'pre_set_site_transient_update_plugins', (object) array( 'checked' => array( 'acme-sdk/acme-sdk.php' => '1.0.0', 'beta-gadgets/beta-gadgets.php' => '2.0.0' ), 'response' => array(), 'no_update' => array() ) );
+		ok( 'batch: one update-many call for both plugins, no single update calls', 1 === count( array_keys( $calls, 'update-many', true ) ) && 0 === count( array_keys( $calls, 'update', true ) ), $calls );
+		ok( 'batch: both answers kept by their clients', is_array( get_transient( 'cls_client_' . md5( 'notebook_license' ) ) ) && is_array( get_transient( 'cls_client_anon_' . md5( 'later_license' ) ) ) );
+		$item = isset( $t->response['acme-sdk/acme-sdk.php'] ) ? $t->response['acme-sdk/acme-sdk.php'] : null;
+		ok( 'requirements reach WordPress\'s update list (it holds back what the site can\'t run)', $item && '99.0' === $item->requires_php && '6.2' === $item->requires && '6.9' === $item->tested, $item );
+		$d = apply_filters( 'plugins_api', false, 'plugin_information', (object) array( 'slug' => 'acme-sdk' ) );
+		ok( 'View details: version, requirements and the release notes from the server', is_object( $d ) && '1.1.0' === $d->version && '99.0' === $d->requires_php && false !== strpos( $d->sections['changelog'], '<strong>New:</strong>' ) && false !== strpos( $d->sections['changelog'], 'href="https://example.com/docs"' ) && false === strpos( $d->sections['changelog'], '<script' ), $d );
+		ok( 'View details: other plugins untouched', false === apply_filters( 'plugins_api', false, 'plugin_information', (object) array( 'slug' => 'hello-dolly' ) ) );
+		delete_transient( 'cls_release_' . md5( 'acme/notebook' ) );
+		break;
+	case 'staging':
+		// The site was copied to copy.example.net: the saved license is for sdk.example.net.
+		$a  = cielo_license( 'notebook' );
+		$id = (int) get_option( 'sdk_test_license' );
+		ok( 'copy: not active here', ! $a->is_active() );
+		wp_set_current_user( 1 );
+		ob_start();
+		$a->render_box();
+		$html = ob_get_clean();
+		ok( 'copy: the License box offers Move and Staging', false !== strpos( $html, 'value="move"' ) && false !== strpos( $html, 'value="staging"' ), substr( $html, 0, 300 ) );
+		$saved = $a->get();
+		$r     = $a->activate( $saved['email'], $saved['key'], 'staging' );
+		wp_cache_flush();
+		ok( 'staging: active here for 14 days, the real site keeps the license', true === $r && $a->is_active() && '' !== $a->get()['staging'] && array( 'sdk.example.net' ) === cls_license( $id )['domains'], array( $r, $a->get(), cls_license( $id ) ) );
+		$r = $a->activate( $saved['email'], $saved['key'], 'move' );
+		wp_cache_flush();
+		ok( 'move: the license is here now, the old site freed', true === $r && $a->is_active() && '' === $a->get()['staging'] && array( 'copy.example.net' ) === cls_license( $id )['domains'], array( $r, cls_license( $id ) ) );
+		break;
+	case 'move-back':
+		$a     = cielo_license( 'notebook' );
+		$saved = $a->get();
+		$r     = $a->activate( $saved['email'], $saved['key'], 'move' );
+		wp_cache_flush();
+		ok( 'move back to the first site', true === $r && in_array( 'sdk.example.net', cls_license( (int) get_option( 'sdk_test_license' ) )['domains'], true ), $r );
+		break;
 	case 'uninstall':
 		$id = (int) get_option( 'sdk_test_license' );
 		// As WordPress runs it: the plugin's main file is not loaded, uninstall.php is.
@@ -157,6 +200,9 @@ OUT=$( {
   P=$(curl -s -b "$J" "$URL/wp-admin/plugins.php")
   grep -q 'options.php?page=notebook-license' <<< "$P" && echo "PASS sdk: Plugins screen shows the link" || echo "FAIL sdk: Plugins screen link"
   rm -rf "$J" "$D"
+  run STEP=batch
+  run STEP=staging DOM=copy.example.net
+  run STEP=move-back
   run STEP=uninstall
   run STEP=missing
 } 2>&1 )

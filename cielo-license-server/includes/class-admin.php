@@ -155,6 +155,12 @@ class CLS_Admin {
 					<?php endforeach; ?>
 					<p class="description"><?php esc_html_e( 'Tick a site and update to free it.', 'cielo-license-server' ); ?></p>
 				<?php endif; ?>
+				<?php if ( ! $new && $license['staging'] ) : ?>
+					<p><strong><?php esc_html_e( 'Staging copies', 'cielo-license-server' ); ?></strong></p>
+					<?php foreach ( $license['staging'] as $domain => $until ) : ?>
+						<p><?php echo esc_html( $domain . ' · ' . ( $until > time() ? sprintf( /* translators: %s: date */ __( 'updates until %s', 'cielo-license-server' ), gmdate( 'Y-m-d', $until - 1 ) ) : __( 'ended', 'cielo-license-server' ) ) ); ?></p>
+					<?php endforeach; ?>
+				<?php endif; ?>
 				</td></tr>
 			<?php $log = cls_license_log( $post->ID ); ?>
 			<?php if ( $log ) : ?>
@@ -274,6 +280,9 @@ class CLS_Admin {
 			'order'         => __( 'Order paid', 'cielo-license-server' ),
 			'refunded'      => __( 'Order refunded or cancelled', 'cielo-license-server' ),
 			'erased'        => __( 'Personal data erased', 'cielo-license-server' ),
+			'moved'         => __( 'Freed: the license moved to another site', 'cielo-license-server' ),
+			'staging'       => __( 'Staging copy started (14 days, no site used)', 'cielo-license-server' ),
+			'reminded'      => __( 'Renewal reminder emailed', 'cielo-license-server' ),
 		);
 		return isset( $labels[ $event ] ) ? $labels[ $event ] : $event;
 	}
@@ -500,6 +509,13 @@ class CLS_Admin {
 					<tr><th><label for="cls-terms"><?php esc_html_e( 'License terms', 'cielo-license-server' ); ?></label></th>
 						<td><textarea id="cls-terms" name="terms_text" class="large-text" rows="3" placeholder="<?php echo esc_attr( cls_terms_text() ); ?>"><?php echo esc_textarea( get_option( 'cls_terms_text', '' ) ); ?></textarea>
 						<p class="description"><?php esc_html_e( 'Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><label for="cls-reminders"><?php esc_html_e( 'Renewal reminders', 'cielo-license-server' ); ?></label></th>
+						<td><select id="cls-reminders" name="reminders">
+							<?php foreach ( CLS_Reminders::choices() as $value => $label ) : ?>
+								<option value="<?php echo esc_attr( $value ); ?>" <?php selected( CLS_Reminders::setting(), $value ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description"><?php esc_html_e( 'Emails the owner 30 days and 7 days before a license\'s updates end, with a link to the product\'s Buy page (else My licenses). Lifetime licenses never get one.', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
 				<h2><?php esc_html_e( 'Client plugins', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
@@ -628,6 +644,8 @@ class CLS_Admin {
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
+		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
+		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
 		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
 		$api_url = isset( $_POST['api_url'] ) ? esc_url_raw( trim( sanitize_text_field( wp_unslash( $_POST['api_url'] ) ) ), array( 'https', 'http' ) ) : '';
 		update_option( 'cls_api_url', '' === $api_url ? '' : trailingslashit( $api_url ) );

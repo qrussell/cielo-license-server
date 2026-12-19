@@ -72,11 +72,83 @@ class Cielo_License_SDK {
 		self::$clients[ $product ]  = $client;
 		self::$settings[ $product ] = $settings;
 		self::remember( $product, $settings );
+		// Before each client asks on its own: one call for all of them.
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'batch' ), 5 );
 		if ( $settings['license_page'] ) {
 			add_action( 'admin_menu', array( __CLASS__, 'add_pages' ) );
 			add_filter( 'plugin_action_links_' . plugin_basename( $file ), array( __CLASS__, 'plugin_link' ), 10, 2 );
 		}
 		return $client;
+	}
+
+	/**
+	 * Asks for every registered plugin's update in one call per license server
+	 * (update-many), when two or more are due. Each answer is checked and kept by
+	 * its own client exactly as if it had asked itself; a plugin whose answer is
+	 * missing or refused simply asks on its own afterwards. Servers before 1.4.1
+	 * answer 404, and every plugin asks on its own as before.
+	 *
+	 * @param mixed $transient The update_plugins value being saved.
+	 * @return mixed Unchanged.
+	 */
+	public static function batch( $transient ) {
+		static $done = false;
+		if ( $done || count( self::$clients ) < 2 || ! is_object( $transient ) || empty( $transient->checked ) ) {
+			return $transient;
+		}
+		$done   = true;
+		$groups = array();
+		foreach ( self::$clients as $product => $client ) {
+			if ( ! method_exists( $client, 'update_item' ) ) {
+				continue; // An older client class loaded by another plugin.
+			}
+			$item = $client->update_item();
+			if ( ! $item ) {
+				continue;
+			}
+			$servers                            = $client->server_list();
+			$group                              = implode( '|', $servers );
+			$groups[ $group ]['servers']        = $servers;
+			$groups[ $group ]['site']           = $client->site();
+			$groups[ $group ]['items'][ $product ] = $item;
+		}
+		foreach ( $groups as $group ) {
+			if ( count( $group['items'] ) < 2 ) {
+				continue;
+			}
+			foreach ( $group['servers'] as $server ) {
+				$response = wp_remote_post(
+					$server . 'update-many',
+					array(
+						'timeout' => 20,
+						'headers' => array(
+							'Content-Type' => 'application/json',
+							'Accept'       => 'application/json',
+						),
+						'body'    => wp_json_encode(
+							array(
+								'domain' => $group['site'],
+								'items'  => array_values( $group['items'] ),
+							)
+						),
+					)
+				);
+				$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+				if ( 0 === $code || $code >= 500 ) {
+					continue; // Can't be reached: the next address.
+				}
+				$data = 200 === $code ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+				if ( is_array( $data ) && isset( $data['items'] ) && is_array( $data['items'] ) ) {
+					foreach ( $data['items'] as $product => $answer ) {
+						if ( isset( $group['items'][ $product ], self::$clients[ $product ] ) && is_array( $answer ) ) {
+							self::$clients[ $product ]->take_update( $answer );
+						}
+					}
+				}
+				break; // Answered (or an older server without update-many): the clients do the rest.
+			}
+		}
+		return $transient;
 	}
 
 	/**
