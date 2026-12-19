@@ -119,6 +119,7 @@ class CLS_Integrate {
 			'updates_url'    => $p['updates_url'],
 			'unlicensed'     => $p['unlicensed'],
 			'betas'          => $p['betas'],
+			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
 		);
 		$saved = get_option( 'cls_plans', array() );
 		if ( is_array( $saved ) && ! empty( $saved[ $slug ] ) ) {
