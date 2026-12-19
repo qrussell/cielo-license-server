@@ -323,9 +323,9 @@ php("delete_option('cls_api_url');")
 
 # Each product's offers ride in every answer under a second signature; the first is unchanged.
 code, ro = api('verify', **dict(base, domain='shop-site.com'))
-check('answers carry the product\'s offers (free window open, no WooCommerce plan, Sites without a license: Nothing)', ro.get('offers') == 'free' and ro.get('unlicensed') == 'nothing' and ro.get('buy_url') == '' and ro.get('features') == 'full', ro)
+check('answers carry the product\'s offers (free window open, no WooCommerce plan, Sites without a license: Can update, the default)', ro.get('offers') == 'free' and ro.get('unlicensed') == 'update' and ro.get('buy_url') == '' and ro.get('features') == 'full', ro)
 check('the offers are covered by a second signature, and the first still checks out as before', sig_ok('verify', ro) and sig2_ok('verify', ro), ro)
-check('changed offers fail the second signature', not sig2_ok('verify', dict(ro, offers='free,buy')) and not sig2_ok('verify', dict(ro, buy_url='https://evil.example.com/')) and not sig2_ok('verify', dict(ro, unlicensed='update')) and not sig2_ok('verify', dict(ro, features='full' if ro.get('features') != 'full' else 'licensed')), '')
+check('changed offers fail the second signature', not sig2_ok('verify', dict(ro, offers='free,buy')) and not sig2_ok('verify', dict(ro, buy_url='https://evil.example.com/')) and not sig2_ok('verify', dict(ro, unlicensed='nothing')) and not sig2_ok('verify', dict(ro, features='full' if ro.get('features') != 'full' else 'licensed')), '')
 code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='later', version='1.0.0')
 check('a keyless answer carries the offers too (free window not open yet)', ro.get('status') == 'no_license' and ro.get('offers') == '' and sig2_ok('update', ro, plugin='later'), ro)
 php("$p = get_option('cls_products'); $p['later']['features'] = 'licensed'; update_option('cls_products', $p);")
