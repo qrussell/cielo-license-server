@@ -30,6 +30,14 @@ site-version:
     - echo "plugin $PLUGIN, page $PAGE"
     - test -n "$PLUGIN" && test "$PLUGIN" = "$PAGE"
 
+skill-zip:
+  stage: lint
+  image: alpine:3.20
+  script:
+    # The skill zip offered on the website must match skills/cielo-license-integration.
+    - apk add --no-cache bash unzip diffutils > /dev/null
+    - bin/build-skill-zip.sh --check
+
 lint-php74:
   <<: *lint
   image: php:7.4-cli

@@ -2,6 +2,9 @@
 
 ## 1.4.2 (unreleased)
 
+### New
+- **A Claude skill for integrations:** the website's For developers section offers **cielo-license-integration**, a skill that teaches Claude to connect a WordPress plugin through the SDK, or other software through the API, with signature checkers in Python and Node. Source: https://github.com/qrussell/cielo-license-server/tree/main/skills/cielo-license-integration
+
 ### Fixes
 - **Privacy policy text:** the text suggested in Settings > Privacy now says what is kept for sites without a license (domain, plugin, version, time of the last check) and that it is deleted 90 days after a site's last check.
 - **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
