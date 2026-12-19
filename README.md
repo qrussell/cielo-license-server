@@ -16,6 +16,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 
 **Documentation:**
 
+- [docs/STANDARD.md](docs/STANDARD.md): the integration standard every product must follow (what to ship, gating features, behaviour in each state, outages, releases, disclosure, conformance checklist).
 - [docs/GUIDE.md](docs/GUIDE.md): guide for plugin developers (set up a store, add products, give out licenses, add licensing to a plugin, releases, troubleshooting).
 - [sdk/](sdk/README.md): the SDK for client plugins (two lines of code; handed out with the product's settings on Licenses > Integrate).
 - [examples/license-client/](examples/license-client/): a drop-in client class (License box + WordPress updates) to copy into a plugin.

@@ -196,6 +196,8 @@ Use this for reviewers, agencies, support cases, refunds outside WooCommerce, an
 
 ## 6. Add licensing to your plugin
 
+Every product must also meet the [integration standard](STANDARD.md): this section shows how, the standard says what is required and checked before each release.
+
 ### Quick start: the SDK (two lines)
 
 1. On the store, open **Licenses > Integrate** and pick the plugin. Download **the SDK** (unzip it into your plugin's folder: it makes `cielo-license/`) and **`cielo-license.json`** (put it next to your main plugin file). The JSON already holds the License API address, the store's own address as the fallback, the public key and its id, and the product's settings.
