@@ -1050,7 +1050,7 @@ function cls_upgrade() {
 		update_option( 'cls_legacy_product', $found ? 'cielo-product-fields' : '' );
 	}
 	if ( $from < 3 ) {
-		cls_create_tables(); // 1.5.0: sites without a license are counted.
+		cls_create_tables(); // 1.4.1: sites without a license are counted.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

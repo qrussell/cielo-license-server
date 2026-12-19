@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 (unreleased)
 
 Licenses can stay optional: sites without one are still counted as installations.
 
