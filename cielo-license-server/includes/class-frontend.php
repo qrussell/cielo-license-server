@@ -1,7 +1,7 @@
 <?php
 /**
  * Pages on the store's site:
- *   [cielo_license_signup product="slug"]  free license by email (creates a subscriber account)
+ *   [cielo_license_signup product="slug"]  free license by email (no account needed)
  *   [cielo_my_licenses]                    the signed-in subscriber's licenses
  *
  * @package Cielo_License_Server
@@ -41,7 +41,7 @@ class CLS_Frontend {
 		ob_start();
 		echo '<div class="cls-signup">';
 		if ( 'sent' === $done ) {
-			echo '<p class="cls-notice"><strong>' . esc_html__( 'Check your email.', 'cielo-license-server' ) . '</strong> ' . esc_html__( 'Your license key is on its way. If you are new here, the email also has a link to choose a password for your account.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice"><strong>' . esc_html__( 'Check your email.', 'cielo-license-server' ) . '</strong> ' . esc_html__( 'Your license key is on its way.', 'cielo-license-server' ) . '</p>';
 		} elseif ( 'slow' === $done ) {
 			echo '<p class="cls-notice">' . esc_html__( 'Too many sign-ups from here just now. Please try again in an hour.', 'cielo-license-server' ) . '</p>';
 		} elseif ( 'email' === $done ) {
@@ -72,12 +72,10 @@ class CLS_Frontend {
 			<?php wp_nonce_field( 'cls_signup', 'cls_nonce' ); ?>
 			<p><label for="cls-email"><?php esc_html_e( 'Email', 'cielo-license-server' ); ?></label><br>
 				<input type="email" id="cls-email" name="email" required value="<?php echo esc_attr( $email ); ?>" autocomplete="email"></p>
-			<p><label for="cls-name"><?php esc_html_e( 'Name (optional)', 'cielo-license-server' ); ?></label><br>
-				<input type="text" id="cls-name" name="name" maxlength="80" autocomplete="name"></p>
 			<p style="position:absolute;left:-9999px" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
 			<p><label><input type="checkbox" name="news" value="1"> <?php echo esc_html( self::news_text() ); ?></label></p>
 			<p><button type="submit"><?php echo esc_html( sprintf( /* translators: %s: product name */ __( 'Email me a free %s license', 'cielo-license-server' ), $product['name'] ) ); ?></button></p>
-			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: 1: store name, 2: when updates end */ __( 'You get a %1$s account to manage your licenses. %2$s.', 'cielo-license-server' ), cls_store_name(), cls_expiry_text( cls_expiry_from_rule( cls_plan( $slug, 'free' )['term'] ) ) ) ); ?></p>
+			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: %s: when updates end */ __( 'No account needed: the key comes by email. %s.', 'cielo-license-server' ), cls_expiry_text( cls_expiry_from_rule( cls_plan( $slug, 'free' )['term'] ) ) ) ); ?></p>
 			<p class="cls-small cls-terms"><?php echo esc_html( cls_terms_text() ); ?></p>
 		</form>
 		<?php
@@ -108,28 +106,13 @@ class CLS_Frontend {
 		if ( ! cls_rate_limit( 'signup-' . cls_client_ip(), 5, HOUR_IN_SECONDS ) || ! cls_rate_limit( 'signup-' . $email, 3, DAY_IN_SECONDS ) ) {
 			self::back( array( 'cls_signup' => 'slow' ) );
 		}
-		$name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
 		$news = ! empty( $_POST['news'] );
 
-		$user = cls_get_or_create_customer( $email, $name );
-		if ( ! $user ) {
-			self::back( array( 'cls_signup' => 'email' ) );
-		}
-		if ( $news ) {
-			update_user_meta(
-				$user->ID,
-				'cls_news_consent',
-				array(
-					'granted' => true,
-					'at'      => gmdate( 'c' ),
-					'text'    => self::news_text(),
-					'source'  => $slug,
-				)
-			);
-		}
-
-		$id = cls_free_license_for( $slug, $user );
+		$id = cls_free_license_for( $slug, $email );
 		if ( $id ) {
+			if ( $news ) {
+				cls_save_news_consent( $id, $slug );
+			}
 			cls_send_license_email( $id );
 		}
 		self::back( array( 'cls_signup' => 'sent' ) );

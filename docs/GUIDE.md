@@ -152,11 +152,11 @@ A license follows its plan: change a plan's *Includes* and every license on it c
 
 ### Free sign-up
 
-The page with `[cielo_license_signup product="acme-widgets"]` shows a form: email, optional name, the unticked news box, the terms. On submit the server:
+The page with `[cielo_license_signup product="acme-widgets"]` shows a form: email, the unticked news box, the terms. On submit the server:
 
-- makes a subscriber account if the email is new (with a "choose a password" email),
-- makes one free license per person and plugin (signing up again resends the same key),
-- emails the key and always answers "check your email", so the form never reveals who has an account.
+- makes no account: the license keeps only the email (and the news choice, if ticked),
+- makes one free license per email and plugin (signing up again resends the same key),
+- emails the key and always answers "check your email", so the form never reveals who already has a license.
 
 Limits: 5 sign-ups an hour per address and 3 a day per email; a hidden honeypot field stops simple bots. Outside the free window the form says when it opens, or that it is closed with a link to the Buy page.
 
@@ -166,7 +166,7 @@ With the drop-in client (1.3.0 and later) the License box has a **Get license** 
 
 1. The site owner checks the email (the site's admin email is filled in) and clicks **Get license**. The plugin sends the email and the site's address to the store.
 2. The store emails a link to that address. Opening it shows a **Confirm** button (a page, not an action, so mail scanners that open links confirm nothing). The link works once, for 24 hours.
-3. On Confirm the store makes the account and the free license the same way as the sign-up form (one per person and plugin; the same email again gets the same key) and emails the key for the record.
+3. On Confirm the store makes the free license the same way as the sign-up form, with no account (one per email and plugin; the same email again gets the same key) and emails the key for the record.
 4. The License box checks every few seconds and activates the key by itself with the usual signed `activate` call.
 
 Rules: the free window must be open; the sign-up form's limits apply (5 an hour per address, 3 a day per email) plus 5 a day per site; **one free license per site**: a site that already holds a free license for the plugin under another email is refused until it is deactivated or freed under My licenses (local and test sites excepted).

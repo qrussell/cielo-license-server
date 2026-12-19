@@ -2,6 +2,9 @@
 
 ## 1.4.2 (unreleased)
 
+### Changes
+- **Free licenses no longer make an account.** The sign-up form and Get license keep only the email on the license (and the news choice, if ticked), send no "choose a password" email, and the form no longer asks for a name. The key email explains how to move a license (Deactivate on the old site, or choose Move when activating). Paid orders still use the buyer's account, ready for the planned customer portal. Free licenses made before this keep their accounts.
+
 ### Fixes
 - **Privacy policy text:** the text suggested in Settings > Privacy now says what is kept for sites without a license (domain, plugin, version, time of the last check) and that it is deleted 90 days after a site's last check.
 - **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
