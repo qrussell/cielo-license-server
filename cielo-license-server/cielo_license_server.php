@@ -32,6 +32,7 @@ require_once __DIR__ . '/includes/class-privacy.php';
 require_once __DIR__ . '/includes/class-signing.php';
 require_once __DIR__ . '/includes/class-setup.php';
 require_once __DIR__ . '/includes/class-claims.php';
+require_once __DIR__ . '/includes/class-import.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -40,6 +41,7 @@ CLS_Woo::init();
 CLS_Privacy::init();
 CLS_Setup::init();
 CLS_Claims::init();
+CLS_Import::init();
 
 register_activation_hook(
 	__FILE__,

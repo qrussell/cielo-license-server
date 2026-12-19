@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Set up a product from GitHub:** paste a plugin's GitHub link in Licenses > Settings and the server reads `cielo-license.json` from the repo, filling in the product row and its plans for you to check and save. Private repos work with the GitHub token saved in Settings. Adding a product by hand still works as before. Example file: https://gitlab.cielocloud.dev/lab/cielo-license-server/-/blob/main/examples/cielo-license.json
+
 ## 1.4.0 (2026-12-18)
 
 Updates: the license server decides where plugins get them, and never has to host the zip.
