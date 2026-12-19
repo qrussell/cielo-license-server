@@ -35,6 +35,7 @@ require_once __DIR__ . '/includes/class-claims.php';
 require_once __DIR__ . '/includes/class-import.php';
 require_once __DIR__ . '/includes/class-integrate.php';
 require_once __DIR__ . '/includes/class-reminders.php';
+require_once __DIR__ . '/includes/class-self-license.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -46,15 +47,17 @@ CLS_Claims::init();
 CLS_Import::init();
 CLS_Integrate::init();
 CLS_Reminders::init();
+CLS_Self_License::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which
 // says where the update comes from (GitHub releases of qrussell/cielo-license-server).
-// No license is needed and no License page is added; a checkout of the repo has no
-// sdk/ folder and gets no updates.
+// On Cielo Cloud's own store no license is needed and no License page is added;
+// elsewhere the product's settings there decide (see class-self-license.php). A
+// checkout of the repo has no sdk/ folder: no updates and never a license.
 if ( is_readable( __DIR__ . '/sdk/cielo-license.php' ) ) {
 	require_once __DIR__ . '/sdk/cielo-license.php';
-	cielo_license_register( __FILE__, array( 'license_page' => false ) );
+	cielo_license_register( __FILE__, array( 'license_page' => ! CLS_Self_License::is_free_domain() ) );
 }
 
 register_activation_hook(

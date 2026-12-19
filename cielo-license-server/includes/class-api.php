@@ -88,7 +88,7 @@ class CLS_API {
 	/** An answer, signed (see CLS_Signing) when it answers a client call. */
 	private static function answer( $data, $code = 200 ) {
 		if ( '' !== self::$call['action'] && is_array( $data ) ) {
-			$offers = cls_product_offers( self::$call['plugin'] );
+			$offers = cls_product_offers( self::$call['plugin'], self::$call['site'] );
 			if ( $offers ) {
 				$data = array_merge( $data, $offers );
 			}
@@ -413,7 +413,7 @@ class CLS_API {
 			return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
 		}
 		cls_mark_unlicensed_seen( $p['plugin'], $p['domain'] ); // Counted under Licenses > Installations.
-		$product = cls_product( $p['plugin'] );
+		$product = cls_product_for_site( $p['plugin'], $p['domain'] ); // Allow-listed sites can update.
 		$out     = array(
 			'status'      => 'no_license',
 			'new_version' => '',
@@ -527,7 +527,7 @@ class CLS_API {
 		if ( $args['e'] < time() || ! hash_equals( self::sign( $args ), $sig ) ) {
 			return self::answer( array( 'status' => 'link_expired', 'error' => __( 'This download link has expired. Check for updates again in WordPress.', 'cielo-license-server' ) ), 403 );
 		}
-		$product = cls_product( $args['p'] );
+		$product = cls_product_for_site( $args['p'], $args['d'] );
 		$license = $args['l'] ? cls_license( $args['l'] ) : array();
 		if ( 0 === $args['l'] ) {
 			// A link for a site without a license: only while the product lets them update.
