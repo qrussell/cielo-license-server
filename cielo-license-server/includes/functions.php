@@ -38,8 +38,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * ({"version", "package", "sha256"}); "server" = a one-hour signed link on this
  * server's License API, which redirects to the zip or serves it through the
  * `cls_download_url` filter. unlicensed says what sites without a license get:
- * "nothing" (default), "notify" (the new version number, no download) or
- * "update" (the download too, as for a free plugin). betas says who is offered
+ * "update" (default since 1.4.1: the download too, as for a free plugin; they
+ * are still counted under Installations), "notify" (the new version number, no
+ * download) or "nothing". betas says who is offered
  * betas and release candidates (GitHub pre-releases, or the latest.json's
  * "beta"): "off", "beta_sites" (default: sites already running one) or
  * "everyone".
@@ -65,7 +66,7 @@ function cls_products() {
 				'buy_url'        => '',
 				'updates_from'   => 'github',
 				'updates_url'    => '',
-				'unlicensed'     => 'nothing',
+				'unlicensed'     => 'update',
 				'betas'          => 'beta_sites',
 			)
 		);
@@ -94,12 +95,12 @@ function cls_clean_updates_from( $value ) {
 	return isset( cls_updates_from_choices()[ $value ] ) ? $value : 'github';
 }
 
-/** What sites without a license get: "nothing" (default), "notify" or "update". */
+/** What sites without a license get: "update" (default), "notify" or "nothing". */
 function cls_unlicensed_choices() {
 	return array(
-		'nothing' => __( 'Nothing', 'cielo-license-server' ),
-		'notify'  => __( 'See new versions', 'cielo-license-server' ),
 		'update'  => __( 'Can update', 'cielo-license-server' ),
+		'notify'  => __( 'See new versions', 'cielo-license-server' ),
+		'nothing' => __( 'Nothing', 'cielo-license-server' ),
 	);
 }
 
@@ -117,7 +118,7 @@ function cls_clean_betas( $value ) {
 }
 
 function cls_clean_unlicensed( $value ) {
-	return isset( cls_unlicensed_choices()[ $value ] ) ? $value : 'nothing';
+	return isset( cls_unlicensed_choices()[ $value ] ) ? $value : 'update';
 }
 
 function cls_product( $slug ) {
@@ -1051,6 +1052,17 @@ function cls_upgrade() {
 	}
 	if ( $from < 3 ) {
 		cls_create_tables(); // 1.4.1: sites without a license are counted.
+		// 1.4.1: every product works without a license by default (Quentin,
+		// 2026-12-19: no paid licenses before 2028, installs are counted).
+		$saved = get_option( 'cls_products', array() );
+		if ( is_array( $saved ) && $saved ) {
+			foreach ( $saved as $slug => $product ) {
+				if ( is_array( $product ) && ( ! isset( $product['unlicensed'] ) || 'nothing' === $product['unlicensed'] ) ) {
+					$saved[ $slug ]['unlicensed'] = 'update';
+				}
+			}
+			update_option( 'cls_products', $saved );
+		}
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

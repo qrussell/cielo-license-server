@@ -2,14 +2,16 @@
 
 ## 1.4.1 (unreleased)
 
-Licenses can stay optional: sites without one are still counted as installations.
+Licenses are optional by default: every site can update, and sites without a license are still counted as installations.
 
 ### New
 - **Active installations include sites without a license:** Licenses > Installations now counts every site that checks in, licensed or not, with the part without a license on its own line. Plugins with the drop-in client from 1.4.0 already ask the server every 12 hours without a key; each of those checks is now recorded (site address, plugin, version, server address and time only; no key, email or IP address). A site that later gets a license is counted once. Sites not seen for 90 days are removed.
 
+- **Works without a license by default:** every product's **Sites without a license** setting now defaults to *Can update*, so plugins update like free plugins and licenses stay optional. Choose *See new versions* or *Nothing* per product to keep updates for licensed sites.
+
 ### Upgrading
 - Adds the table `{prefix}cls_sites` (data version 3), created on the first page load after the update.
-- To make a product's license optional, set **Sites without a license** to *Can update* under Licenses > Settings.
+- Products set to *Nothing* for sites without a license (the 1.4.0 default) switch to *Can update*. Products set to *See new versions* keep it.
 
 ## 1.4.0 (2026-12-18)
 

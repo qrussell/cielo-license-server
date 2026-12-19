@@ -340,8 +340,9 @@ check('updates from another host: pointed at its latest.json, the version read f
 set_product(updates_from='github')
 # Sites without a license: the server decides what they get.
 anon = dict(license_key='', email='', domain='fresh-site.com', plugin='notebook', version='1.0.0')
+set_product(unlicensed='nothing')
 code, r = api('update', **anon)
-check('no license, "Nothing" (default): no version, no download, signed', r.get('status') == 'no_license' and r.get('new_version') == '' and r.get('package') == '' and sig_ok('update', r), r)
+check('no license, "Nothing": no version, no download, signed', r.get('status') == 'no_license' and r.get('new_version') == '' and r.get('package') == '' and sig_ok('update', r), r)
 set_product(unlicensed='notify')
 code, r = api('update', **anon)
 check('no license, "See new versions": the version but no download', r.get('status') == 'no_license' and r.get('new_version') == '2.0.0' and r.get('package') == '', r)
@@ -357,7 +358,7 @@ d = requests.get(r.get('package', ''), allow_redirects=False) if r.get('package'
 check('and that link stops once sites without a license may no longer update', d is not None and d.status_code == 403, d.status_code if d is not None else None)
 set_product(unlicensed='nothing')
 php("$p = get_option('cls_products'); foreach (array('updates_from','updates_url','unlicensed','betas') as $f) unset($p['notebook'][$f]); update_option('cls_products', $p);")
-check('a product saved before these settings: GitHub, nothing for sites without a license, betas for beta sites', php("$p = cls_product('notebook'); echo $p['updates_from'] . ',' . $p['unlicensed'] . ',' . $p['betas'];") == 'github,nothing,beta_sites', '')
+check('a product saved before these settings: GitHub, updates for sites without a license, betas for beta sites', php("$p = cls_product('notebook'); echo $p['updates_from'] . ',' . $p['unlicensed'] . ',' . $p['betas'];") == 'github,update,beta_sites', '')
 set_product(updates_from='server')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings show the License API address and the public key to build into clients', 'name="api_url"' in p and pk['public_key'] in p and '308 redirect' in p, '')
@@ -389,6 +390,8 @@ page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-ins
 check('Licenses > Installations shows the sites without a license', 'without a license (7 / 30 days)' in page and 'with or without a license' in page, '')
 n = php("global $wpdb; $wpdb->query(\"DROP TABLE {$wpdb->prefix}cls_sites\"); update_option('cls_data_version', 2); cls_upgrade(); echo get_option('cls_data_version') . ',' . (int) $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix}cls_sites\");")
 check('updating from 1.4.0 adds the table (data version 3)', n == '3,0', n)
+n = php("$p = get_option('cls_products'); $p['notebook']['unlicensed'] = 'nothing'; $p['later']['unlicensed'] = 'notify'; update_option('cls_products', $p); update_option('cls_data_version', 2); cls_upgrade(); $p = get_option('cls_products'); echo $p['notebook']['unlicensed'] . ',' . $p['later']['unlicensed'] . ',' . cls_clean_unlicensed('');")
+check('updating from 1.4.0: products set to Nothing now work without a license (others kept); the default is Can update', n == 'update,notify,update', n)
 set_product(unlicensed='nothing')
 
 # ---- Plans: what a license includes ----

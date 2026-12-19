@@ -16,7 +16,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 
 ## 1. What a license does
 
-A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. A site with a valid license gets one-click updates in WordPress; a site without one still sees that a new version exists, with a note on how to get a key.
+A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. By default (*Sites without a license: Can update*) every site gets one-click updates, licensed or not, and is counted under Licenses > Installations; a product can instead keep updates for licensed sites only.
 
 Each license has:
 
@@ -90,7 +90,7 @@ Licenses > Settings > Products has one row per plugin. The empty last row adds o
 | **Buy page** | Where to buy. The sign-up page links to it once free licenses are no longer offered. |
 | **Updates from** | *GitHub releases* (default): the plugin finds the newest release of *GitHub repo* and downloads it from GitHub. *Another host*: the same from the *latest.json address*. *This server*: a one-hour link on this server (for zips that must stay private). See section 7. |
 | **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
-| **Sites without a license** | *Nothing* (default), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Can update* (like a free plugin). |
+| **Sites without a license** | *Can update* (default: like a free plugin; the sites are still counted under Installations), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Nothing*. |
 | **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): *Sites running a beta* (default), *Every site*, *No one*. |
 
 Common set-ups:
