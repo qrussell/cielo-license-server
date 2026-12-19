@@ -1,6 +1,6 @@
 # Cielo License Server
 
-A WordPress plugin for cielocloud.org that sells and checks license keys for Cielo Cloud's own plugins. GitLab `lab/cielo-license-server` is the main repository; its push mirror copies `main` and `v*` tags to GitHub `qrussell/cielo-license-server`, whose releases the plugin updates itself from (see [docs/RELEASING.md](docs/RELEASING.md)).
+A WordPress plugin that gives out and checks license keys, and delivers updates, for the WordPress plugins you make. Built for and used by Cielo Cloud's own plugins. GitLab `lab/cielo-license-server` is the main repository; its push mirror copies `main` and `v*` tags to GitHub `qrussell/cielo-license-server`, whose releases the plugin updates itself from (see [docs/RELEASING.md](docs/RELEASING.md)).
 
 - **Free licenses by email**: `[cielo_license_signup product="slug"]` creates a subscriber account (with a choose-password email) and emails the key. One free license per person and product; open only between the product's "Free from" and "Free until" dates. An unticked box records news consent with its text and time.
 - **Paid licenses from WooCommerce**: a paid order for the product's WooCommerce product id gives a license; a buyer whose license has ended keeps the same key (renewal); otherwise each order makes a new license. Works with WooCommerce order tables (HPOS).
@@ -9,7 +9,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **Updates**: the client's `update` call gets the latest GitHub release version and a one-hour signed download link.
 - **Ending support** (per product, "Support ends" in Settings): the date must be at least 365 days away when set or moved earlier. Saving it emails every license holder once (WP-Cron, 50 at a time), shows it on My licenses and in license emails, and sends `updates_end` + `notice` to client plugins. After that day licenses still verify but get no downloads.
 - **Full access (allow list)**: Licenses > Settings lists domains that get a product in full without a license (works fully and can update, whatever the product's settings say): `domain` for every product, `domain slug` for one, `*.example.com` for a domain and every name under it.
-- **The server's own license**: on Cielo Cloud's store (`licenses.cielocloud.org`, `cielocloud.org`) the server never needs one. Anywhere else the `cielo-license-server` product on cielocloud.org decides: with *Features without a license: Need a license*, a store without a valid license makes no new licenses (existing ones keep working) until one is added on its License page.
+- **The server's own license**: the server checks for its own updates with Cielo Cloud's store, which decides its terms: with *Features without a license: Need a license*, a store without a valid license makes no new licenses (existing ones keep working) until one is added on its License page.
 - **Local and test sites** (localhost, .local, .test, .example, IP addresses) never use up the one site.
 - **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
 - **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.
@@ -23,32 +23,30 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - [sdk/](sdk/README.md): the SDK for client plugins (two lines of code; handed out with the product's settings on Licenses > Integrate).
 - [examples/license-client/](examples/license-client/): a drop-in client class (License box + WordPress updates) to copy into a plugin.
 - [docs/API.md](docs/API.md): the client API.
-- [docs/DESIGN.md](docs/DESIGN.md): how it should work, with Quentin's decisions.
 - [docs/index.html](docs/index.html): the product website for GitHub Pages (`docs/` on `main`), with screenshots in `docs/assets/`.
 
-## Setting it up on cielocloud.org
+## Setting it up
 
-**Licenses > Setup** in wp-admin walks through these steps with a done / to do mark on each, shows the public key with a Copy button, and has the backup buttons.
+**Licenses > Setup** in wp-admin walks through these steps with a done / to do mark on each, shows the public key with a Copy button, and has the backup buttons. The values below are examples: a store at `shop.example.com` with a plugin called Acme Widgets.
 
-1. Install and activate the plugin (zip the `cielo-license-server` folder).
-2. Licenses > Settings, one product row each. Professional Notebook (Quentin, 2026-12-17): early adopters who claim a free key during 2027 get lifetime updates; from 2028 a key is $59 with lifetime updates.
+1. Install and activate the plugin (the release zip from GitHub, or zip the `cielo-license-server` folder).
+2. Licenses > Settings, one product row per plugin (or paste the plugin's GitHub link under *Set up a product from GitHub*). For example, free keys during a launch window, then a paid yearly plan:
 
    | Slug | Name | GitHub repo | WooCommerce product id | Free from | Free until | Free updates end | Paid updates end | Sites | Buy page |
    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-   | `professional-notebook` | Professional Notebook | `qrussell/professional-notebook` | (the $59 lifetime product, from 2028) | 2027-01-01 | 2027-12-31 | (blank = lifetime) | (blank = lifetime) | 1 | (the product page, from 2028) |
-   | `cielo-product-fields` | Cielo Product Fields | | 123 (as in 1.0.2) | | | | `+1 year` | 1 | |
+   | `acme-widgets` | Acme Widgets | `example/acme-widgets` | (your paid product) | 2030-01-01 | 2030-06-30 | (blank = lifetime) | `+1 year` | 1 | `https://shop.example.com/acme-widgets/` |
 
-3. Settings > Plans: free 2027 Professional Notebook licenses include templates (Quentin, 2026-12-18). Add the row product `professional-notebook`, plan slug `free`, name Free (2027), term blank, includes `updates, templates`. Add rows for yearly, template-only or add-on plans as their WooCommerce products are made.
-4. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice (Quentin, 2026-12-17); it appears on the sign-up form, product pages, receipts, license emails and My licenses.
-5. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. Make a page with `[cielo_license_signup product="professional-notebook"]` at `https://cielocloud.org/professional-notebook/license/` (the link inside Professional Notebook).
+3. Settings > Plans: every product has a `free` and a `paid` plan with updates only. Add rows to change them or to sell more, for example plan slug `free`, term blank, includes `updates, templates`, or a `yearly` plan with its own WooCommerce product.
+4. Check **License terms** in Settings. The default says lifetime updates last as long as the store offers them and that it may stop support or updates at its sole discretion, with at least one year's notice; it appears on the sign-up form, product pages, receipts, license emails and My licenses.
+5. Make a page **My licenses** with `[cielo_my_licenses]` and enter its address in Settings. To offer free keys from your site too, make a page with `[cielo_license_signup product="acme-widgets"]`.
 6. Make sure the site sends email (Setup > Send a test email).
-7. Point `licenses.cielocloud.org` at the same site (DNS and the web server's site aliases), enter `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/` as **License API address**, and press **Check the address** on the Setup page.
-8. Copy the **public key** (Setup page, Copy button) into each client plugin before it ships licensing.
+7. Optional: give the API its own address, such as `licenses.example.com` pointed at the same site, enter `https://licenses.example.com/wp-json/cielo-licenses/v1/` as **License API address**, and press **Check the address** on the Setup page.
+8. Copy the **public key** (Setup page, Copy button) into each client plugin before it ships licensing, or download the product's `cielo-license.json` from Licenses > Integrate, which already holds it.
 9. **Back up the signing key** (Setup > Download the signing key): the file holds a `define( 'CLS_SIGNING_SECRET', ... );` line to keep offline or to paste into wp-config.php. Without it, a restored or moved site makes a new key and every shipped client refuses its answers. **Download all licenses** saves every license, site and setting as JSON (no secret) for a separate backup; keep normal database backups too.
-10. Under **Client plugins**: Product for older clients = Cielo Product Fields (set on upgrade); Visitor address from = `CF-Connecting-IP` if cielocloud.org is behind Cloudflare, else the connection; GitHub token optional. If behind Cloudflare, add the rate limiting rule described on the Setup page (a follow-up after install, Quentin 2026-12-17). The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
+10. Under **Client plugins**: Product for older clients (1.0.x clients that send no product); Visitor address from = `CF-Connecting-IP` if the store is behind Cloudflare, else the connection; GitHub token optional. If behind Cloudflare, add the rate limiting rule described on the Setup page. The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
 11. Test from a scratch site (sign up, activate, update), then release the client plugins.
 
-Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the old `verify` call still works for Cielo Product Fields. Licenses from 1.0.2 have no site limit; set "Sites at a time" on one to limit it.
+Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the old `verify` call still works for 1.0.x clients. Licenses from 1.0.2 have no site limit; set "Sites at a time" on one to limit it.
 
 ## Tests
 

@@ -1301,8 +1301,8 @@ function cls_upgrade() {
 	}
 	if ( $from < 3 ) {
 		cls_create_tables(); // 1.4.1: sites without a license are counted.
-		// 1.4.1: every product works without a license by default (Quentin,
-		// 2026-12-19: no paid licenses before 2028, installs are counted).
+		// 1.4.1: every product works without a license by default, and
+		// installs are counted.
 		$saved = get_option( 'cls_products', array() );
 		if ( is_array( $saved ) && $saved ) {
 			foreach ( $saved as $slug => $product ) {
