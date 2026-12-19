@@ -67,3 +67,5 @@ Built so it can be sold to other plugin makers without a rewrite; see the plan d
 ## License
 
 Cielo License Server is free software, released under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later), the same license as WordPress. The full text is in [LICENSE](LICENSE).
+
+The GPL covers the code, not the Cielo names and logos: a changed copy you share needs its own name and branding. See [TRADEMARKS.md](TRADEMARKS.md).
