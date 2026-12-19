@@ -1,9 +1,9 @@
 # Client API
 
-Base: the store's **License API address** (Licenses > Settings), such as `https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
+Base: the store's **License API address** (Licenses > Settings), such as `https://licenses.example.com/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 
 ```json
-{ "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "professional-notebook", "version": "1.0.0" }
+{ "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "acme-widgets", "version": "1.0.0" }
 ```
 
 `domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, 60 in 10 minutes for one site or one key, or 30 unknown keys in an hour from one address). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
@@ -37,7 +37,7 @@ Once the store has announced the end of support for a product (at least a year a
 
 An end date counts through that day (UTC). After it the client plugin keeps working; only downloads stop.
 
-**Older clients** (1.0.x, such as Cielo Product Fields) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set to `cielo-product-fields` when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
+**Older clients** (1.0.x) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
 
@@ -146,7 +146,7 @@ cls-sig-v2
 
 `GET public-key` gives `{ alg, kid, public_key }` (base64). Build the public key into the client; never fetch it at run time. `update` adds `package_sha256` (the zip's SHA-256, from GitHub's asset digest) when it is known.
 
-## Rules for client plugins (Quentin, 2026-12-17)
+## Rules for client plugins
 
 1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
 2. **Signatures:** check `signature` with the built-in public key (or keys, by `kid`, so a key can be replaced in a later release). Refuse an answer that is unsigned, wrongly signed, for another `site`, or more than 24 hours from the site's clock. Treat a refused answer like an unreachable server.

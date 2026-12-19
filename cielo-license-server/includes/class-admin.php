@@ -499,7 +499,7 @@ class CLS_Admin {
 				</table>
 				<h2 id="cls-allow"><?php esc_html_e( 'Full access (allow list)', 'cielo-license-server' ); ?></h2>
 				<p><?php esc_html_e( 'Sites listed here get a product in full without any license: it works fully and can update, whatever the product\'s settings say. One per line: a domain for every product, or a domain and a product slug. *.example.com covers example.com and every name under it.', 'cielo-license-server' ); ?></p>
-				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com professional-notebook\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
+				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com acme-widgets\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
 				<h2><?php esc_html_e( 'Store', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>

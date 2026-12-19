@@ -117,7 +117,7 @@ Common set-ups:
 
 | You want | Settings |
 | --- | --- |
-| Free for early adopters during 2027, then $59 with lifetime updates | Free from `2027-01-01`, Free until `2027-12-31`, both *updates end* blank, WooCommerce product id of the $59 product, Buy page set |
+| Free during a launch window, then paid with lifetime updates | Free from `2030-01-01`, Free until `2030-06-30`, both *updates end* blank, WooCommerce product id of the paid product, Buy page set |
 | Paid only, one year of updates, renew to continue | Free from blank, Paid updates end `+1 year`, WooCommerce product id |
 | Free forever, but you want to know who uses it | Free from today, Free until blank, Free updates end blank |
 | Agency licence for 5 sites | A plan with Sites 5 and its own WooCommerce product, or give it by hand with *Sites at a time* 5 |
@@ -152,11 +152,11 @@ A license follows its plan: change a plan's *Includes* and every license on it c
 
 ### Free sign-up
 
-The page with `[cielo_license_signup product="acme-widgets"]` shows a form: email, optional name, the unticked news box, the terms. On submit the server:
+The page with `[cielo_license_signup product="acme-widgets"]` shows a form: email, the unticked news box, the terms. On submit the server:
 
-- makes a subscriber account if the email is new (with a "choose a password" email),
-- makes one free license per person and plugin (signing up again resends the same key),
-- emails the key and always answers "check your email", so the form never reveals who has an account.
+- makes no account: the license keeps only the email (and the news choice, if ticked),
+- makes one free license per email and plugin (signing up again resends the same key),
+- emails the key and always answers "check your email", so the form never reveals who already has a license.
 
 Limits: 5 sign-ups an hour per address and 3 a day per email; a hidden honeypot field stops simple bots. Outside the free window the form says when it opens, or that it is closed with a link to the Buy page.
 
@@ -166,7 +166,7 @@ With the drop-in client (1.3.0 and later) the License box has a **Get license** 
 
 1. The site owner checks the email (the site's admin email is filled in) and clicks **Get license**. The plugin sends the email and the site's address to the store.
 2. The store emails a link to that address. Opening it shows a **Confirm** button (a page, not an action, so mail scanners that open links confirm nothing). The link works once, for 24 hours.
-3. On Confirm the store makes the account and the free license the same way as the sign-up form (one per person and plugin; the same email again gets the same key) and emails the key for the record.
+3. On Confirm the store makes the free license the same way as the sign-up form, with no account (one per email and plugin; the same email again gets the same key) and emails the key for the record.
 4. The License box checks every few seconds and activates the key by itself with the usual signed `activate` call.
 
 Rules: the free window must be open; the sign-up form's limits apply (5 an hour per address, 3 a day per email) plus 5 a day per site; **one free license per site**: a site that already holds a free license for the plugin under another email is refused until it is deactivated or freed under My licenses (local and test sites excepted).
@@ -277,7 +277,7 @@ It shows the status, **Get license** and **Buy a license** as the store offers t
 
 **The store decides what the box offers.** Every signed answer, including the keyless update check from sites without a license, says what the product offers right now: **Get license** while its free window (Free from / Free until) is open, **Buy a license** when one of its plans is sold through WooCommerce (or a link to its *Buy page* otherwise), and what sites without a license get (*Sites without a license*; with *Can update* the box says a license is optional). **Features without a license** decides what the plugin itself does: *Work fully* (the default; licenses are optional) or *Need a license* (the plugin's licensed features, checked with `$acme_license->features_unlocked()`, or `features_unlocked( 'addons' )` for what a plan must include, need a valid license). A copy that has never heard from the store always works fully. Change those in Licenses > Settings and every installed copy follows at its next check (about every 12 hours), with no plugin release. `free_button` and `buy_button` are only used until the plugin has heard from a store that sends offers.
 
-**Full access (allow list).** Licenses > Settings > *Full access* lists sites that get a product in full without any license: their answers say *Work fully* and *Can update*, whatever the product row says. One line each: `partner.example.com` (every product), `staging.example.com professional-notebook` (one product), or `*.agency.example` (that domain and every name under it). Lines starting with `#` are notes. A site using a license still gets that license's answers.
+**Full access (allow list).** Licenses > Settings > *Full access* lists sites that get a product in full without any license: their answers say *Work fully* and *Can update*, whatever the product row says. One line each: `partner.example.com` (every product), `staging.example.com acme-widgets` (one product), or `*.agency.example` (that domain and every name under it). Lines starting with `#` are notes. A site using a license still gets that license's answers.
 
 To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates". For features that should need a license, gate them with `$acme_license->features_unlocked()`: true until the store's product is set to *Features without a license: Need a license*, so a plugin can ship free now and turn paid later from the store alone.
 
@@ -403,4 +403,3 @@ What the License box shows, why, and what to do:
 - **Filters:** `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
 - **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.
-- **Design and decisions:** [DESIGN.md](DESIGN.md).
