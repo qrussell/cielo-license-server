@@ -24,7 +24,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - [examples/license-client/](examples/license-client/): a drop-in client class (License box + WordPress updates) to copy into a plugin.
 - [docs/API.md](docs/API.md): the client API.
 - [docs/DESIGN.md](docs/DESIGN.md): how it should work, with Quentin's decisions.
-- [docs/index.html](docs/index.html): product website draft (not published; open the file in a browser).
+- [docs/index.html](docs/index.html): the product website for GitHub Pages (`docs/` on `main`), with screenshots in `docs/assets/`.
 
 ## Setting it up on cielocloud.org
 
@@ -66,3 +66,9 @@ Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every 
 ## Becoming a product later
 
 Built so it can be sold to other plugin makers without a rewrite; see the plan doc linked from the merge request.
+
+## License
+
+Cielo License Server is free software, released under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later), the same license as WordPress. The full text is in [LICENSE](LICENSE).
+
+The GPL covers the code, not the Cielo names and logos: a changed copy you share needs its own name and branding. See [TRADEMARKS.md](TRADEMARKS.md).
