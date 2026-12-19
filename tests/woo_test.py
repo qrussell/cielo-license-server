@@ -30,7 +30,7 @@ if php("echo class_exists('WooCommerce') ? 'yes' : 'no';") != 'yes':
 php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
 
 PID = php("""$p = new WC_Product_Simple(); $p->set_name('Pro license'); $p->set_regular_price('59'); $p->set_virtual(true); $p->save();
-$s = get_option('cls_products'); $s['pro'] = array('name'=>'Pro','repo'=>'acme/notebook','woo_product_id'=>$p->get_id(),'free_from'=>'','free_until'=>'','free_expires'=>'','paid_expires'=>'','max_domains'=>1); update_option('cls_products', $s);
+$s = get_option('cls_products'); $s['pro'] = array('name'=>'Pro','repo'=>'acme/notebook','unlicensed'=>'nothing','woo_product_id'=>$p->get_id(),'free_from'=>'','free_until'=>'','free_expires'=>'','paid_expires'=>'','max_domains'=>1); update_option('cls_products', $s);
 echo $p->get_id();""")
 check('HPOS (order tables) is on, as on new WooCommerce sites', php("echo \\Automattic\\WooCommerce\\Utilities\\OrderUtil::custom_orders_table_usage_is_enabled() ? 'yes' : 'no';") == 'yes', '')
 

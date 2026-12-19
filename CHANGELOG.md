@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **An ended license no longer loses updates that sites without a license get.** With *Sites without a license: Can update* (the default since 1.4.1), a site whose license had ended, been revoked, was not active on that site, or whose plan leaves out updates got no update at all, while a site with no license got it. Those sites now get the same update as a site without a license. With *See new versions* or *Nothing*, nothing changes.
+- **Drop-in client and SDK (1.1.1):** install any update the server's signed answer gives (it already decides which sites may update), and say "This license has ended. The plugin keeps working and still gets updates." when that is the case. Plugins should ship the new copy; older copies still get updates without a license, but not with an ended one.
+
 ## 1.4.1 (2026-12-19)
 
 Licenses are optional by default: every site can update, and sites without a license are still counted as installations.

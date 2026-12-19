@@ -742,7 +742,10 @@ class Cielo_License_Client {
 			'sha256'  => '',
 		);
 		$package = isset( $data['package'] ) ? (string) $data['package'] : '';
-		$may     = '' !== $package && ( ( 'valid' === $data['status'] && $this->answer_includes( $data, 'updates' ) ) || 'no_license' === $data['status'] );
+		// The server signs a package only for a site that may use it: a license that
+		// includes updates, or any site when the store lets sites without a license
+		// update (then also an ended license, or a plan without updates).
+		$may     = '' !== $package;
 		if ( $may && preg_match( '/^(github|url):/', $package ) ) {
 			$found = $this->source_release( $package, $fresh );
 			if ( $found && ( '' === $release['version'] || version_compare( $found['version'], $release['version'], '>=' ) ) ) {
@@ -1030,6 +1033,9 @@ class Cielo_License_Client {
 			case 'staging_limit':
 				return __( 'This license already has 3 staging copies running. Wait for one to end, or deactivate it there.', 'cielo-license-client' );
 			case 'expired':
+				if ( 'update' === $this->offers()['unlicensed'] ) {
+					return __( 'This license has ended. The plugin keeps working and still gets updates.', 'cielo-license-client' );
+				}
 				return __( 'This license has ended. The plugin keeps working; updates need a renewed license.', 'cielo-license-client' );
 			case 'revoked':
 				return __( 'This license has been turned off. Please contact the store.', 'cielo-license-client' );

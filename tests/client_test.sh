@@ -132,6 +132,17 @@ switch ( getenv( 'STEP' ) ) {
 		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
 		ok( 'github: a plan without updates is not pointed at GitHub and gets no download', $u && '' === $u->package && is_wp_error( $r ), array( $u, $r ) );
 		delete_post_meta( $id, '_license_includes' );
+		// "Can update": an ended license is never worse off than no license.
+		$set_product( array( 'unlicensed' => 'update' ) );
+		update_post_meta( $id, '_license_expires', '2020-01-01' ); $no_cache();
+		$u = $item();
+		$file = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'github, "Can update": an ended license still gets the update and downloads it', $u && '2.0.0' === $u->new_version && '' !== $u->package && is_string( $file ) && 'expired' === $c->get()['status'], array( $u, $file, $c->get() ) );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'github, "Can update": the box says an ended license still gets updates', false !== strpos( $box, 'still gets updates' ), $box );
+		delete_post_meta( $id, '_license_expires' ); update_post_meta( $id, '_license_status', 'active' );
+		$set_product( array( 'unlicensed' => 'nothing' ) ); $no_cache();
+		$c->check( true );
 		break;
 	case 'from-host':
 		getenv( 'BAD_SHA' ) ? update_option( 'cls_test_bad_sha', 1 ) : delete_option( 'cls_test_bad_sha' );
