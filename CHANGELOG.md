@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (unreleased)
+## 1.4.1 (2026-12-19)
 
 Licenses are optional by default: every site can update, and sites without a license are still counted as installations.
 
