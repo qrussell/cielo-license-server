@@ -67,6 +67,7 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.premium_features` | **Planned (phase B)** | The feature keys the product gates (section 5). |
 | `client.premium_off` | **Planned (phase B)** | One sentence: what "premium features off" means for this product. |
 | `client.local_mode` | **Planned (phase B)** | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). |
+| `client.closed_off` | **Planned (phase C)** | Only for a product with no free use: one sentence, what *unusable* means under the closing protocol (section 8a). |
 | everything else (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
 Example of the planned `client` block:
@@ -156,6 +157,7 @@ Every product **must** say, in its own docs before its first release with a prem
 | Trial or license ended | Store: *Functionality after the end date* | Full; updates follow *Updates after the end date* | **Now**: full, no updates unless *Sites without a license* allows them (MR !19, open). Per-product choice: **Planned (phase C)** |
 | License revoked (refund, chargeback) | Store | Same as no license | **Now** |
 | Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Planned (phase B)** |
+| Closing announced and in effect | Store: `closing` instruction (section 8a) | `usable` until the store says otherwise | **Planned (phase C)** |
 | Public site that never reached the store, after 7 days | Store default carried in the SDK | No-license behaviour | **Planned (phase C)** |
 
 "Stops working" **must never** be a product's default, and a product **must not** switch off core features in any state.
@@ -177,7 +179,25 @@ The SDK does all of this; a product **must not** work around it.
 | Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Planned (phase C)** |
 | Never reached, after 7 days, public site | No-license behaviour; applies the store's answer as soon as one arrives | **Planned (phase C)** |
 | Never reached, local mode | `client.local_mode`; no notices | **Planned (phase B)** |
-| Store closes for good | Licensed sites keep their last signed state indefinitely | **Now** |
+| Store closes, or the product is retired | The closing protocol (section 8a) | **Planned (phase C)** |
+
+## 8a. Closing protocol
+
+Before a store closes, or a product is retired, the store tells every installed copy what state to stay in, so no site is left guessing while it can't reach the store (Quentin, 2026-12-19). **Planned (phase C)**; the SDK does all of it, a product only declares its locked-off behaviour.
+
+1. **The store announces it.** A product setting (or a store-wide one for every product) sends a signed `closing` instruction in every answer: the **effective date**, the **locked state** (`usable` or `unusable`) and a notice for the site owner.
+2. **Before the effective date** the plugin keeps working as usual and the License box shows the notice and the date.
+3. **From the effective date** the plugin is locked in that state:
+   - `usable`: every feature works, with or without a license; no license checks, no notices beyond the closing notice.
+   - `unusable`: the product's locked-off behaviour (`client.premium_off`, or for a licensed-only product what it declares in `client.closed_off`). Data stays readable, exportable and deletable, as in section 5.
+4. **The lock holds until the store speaks again.** The plugin keeps asking at its normal interval. Outages, missing answers and expired signatures don't change the locked state. Only a new signed answer from the store that changes the product's configuration lifts or changes it.
+5. **No new updates** are offered once locked, unless that new signed answer says so.
+
+Rules for products:
+
+- **Must not** override, shorten or work around a received `closing` instruction. **Planned (phase C)**
+- **Must** declare its locked-off behaviour before its first release with a premium feature (section 7). **Planned (phase C)**
+
 
 ## 9. Updates and releases
 
@@ -245,7 +265,7 @@ A product is integrated when it passes the checklist below before **every** rele
 | 2 | Describe the product in `cielo-license.json` | 3 | Now (`premium_features`, `premium_off`, `local_mode`: planned) |
 | 3 | Ask the SDK before every premium feature | 5 | Now (`cielo_license_allowed()`: planned) |
 | 4 | Declare a behaviour for each no-license state | 7 | Now |
-| 5 | Never block a page on the server | 8 | Now |
+| 5 | Never block a page on the server; honour the closing protocol | 8, 8a | Now (closing protocol: planned) |
 | 6 | Show the SDK's License box | 6 | Now |
 | 7 | Send the system report only through the SDK | 10 | Planned (phase D) |
 | 8 | Install updates only from the signed package | 9 | Now |
