@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cielo License Server – License keys and updates for the WordPress plugins you make</title>
-<meta name="description" content="A WordPress plugin that gives out license keys for your own plugins: free keys by email, paid keys from WooCommerce, one site at a time, a My licenses page, and one-click updates from your GitHub releases.">
-<!-- Draft, not published (Quentin, 2026-12-17). When a domain is chosen add: docs/CNAME, <link rel="canonical">, og:url and an absolute og:image (1200x630) on that domain. -->
+<meta name="description" content="A free, GPL WordPress plugin that runs licensing and updates for the plugins you make: one-click free keys, paid keys from WooCommerce, an SDK you add in two lines, signed answers, and a count of every active install, licensed or not.">
+<!-- When the domain is chosen add: docs/CNAME, <link rel="canonical">, og:url and an absolute og:image (docs/assets/og.png, 1200x630) on that domain. -->
 <meta property="og:title" content="Cielo License Server">
 <meta property="og:description" content="License keys and one-click updates for the WordPress plugins you make.">
 <meta property="og:type" content="website">
@@ -221,6 +221,47 @@ main [hidden]{display:none!important}
 .lk-faq summary{cursor:pointer;padding:15px 0;font-weight:600;font-family:var(--lk-head);font-size:17px;color:var(--lk-ink)}
 .lk-faq details p{margin:0 0 16px;color:var(--lk-muted)!important}
 
+/* Screens tour */
+.lk-tour{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:start}
+.lk-tour>*{min-width:0}
+.lk-tabs{display:none}
+html.lk-js .lk-tabs{display:flex;flex-direction:column;gap:6px;position:sticky;top:84px}
+.lk-tabs button{text-align:left;display:grid;grid-template-columns:28px 1fr;gap:2px 10px;align-items:start;width:100%;padding:10px 12px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--lk-ink);font:600 15px var(--lk-body);cursor:pointer}
+.lk-tabs button span{font:500 12px var(--lk-mono);color:var(--lk-accent);padding-top:3px}
+.lk-tabs button small{grid-column:2;color:var(--lk-muted);font-weight:400;font-size:12.5px;line-height:1.35}
+.lk-tabs button:hover{background:var(--lk-card)}
+.lk-tabs button[aria-selected="true"]{background:var(--lk-card);border-color:var(--lk-line);box-shadow:var(--lk-shadow),inset 3px 0 0 var(--lk-accent)}
+.lk-panels{display:grid;gap:40px}
+html.lk-js .lk-panels{display:block}
+.lk-panel h3{font-size:22px;margin:0 0 6px}
+.lk-panel>p{color:var(--lk-muted)!important;margin:0 0 16px;max-width:52em}
+.lk-shot{margin:0 0 14px;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;overflow:hidden;box-shadow:var(--lk-shadow)}
+.lk-shot .lk-wpbar{border-bottom:1px solid var(--lk-line)}
+.lk-shot button{display:block;width:100%;padding:0;border:0;background:#f0f0f1;cursor:zoom-in}
+.lk-shot img{display:block;width:100%;height:auto}
+.lk-shot figcaption{padding:10px 14px;font-size:13.5px;color:var(--lk-muted);border-top:1px solid var(--lk-line)}
+.lk-shot-pad{padding:18px;background:#f0f0f1}
+.lk-shot-pad img{border:1px solid #dcdcde;border-radius:4px}
+.lk-shot-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lk-shot-row>*{min-width:0}
+.lk-points{margin:0;padding:0 0 0 18px;color:var(--lk-ink)}
+.lk-points li{margin:0 0 6px}
+.lk-lightbox{border:0;padding:0;background:transparent;max-width:min(1440px,96vw);max-height:94vh;overflow:auto}
+.lk-lightbox::backdrop{background:rgba(5,12,12,.82)}
+.lk-lightbox img{display:block;max-width:100%;height:auto;border-radius:8px}
+.lk-lightbox button{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:#eef3ee;color:#0d1f1f;font:700 20px/1 var(--lk-body);cursor:pointer}
+.lk-tour-note{font-size:13px;color:var(--lk-muted)!important;margin:18px 0 0}
+
+/* License */
+.lk-gpl{display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:start}
+.lk-gpl>*{min-width:0}
+.lk-gpl .lk-stub h3{margin:10px 0 6px;font-size:24px}
+.lk-gpl .lk-stub p{margin:0 0 14px;color:var(--lk-muted)!important}
+.lk-yes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lk-yes>div{min-width:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px;padding:16px 18px;box-shadow:var(--lk-shadow)}
+.lk-yes h3{font-size:16px;margin:0 0 4px}
+.lk-yes p{margin:0;font-size:14.5px;color:var(--lk-muted)!important}
+
 /* Status / get */
 .lk-get{display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:center}
 .lk-get>*{min-width:0}
@@ -231,12 +272,15 @@ main [hidden]{display:none!important}
 .lk-foot p{margin:0;color:var(--lk-muted)}
 
 @media (max-width:960px){
-  .lk-hero-grid,.lk-demo,.lk-dev,.lk-two,.lk-get{grid-template-columns:1fr}
+  .lk-hero-grid,.lk-demo,.lk-dev,.lk-two,.lk-get,.lk-tour,.lk-gpl{grid-template-columns:1fr}
+  html.lk-js .lk-tabs{position:static;flex-direction:row;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+  html.lk-js .lk-tabs button{flex:none;width:auto;grid-template-columns:auto;white-space:nowrap}
+  .lk-tabs button small,.lk-tabs button span{display:none}
   .lk-rail{grid-template-columns:1fr}
   .lk-rail>li+li{border-left:0;margin-top:36px}
 }
 @media (max-width:640px){
-  .lk-ledger{grid-template-columns:1fr}
+  .lk-ledger,.lk-yes,.lk-shot-row{grid-template-columns:1fr}
   .lk-wrap{padding:0 16px}
   .site-header{padding:10px 16px}
   .hero{padding:44px 0 36px}
@@ -262,11 +306,13 @@ main [hidden]{display:none!important}
   </a>
   <nav id="site-nav" aria-label="Sections">
     <a href="#how">How it works</a>
+    <a href="#screens">Screens</a>
     <a href="#demo">Try it</a>
     <a href="#features">Features</a>
     <a href="#developers">For developers</a>
     <a href="#requirements">Requirements</a>
     <a href="#faq">FAQ</a>
+    <a href="#license">License</a>
   </nav>
   <div class="lk-actions">
     <button type="button" class="lk-icon-btn lk-theme" aria-label="Theme: Auto">
@@ -274,6 +320,7 @@ main [hidden]{display:none!important}
       <svg class="lk-i lk-i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <svg class="lk-i lk-i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="currentColor"/></svg>
     </button>
+    <a class="lk-icon-btn" href="https://github.com/qrussell/cielo-license-server" target="_top" aria-label="Cielo License Server on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg></a>
     <button type="button" class="lk-icon-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
       <svg class="lk-burger" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <svg class="lk-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -287,16 +334,17 @@ main [hidden]{display:none!important}
       <div>
         <p class="lk-eyebrow">WordPress plugin · for plugin makers</p>
         <h1>Cielo License Server</h1>
-        <p class="lk-tagline">License keys and one-click updates for the WordPress plugins you make. Free keys by email, paid keys from WooCommerce, one site at a time, on your own WordPress site.</p>
+        <p class="lk-tagline">Licensing and updates for the WordPress plugins you make, run from your own WordPress site. One-click free keys, paid keys from WooCommerce, an SDK you add in two lines, and a count of every active install, licensed or not.</p>
         <div class="lk-cta">
-          <a class="lk-btn lk-btn-primary" href="#demo">Try the License box</a>
-          <a class="lk-btn" href="#developers">Add it to your plugin</a>
+          <a class="lk-btn lk-btn-primary" href="#screens">See the screens</a>
+          <a class="lk-btn" href="https://github.com/qrussell/cielo-license-server/releases/latest" target="_top">Download</a>
         </div>
         <ul class="lk-facts">
           <li>Version <b class="js-version">1.4.1</b></li>
           <li>WordPress <b>6.2+</b></li>
           <li>PHP <b>7.4+</b></li>
           <li>WooCommerce <b>optional</b></li>
+          <li>License <b>GPL-2.0-or-later</b></li>
         </ul>
       </div>
       <div class="lk-hero-art" aria-label="Example license">
@@ -305,14 +353,14 @@ main [hidden]{display:none!important}
           <div class="lk-key">CIELO-7QH2KX9MWP4TZ8RBN3VD</div>
           <div class="lk-perf"></div>
           <dl class="lk-kv">
-            <dt>Plugin</dt><dd>Acme Widgets</dd>
+            <dt>Plugin</dt><dd>Task Board</dd>
             <dt>Owner</dt><dd>pat@example.com</dd>
-            <dt>Site</dt><dd>shop.example.net · 1 of 1</dd>
+            <dt>Site</dt><dd>pat-plans.example.com · 1 of 1</dd>
             <dt>Updates</dt><dd>Lifetime</dd>
           </dl>
         </div>
         <div class="lk-stub">
-          <p class="lk-flow">POST /update → <b>"valid"</b> · new_version <b>1.1.0</b> · package: one-hour signed link</p>
+          <p class="lk-flow">POST /update → <b>"valid"</b> · new_version <b>1.6.0</b> · package: <b>github:example/task-board</b> · signed ed25519</p>
         </div>
       </div>
     </div>
@@ -321,24 +369,87 @@ main [hidden]{display:none!important}
   <section id="how" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">HOW IT WORKS</p>
-      <h2>A license brings updates. Nothing else.</h2>
-      <p class="lk-lead">Your plugin keeps working fully without a license and after one ends. A licensed site gets your new versions in Dashboard › Updates like any other plugin; an unlicensed site sees the update with a note on where to get a key.</p>
+      <h2>Your store decides. The plugin follows.</h2>
+      <p class="lk-lead">A plugin never decides for itself what a license is worth: it asks your store and follows the signed answer. By default a license is optional: sites without one work fully, get updates and are still counted. Per plugin you can instead keep updates (or licensed features) for licensed sites, from your own Settings page, with no plugin release.</p>
       <ol class="lk-rail lk-reveal">
-        <li><h3>Set up your store</h3><p>Install the plugin on your WordPress site and add one row per plugin you sell: free window, price, how long updates last, sites per license.</p></li>
-        <li><h3>Customers get keys</h3><p>From a free sign-up form, from a WooCommerce order, or from you by hand. Each key belongs to one email and works on one site at a time.</p></li>
-        <li><h3>You publish a release</h3><p>Tag a GitHub release with your zip. Licensed sites get a signed, one-hour download link at their next update check.</p></li>
+        <li><h3>Set up your store</h3><p>Install it on your WordPress site, follow the eleven Setup steps, and add one row per plugin: free window, plans, sites per license, where updates come from. Or paste a GitHub repo and it fills the row in.</p></li>
+        <li><h3>Add it to your plugin</h3><p>Download the SDK and a ready-made cielo-license.json from Licenses › Integrate, then add two lines to your main plugin file. Your plugin gets a License page and updates in Dashboard › Updates.</p></li>
+        <li><h3>Release and watch</h3><p>Tag a GitHub release. Sites get it at their next check, twice a day. Installations shows how many sites run each version, with or without a license.</p></li>
       </ol>
     </div>
   </section>
 
-  <section id="demo" class="lk-sec">
+  <section id="screens" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">SCREENS</p>
+      <h2>A tour of the real thing</h2>
+      <p class="lk-lead">Screenshots of version <span class="js-version">1.4.1</span> on a test store with made-up customers and plugins (Task Board, Recipe Box, Project Docs). Select a screenshot to see it full size.</p>
+      <div class="lk-tour">
+        <div class="lk-tabs" role="tablist" aria-label="Screens" aria-orientation="vertical">
+          <button type="button" role="tab" id="lk-tab-setup" aria-controls="lk-p-setup" aria-selected="true"><span>01</span>Setup<small>Eleven go-live steps</small></button>
+          <button type="button" role="tab" id="lk-tab-licenses" aria-controls="lk-p-licenses" aria-selected="false" tabindex="-1"><span>02</span>Licenses<small>Every key at a glance</small></button>
+          <button type="button" role="tab" id="lk-tab-license" aria-controls="lk-p-license" aria-selected="false" tabindex="-1"><span>03</span>A license<small>Plan, sites and history</small></button>
+          <button type="button" role="tab" id="lk-tab-installs" aria-controls="lk-p-installs" aria-selected="false" tabindex="-1"><span>04</span>Installations<small>Who runs what</small></button>
+          <button type="button" role="tab" id="lk-tab-integrate" aria-controls="lk-p-integrate" aria-selected="false" tabindex="-1"><span>05</span>Integrate<small>Licensing in two lines</small></button>
+          <button type="button" role="tab" id="lk-tab-box" aria-controls="lk-p-box" aria-selected="false" tabindex="-1"><span>06</span>In your plugin<small>What site owners see</small></button>
+          <button type="button" role="tab" id="lk-tab-mine" aria-controls="lk-p-mine" aria-selected="false" tabindex="-1"><span>07</span>My licenses<small>Self-service for customers</small></button>
+          <button type="button" role="tab" id="lk-tab-signup" aria-controls="lk-p-signup" aria-selected="false" tabindex="-1"><span>08</span>Free sign-up<small>A free key by email</small></button>
+        </div>
+        <div class="lk-panels">
+          <div class="lk-panel" role="tabpanel" id="lk-p-setup" aria-labelledby="lk-tab-setup">
+            <h3>Setup: Eleven go-live steps</h3>
+            <p>Licenses › Setup lists what is done and what is left before your first plugin ships with licensing: products, plans, pages, email, the API address, the public key and the backups.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/wp-admin › Licenses › Setup</span></div><button type="button" class="lk-zoom" data-full="assets/setup.webp" aria-label="Enlarge: Licenses › Setup page with eleven numbered steps, the public key and backup buttons"><img src="assets/setup.webp" width="1440" height="1249" alt="Licenses › Setup page with eleven numbered steps, the public key and backup buttons"></button><figcaption>Steps marked "check" are for you to confirm; the rest are checked for you.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-licenses" aria-labelledby="lk-tab-licenses">
+            <h3>Licenses: Every key at a glance</h3>
+            <p>One row per license: who owns it, which plugin, its plan and what it includes, how long updates last and the sites it is active on.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/wp-admin › Licenses</span></div><button type="button" class="lk-zoom" data-full="assets/licenses-list.webp" aria-label="Enlarge: Licenses list with ten made-up licenses for Task Board, Recipe Box and Project Docs"><img src="assets/licenses-list.webp" width="1440" height="900" alt="Licenses list with ten made-up licenses for Task Board, Recipe Box and Project Docs" loading="lazy"></button><figcaption>Made-up customers on a test store. Ended licenses say so; the plugin keeps working for them.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-license" aria-labelledby="lk-tab-license">
+            <h3>A license: Plan, sites and history</h3>
+            <p>Change the plan or what this one license includes, set the end date and sites at a time, free a site, and read each site's last check: when, which version and which server address.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/wp-admin › Licenses › Edit license</span></div><button type="button" class="lk-zoom" data-full="assets/license-screen.webp" aria-label="Enlarge: Edit license screen for an agency license active on three sites, with its history"><img src="assets/license-screen.webp" width="1440" height="1282" alt="Edit license screen for an agency license active on three sites, with its history" loading="lazy"></button><figcaption>The key never changes, also when the license is renewed or upgraded. No IP addresses are kept.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-installs" aria-labelledby="lk-tab-installs">
+            <h3>Installations: Who runs what</h3>
+            <p>Active sites per plugin in the last 7 and 30 days, with and without a license, by version and by the address they called, so you know when an old version or an old server address can be retired.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/wp-admin › Licenses › Installations</span></div><button type="button" class="lk-zoom" data-full="assets/installations.webp" aria-label="Enlarge: Active installations for Task Board: 33 sites in 7 days, 76 in 30 days, by version and server address"><img src="assets/installations.webp" width="1440" height="664" alt="Active installations for Task Board: 33 sites in 7 days, 76 in 30 days, by version and server address" loading="lazy"></button><figcaption>Sites without a license are counted from the plugin's keyless check and forgotten after 90 days.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-integrate" aria-labelledby="lk-tab-integrate">
+            <h3>Integrate: Licensing in two lines</h3>
+            <p>Pick a plugin, download the SDK and its cielo-license.json, and paste two lines into the main plugin file. The page also hands you the uninstall line and the "External services" text for your readme.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/wp-admin › Licenses › Integrate</span></div><button type="button" class="lk-zoom" data-full="assets/integrate.webp" aria-label="Enlarge: Integrate page: download the SDK and cielo-license.json, then two lines of PHP"><img src="assets/integrate.webp" width="1440" height="990" alt="Integrate page: download the SDK and cielo-license.json, then two lines of PHP" loading="lazy"></button><figcaption>Several of your plugins can ship the SDK; the newest copy is loaded once.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-box" aria-labelledby="lk-tab-box">
+            <h3>In your plugin: What site owners see</h3>
+            <p>An Add license link on the Plugins screen opens your plugin's License page. Get license asks for an email and the key arrives by itself after the confirm link; Already have a key? activates one by hand.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>pat-plans.example.com/wp-admin › Plugins</span></div><button type="button" class="lk-zoom" data-full="assets/plugins-row.webp" aria-label="Enlarge: Plugins screen row for Task Board with an Add license link"><img src="assets/plugins-row.webp" width="1440" height="371" alt="Plugins screen row for Task Board with an Add license link" loading="lazy"></button><figcaption>The SDK adds the link and the License page.</figcaption></figure><div class="lk-shot-row"><figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>… › Task Board license</span></div><button type="button" class="lk-zoom" data-full="assets/license-box.webp" aria-label="Enlarge: License box with no license yet: email field, Get license and Buy a license buttons"><div class="lk-shot-pad"><img src="assets/license-box.webp" width="1140" height="449" alt="License box with no license yet: email field, Get license and Buy a license buttons" loading="lazy"></div></button><figcaption>Before: no license, and the plugin works anyway.</figcaption></figure><figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>… › Task Board license</span></div><button type="button" class="lk-zoom" data-full="assets/license-box-active.webp" aria-label="Enlarge: License box after activation: Active on this site, plan free, lifetime, Check now and Deactivate buttons"><div class="lk-shot-pad"><img src="assets/license-box-active.webp" width="1140" height="210" alt="License box after activation: Active on this site, plan free, lifetime, Check now and Deactivate buttons" loading="lazy"></div></button><figcaption>After: active on this site, with its plan.</figcaption></figure></div>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-mine" aria-labelledby="lk-tab-mine">
+            <h3>My licenses: Self-service for customers</h3>
+            <p>A page on your store with [cielo_my_licenses]: keys, plans, how long updates last and the sites in use, with Free this site and Email it to me.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/my-licenses/</span></div><button type="button" class="lk-zoom" data-full="assets/my-licenses.webp" aria-label="Enlarge: My licenses page for a customer with an agency license on three sites"><img src="assets/my-licenses.webp" width="1440" height="911" alt="My licenses page for a customer with an agency license on three sites" loading="lazy"></button><figcaption>Shown here in a default WordPress theme; it takes your theme's look.</figcaption></figure>
+          </div>
+          <div class="lk-panel" role="tabpanel" id="lk-p-signup" aria-labelledby="lk-tab-signup">
+            <h3>Free sign-up: A free key by email</h3>
+            <p>A page with [cielo_license_signup product="task-board"] gives out one free license per person while the free window is open. The news box starts unticked and its text is saved with the consent.</p>
+            <figure class="lk-shot"><div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.com/free/</span></div><button type="button" class="lk-zoom" data-full="assets/free-license-form.webp" aria-label="Enlarge: Free license sign-up form with email, name and an unticked news box"><img src="assets/free-license-form.webp" width="1440" height="893" alt="Free license sign-up form with email, name and an unticked news box" loading="lazy"></button><figcaption>The terms text comes from your Settings and also shows on receipts and emails.</figcaption></figure>
+          </div>
+        </div>
+      </div>
+      <dialog class="lk-lightbox" id="lk-lightbox" aria-label="Screenshot"><button type="button" aria-label="Close">×</button><img src="" alt=""></dialog>
+    </div>
+  </section>
+
+  <section id="demo" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">TRY IT</p>
       <h2>The License box your customers see</h2>
-      <p class="lk-lead">This is the box the drop-in client adds to your plugin's settings page. Pick what the server will say, then press Activate. Made-up data; nothing is sent or saved.</p>
+      <p class="lk-lead">This is the box the SDK adds to your plugin's settings page. Pick what the server will say, then press Activate. Made-up data; nothing is sent or saved.</p>
       <div class="lk-demo">
         <div class="lk-wpbox">
-          <div class="lk-wpbar"><i></i><i></i><i></i><span>shop.example.net/wp-admin › Acme Widgets › Settings</span></div>
+          <div class="lk-wpbar"><i></i><i></i><i></i><span>pat-plans.example.com/wp-admin › Task Board › Settings</span></div>
           <div class="lk-wpbody">
             <h3>License</h3>
             <p class="lk-status" data-tone="" aria-live="polite" id="lk-status"><strong>Status:</strong> <span id="lk-status-text">No license yet. The plugin works without one; a license brings updates.</span></p>
@@ -351,8 +462,8 @@ main [hidden]{display:none!important}
               <button type="button" class="lk-btn lk-js-only" id="lk-check" hidden>Check now</button>
               <button type="button" class="lk-btn lk-js-only" id="lk-deactivate" hidden>Deactivate on this site</button>
             </div>
-            <p class="lk-small">Activating sends the email, the key and this site's address (shop.example.net) to the license server.</p>
-            <div class="lk-upd" id="lk-upd"><b>Acme Widgets 1.1.0</b> is available. <span id="lk-upd-text"><a href="#demo">Add your license</a> to get this update.</span></div>
+            <p class="lk-small">Activating sends the email, the key and this site's address (pat-plans.example.com) to the license server.</p>
+            <div class="lk-upd" id="lk-upd"><b>Task Board 1.6.0</b> is available. <span id="lk-upd-text"><a href="#demo">Add your license</a> to get this update.</span></div>
           </div>
         </div>
         <div>
@@ -368,10 +479,10 @@ main [hidden]{display:none!important}
           <pre class="lk-term" id="lk-term" aria-live="polite"><span class="lk-c"># What the client sends and the server answers</span>
 POST /wp-json/cielo-licenses/v1/activate
 {"license_key":"CIELO-7QH2…","email":"pat@example.com",
- "domain":"shop.example.net","plugin":"acme-widgets","version":"1.0.0"}
+ "domain":"pat-plans.example.com","plugin":"task-board","version":"1.5.2"}
 
 <span class="lk-c"># answer</span>
-{"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"acme-widgets",
+{"status":<span class="lk-s">"valid"</span>,"expires":"lifetime","plugin":"task-board",
  "plan":"lifetime","includes":"updates",
  "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}</pre>
           <p class="lk-note lk-nojs">With JavaScript on, you can switch between server answers here.</p>
@@ -380,49 +491,58 @@ POST /wp-json/cielo-licenses/v1/activate
     </div>
   </section>
 
-  <section id="features" class="lk-sec lk-band">
+  <section id="features" class="lk-sec">
     <div class="lk-wrap">
       <p class="lk-num">FEATURES</p>
       <h2>Everything between "here's a key" and "update now"</h2>
       <p class="lk-lead">All of it runs on your own WordPress site. No outside licensing service, no monthly fee to a third party.</p>
       <div class="lk-ledger lk-reveal">
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Free keys by email</h3><p>A sign-up shortcode with an open and close date. Makes an account, emails the key, one free key per person and plugin, and never reveals who already has an account.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg><h3>Paid keys and plans</h3><p>Sell lifetime, yearly or templates-only plans as WooCommerce products. One license per unit, keys on the receipt, renewals keep the key, refunds take it back.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>One site at a time</h3><p>Per product, or per license. Moving is self-service: deactivate on the old site, or Free this site on My licenses. Local and test sites never count.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><h3>My licenses page</h3><p>Customers see their keys, sites, how long updates last and your terms, and can free a site or have the key emailed again.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Updates from GitHub releases</h3><p>The latest release's zip, behind a download link signed for one license, one site and one hour. Keeps working on the last known release if GitHub doesn't answer.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Active installations</h3><p>Licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9h16M9 2v4M15 2v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>Honest end of support</h3><p>A "Support ends" date must be at least a year away. Saving it emails every license holder and shows the notice in their plugin. After it, plugins keep working.</p></article>
-        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Signed, so it can't be faked</h3><p>Every answer is signed with your store's Ed25519 key, which your plugin carries. Even if a domain were lost, nobody else could hand your sites an update. Plus rate limits per address, site and key, and no IP addresses kept.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13h6l-1 8 8-10h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Get license in one click</h3><p>Your plugin's License page has a Get license button. The store emails a confirm link; once confirmed, the key arrives in the plugin by itself. One free license per site, and nothing to copy or paste.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg><h3>Paid keys and plans</h3><p>Lifetime, yearly, agency or templates-only plans as WooCommerce products, with Buy a license straight from the plugin. One license per unit, renewals keep the same key, refunds take keys back. Works with WooCommerce Subscriptions renewals.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Every install counted</h3><p>Sites active in the last 7 and 30 days per plugin, licensed or not, by version and by the server address they called. Sites without a license send only their address, plugin and version, and are forgotten after 90 days.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Updates from where you choose</h3><p>Per plugin: GitHub releases (the default), another host with a latest.json, or a one-hour link from this server. Betas for sites running a beta, everyone, or nobody. Release notes and minimum WordPress and PHP versions show in View details.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8"/></svg><h3>Sites, staging and moves</h3><p>One site at a time, or as many as the plan allows. Local and test sites never count. A staging copy gets 14 days without using a site, and a full license can move to a new domain from the License page.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><h3>My licenses page</h3><p>Customers see their keys, sites, how long updates last and your terms, and can free a site or have the key emailed again. Renewal reminders go out before a paid license ends.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><h3>Signed, so it can't be faked</h3><p>Every answer is signed with your store's Ed25519 key, which your plugin carries, and every zip is checked against its SHA-256. Fallback addresses, rate limits per key and site, and Cloudflare-aware visitor addresses.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10l2 2 4-4M8 16h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Guided setup and backups</h3><p>Licenses › Setup walks through eleven go-live steps with a done mark on each: address check, test email, public key with a Copy button, a signing-key backup and a JSON backup of every license.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 11h6M9 15h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Honest end of support</h3><p>A "Support ends" date must be at least a year away. Saving it emails every license holder and shows the notice in their plugin; after that day downloads stop and the plugin keeps working.</p></article>
+        <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="18" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><h3>Settings pushed to plugins</h3><p>Free window, Buy button, what sites without a license get and whether features need one are sent with each signed answer, so a change on your store reaches every site at its next check.</p></article>
       </div>
     </div>
   </section>
 
-  <section id="developers" class="lk-sec">
+  <section id="developers" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">FOR DEVELOPERS</p>
-      <h2>Add licensing to your plugin in a few lines</h2>
-      <p class="lk-lead">Copy the drop-in client class into your plugin, rename it with your prefix, and connect it. It adds the License box, puts your updates into WordPress's update list, and follows the client rules: only answers signed by your store, fallback addresses, zips checked against their SHA-256, nothing sent before a license is saved, at most every 12 hours, never switches features off.</p>
+      <h2>Add licensing to your plugin in two lines</h2>
+      <p class="lk-lead">Unzip the SDK into your plugin, put the cielo-license.json from Licenses › Integrate next to the main file, and register. The SDK adds the License page and the Add license link, puts your updates into WordPress's update list, and follows the client rules: only answers signed by your store, fallback addresses, zips checked against their SHA-256, at most one check every 12 hours for all your plugins together, and never a feature switched off because the store can't be reached.</p>
       <div class="lk-dev">
-        <div class="lk-codecard">
-          <button type="button" class="lk-copy lk-js-only" data-copy="lk-snippet">Copy</button>
-<pre class="lk-term" id="lk-snippet">require_once __DIR__ . '/includes/class-acme-license-client.php';
-
-$acme_license = new Acme_License_Client( array(
-	'servers'     => array( 'https://licenses.example.com/wp-json/cielo-licenses/v1/' ),
-	'public_keys' => array( '3f9a0c1d2e4b5a69' => 'kq3…=' ),
-	'product'     => 'acme-widgets',
-	'file'        => __FILE__,
-	'get_url'     => 'https://store.example.com/acme-widgets/license/',
-) );
-
-// On your settings page:
-$acme_license->render_box();</pre>
+        <div>
+          <div class="lk-codecard">
+            <button type="button" class="lk-copy lk-js-only" data-copy="lk-snippet">Copy</button>
+<pre class="lk-term" id="lk-snippet">// task-board.php, the main plugin file
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_register( __FILE__ );</pre>
+          </div>
+          <p class="lk-small">Also add <code>Update URI:</code> to the plugin header, so WordPress.org never offers another plugin with the same folder name.</p>
+          <div class="lk-codecard" style="margin-top:14px">
+            <button type="button" class="lk-copy lk-js-only" data-copy="lk-uninst">Copy</button>
+<pre class="lk-term" id="lk-uninst">// uninstall.php: frees the license when the plugin is deleted
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_uninstall( 'task-board' );</pre>
+          </div>
+          <div class="lk-codecard" style="margin-top:14px">
+            <button type="button" class="lk-copy lk-js-only" data-copy="lk-incl">Copy</button>
+<pre class="lk-term" id="lk-incl">// Optional: unlock what a plan includes
+if ( cielo_license( 'task-board' )->includes( 'templates' ) ) {
+	// load the premium templates
+}</pre>
+          </div>
         </div>
         <div>
           <div class="lk-codecard">
             <button type="button" class="lk-copy lk-js-only" data-copy="lk-sc1">Copy</button>
-<pre class="lk-term" id="lk-sc1">[cielo_license_signup product="acme-widgets"]</pre>
+<pre class="lk-term" id="lk-sc1">[cielo_license_signup product="task-board"]</pre>
           </div>
           <p class="lk-small">The free sign-up form, on any page of your store.</p>
           <div class="lk-codecard" style="margin-top:14px">
@@ -441,8 +561,10 @@ $acme_license->render_box();</pre>
             <tr><td><code>POST activate</code></td><td><code>valid</code> (+ <code>expires</code>) · <code>domain_limit</code> (+ the <code>domain</code> holding it) · refusals</td></tr>
             <tr><td><code>POST deactivate</code></td><td><code>deactivated</code> · <code>not_active</code> · refusals</td></tr>
             <tr><td><code>POST verify</code></td><td><code>valid</code> · <code>site_inactive</code> · refusals</td></tr>
-            <tr><td><code>POST update</code></td><td>as verify, plus <code>new_version</code> and a one-hour <code>package</code> link when valid</td></tr>
-            <tr><td><code>GET download</code></td><td>redirects to the release zip; 403 once expired or no longer licensed</td></tr>
+            <tr><td><code>POST update</code></td><td>as verify, plus <code>new_version</code> and the signed <code>package</code> (where to get the update) when the site may update; without a key: <code>no_license</code></td></tr>
+            <tr><td><code>POST update-many</code></td><td>up to 20 plugins of one site in one call, each answered as its own <code>update</code></td></tr>
+            <tr><td><code>POST claim</code>, <code>claim/status</code></td><td>Get license: <code>pending</code> until the emailed link is confirmed, then <code>ready</code> with the key; paid plans answer <code>checkout</code></td></tr>
+            <tr><td><code>GET download</code></td><td>for plugins served by this store: redirects to the release zip; 403 once expired or no longer licensed</td></tr>
           </tbody>
         </table>
       </div>
@@ -455,14 +577,15 @@ $acme_license->render_box();</pre>
             <tr><td><code>cls_license_activated</code>, <code>cls_license_deactivated</code></td><td>Actions with the license and the domain, for example to tell your CRM.</td></tr>
             <tr><td><code>cls_download_url</code></td><td>Serve private zips yourself instead of the public GitHub asset.</td></tr>
             <tr><td><code>cls_is_dev_domain</code></td><td>More local or test domains that don't use up a license.</td></tr>
-            <tr><td><code>cls_products</code></td><td>Add or change products in code.</td></tr>
+            <tr><td><code>cls_products</code>, <code>cls_plans</code></td><td>Add or change products and plans in code.</td></tr>
+            <tr><td><code>cls_order_licenses</code></td><td>After a WooCommerce order made its licenses.</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <section id="requirements" class="lk-sec lk-band">
+  <section id="requirements" class="lk-sec">
     <div class="lk-wrap">
       <p class="lk-num">REQUIREMENTS AND PRIVACY</p>
       <h2>Will it run on my store?</h2>
@@ -473,35 +596,58 @@ $acme_license->render_box();</pre>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>WordPress 6.2 or later, PHP 7.4 or later.</span></li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>A site that sends email (keys and password links go by email).</span></li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>WooCommerce only for paid licenses; works with WooCommerce order tables (HPOS).</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Your plugin's releases on GitHub, with the zip as the first asset.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Your plugin's releases on GitHub (the zip as the first asset), or a latest.json on another host, or zips served by the store itself.</span></li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Behind Cloudflare or a proxy: one setting so rate limits see real visitors.</span></li>
           </ul>
         </div>
         <div>
           <h3 class="lk-h3">What it stores and calls</h3>
           <ul class="lk-list">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Licenses are private <code>cielo_license</code> posts: key, owner email, plugin, sites, a short history. Settings are <code>cls_</code> options.</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Client sites send only the key, email, domain, plugin slug and version. No IP addresses are kept.</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Outside calls: GitHub's API for the latest release (cached an hour), and Cloudflare's address list weekly, only if you choose CF-Connecting-IP.</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>News consent is an unticked box, saved with its text and time. WordPress's Export and Erase Personal Data cover all of it.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Licenses are private <code>cielo_license</code> posts: key, owner email, plugin, sites, a short history. Sites without a license are rows in one table: address, plugin, version, last check. Settings are <code>cls_</code> options.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Licensed sites send the key, email, domain, plugin slug and version; sites without a license send no key or email. No IP addresses are kept.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Outside calls: GitHub's API for releases, readme requirements and cielo-license.json (cached), your latest.json host if a plugin uses one, Cloudflare's address list weekly only if you choose CF-Connecting-IP, and the store's own update check for this plugin, twice a day, without a key.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>News consent is an unticked box, saved with its text and time. WordPress's Export and Erase Personal Data cover all of it, and Setup suggests text for your privacy policy.</span></li>
           </ul>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="faq" class="lk-sec">
+  <section id="faq" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">FAQ</p>
       <h2>Questions plugin makers ask</h2>
       <div class="lk-faq">
-        <details><summary>Does my plugin stop working without a license?</summary><p>No. A license only brings updates. The client never switches features off, also when your store can't be reached.</p></details>
-        <details><summary>What about staging sites and local development?</summary><p>localhost, *.local, *.test, *.example and IP addresses activate like any site but never use up the license. Staging subdomains of real domains count. A copy of a site on a new domain sends nothing until it is activated there.</p></details>
-        <details><summary>How does a customer move to a new domain?</summary><p>Deactivate on the old site, activate on the new one. If the old site is gone, Free this site on the My licenses page, or you free it on the license screen.</p></details>
+        <details><summary>Does my plugin stop working without a license?</summary><p>No. By default a plugin works fully and gets updates without a license, and its install is still counted. You can choose per plugin that sites without a license only see new versions, or get nothing, or that licensed features need a key. The client never switches features off because the store can't be reached.</p></details>
+        <details><summary>What about staging sites and local development?</summary><p>localhost, *.local, *.test, *.example and IP addresses activate like any site but never use up the license. A staging copy on a real domain can be activated as staging: 14 days of updates without using a site, up to three at a time.</p></details>
+        <details><summary>How does a customer move to a new domain?</summary><p>Activate on the new site and choose to move the license there, or deactivate on the old site first. If the old site is gone, Free this site on the My licenses page, or you free it on the license screen.</p></details>
         <details><summary>Can I sell yearly, lifetime or agency licenses?</summary><p>Yes. Each plugin can have several plans, each with its own WooCommerce product, term, number of sites (0 means no limit) and what it includes: updates, templates or add-ons. Buying a yearly plan again near its end renews the same key. All-access licenses for every plugin can be given by hand.</p></details>
-        <details><summary>Do my release zips have to be public?</summary><p>By default the signed link redirects to the GitHub release asset, so yes. To keep them private, serve them yourself with the cls_download_url filter.</p></details>
+        <details><summary>Do my release zips have to be public?</summary><p>With GitHub releases (the default) sites download from GitHub, so yes. For private zips, choose "This server" as the plugin's update source: sites get a one-hour link that works only for them, and the cls_download_url filter lets you serve the file from your own storage.</p></details>
         <details><summary>What if I stop maintaining a plugin?</summary><p>Set "Support ends" at least a year ahead. Every license holder is emailed, the notice shows in their plugin, and after that day downloads stop while the plugin keeps working.</p></details>
+        <details><summary>Is Cielo License Server free?</summary><p>Yes. It is free software under the GNU General Public License, version 2 or later, like WordPress itself. You can run it for your own plugins, change it and share your changes under the same license. See <a href="#license">License</a>.</p></details>
         <details><summary>Can my plugin be on WordPress.org too?</summary><p>WordPress.org doesn't allow plugins that update from elsewhere. Ship a separate build without the client for WordPress.org, and set "Update URI" in the licensed build's header.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="license" class="lk-sec">
+    <div class="lk-wrap lk-gpl">
+      <div class="lk-stub">
+        <div class="lk-stub-top"><span>License</span><span class="lk-pill">free software</span></div>
+        <h3>GPL-2.0-or-later</h3>
+        <p>Cielo License Server is released under the GNU General Public License, version 2 or (at your option) any later version: the same license as WordPress. The full text is in the <a href="https://github.com/qrussell/cielo-license-server/blob/main/LICENSE" target="_top">LICENSE</a> file.</p>
+        <a class="lk-btn" href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" target="_top">Read the GPL v2</a>
+      </div>
+      <div>
+        <p class="lk-num">LICENSE</p>
+        <h2>Yours to run, read and change</h2>
+        <p class="lk-lead">The license server itself is free. Your plugins keep their own license, and the keys it gives out are about updates and services from your store, never about the right to use the code.</p>
+        <div class="lk-yes">
+          <div><h3>Run it</h3><p>On your own store, for as many plugins and customers as you like. No fee, no account with anyone.</p></div>
+          <div><h3>Read it</h3><p>All the code is on GitHub, including the SDK your plugins ship, so you can check what it sends.</p></div>
+          <div><h3>Change it</h3><p>Adapt it to your store. If you share a changed copy, share it under the same license, with its source.</p></div>
+          <div><h3>No warranty</h3><p>It comes as is, without any warranty, as the GPL says. Test it on a scratch site before going live.</p></div>
+        </div>
       </div>
     </div>
   </section>
@@ -509,14 +655,17 @@ $acme_license->render_box();</pre>
   <section id="get" class="lk-sec lk-band">
     <div class="lk-wrap lk-get">
       <div>
-        <p class="lk-num">STATUS</p>
-        <h2>In use for Cielo Cloud's own plugins</h2>
-        <p class="lk-lead" style="margin-bottom:0">Cielo License Server runs the licenses for Cielo Cloud plugins. It isn't available to other plugin makers yet. Version <span class="js-version">1.4.1</span>.</p>
+        <p class="lk-num">GET IT</p>
+        <h2>Run your own license server</h2>
+        <p class="lk-lead" style="margin-bottom:0">Built for and used by Cielo Cloud's own plugins. Download the zip, upload it under Plugins › Add New, and follow Licenses › Setup. Version <span class="js-version">1.4.1</span>.</p>
       </div>
       <div class="lk-stub">
-        <div class="lk-stub-top"><span>Coming</span><span class="lk-pill">draft</span></div>
-        <p style="margin:12px 0 16px">Want to be told when it opens to other developers?</p>
-        <a class="lk-btn lk-btn-primary" href="https://cielocloud.org/" target="_top">Visit cielocloud.org</a>
+        <div class="lk-stub-top"><span>Download</span><span class="lk-pill">v<span class="js-version">1.4.1</span></span></div>
+        <p style="margin:12px 0 16px">WordPress 6.2+, PHP 7.4+. WooCommerce only for paid licenses.</p>
+        <div class="lk-cta">
+          <a class="lk-btn lk-btn-primary" href="https://github.com/qrussell/cielo-license-server/releases/latest" target="_top">Download the zip</a>
+          <a class="lk-btn" href="https://github.com/qrussell/cielo-license-server/blob/main/docs/GUIDE.md" target="_top">Read the guide</a>
+        </div>
       </div>
     </div>
   </section>
@@ -524,7 +673,7 @@ $acme_license->render_box();</pre>
 
 <footer class="lk-foot">
   <div class="lk-wrap lk-foot-grid">
-    <p>Cielo License Server <span class="js-version">1.4.1</span> · GPLv2 or later</p>
+    <p>Cielo License Server <span class="js-version">1.4.1</span> · <a href="https://github.com/qrussell/cielo-license-server/blob/main/LICENSE" target="_top">GPL-2.0-or-later</a> · <a href="https://github.com/qrussell/cielo-license-server" target="_top">GitHub</a></p>
     <p>Made by <a href="https://cielocloud.org/" target="_top">Cielo Cloud Plugins</a></p>
   </div>
 </footer>
@@ -583,6 +732,45 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
     reveals.forEach(function (r) { r.classList.add('lk-in'); });
   }
 
+  /* Screens tour: tabs and a full-size view. Without JS every panel shows. */
+  var tl = document.querySelector('.lk-tabs');
+  if (tl) {
+    var tabs = Array.prototype.slice.call(tl.querySelectorAll('[role="tab"]'));
+    var show = function (t, focus) {
+      tabs.forEach(function (x) {
+        var on = x === t;
+        x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) t.focus();
+    };
+    tl.addEventListener('click', function (e) { var t = e.target.closest('[role="tab"]'); if (t) show(t); });
+    tl.addEventListener('keydown', function (e) {
+      var k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], i = tabs.indexOf(document.activeElement);
+      if (e.key === 'Home') { e.preventDefault(); show(tabs[0], true); return; }
+      if (e.key === 'End') { e.preventDefault(); show(tabs[tabs.length - 1], true); return; }
+      if (!k || i < 0) return;
+      e.preventDefault(); show(tabs[(i + k + tabs.length) % tabs.length], true);
+    });
+    show(tabs[0]);
+  }
+  var lb = document.getElementById('lk-lightbox');
+  if (lb && typeof lb.showModal === 'function') {
+    var lbImg = lb.querySelector('img'), opener = null;
+    document.addEventListener('click', function (e) {
+      var z = e.target.closest('.lk-zoom');
+      if (!z) return;
+      opener = z;
+      lbImg.src = z.getAttribute('data-full');
+      lbImg.alt = (z.querySelector('img') || {}).alt || '';
+      lb.showModal();
+    });
+    lb.addEventListener('click', function (e) { if (e.target === lb || e.target.closest('button')) lb.close(); });
+    lb.addEventListener('close', function () { lbImg.removeAttribute('src'); if (opener) opener.focus(); });
+  } else {
+    document.querySelectorAll('.lk-zoom').forEach(function (z) { z.style.cursor = 'default'; });
+  }
+
   /* License box demo: in memory only, texts as the drop-in client shows them. */
   var scen = document.getElementById('lk-scen');
   if (!scen) return;
@@ -597,7 +785,7 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
     deactivated: 'License deactivated on this site. You can now activate it on another site.'
   };
   var ANSWER = {
-    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"acme-widgets",\n "plan":"lifetime","includes":"updates",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
+    valid: '{"status":<s>"valid"</s>,"expires":"lifetime","plugin":"task-board",\n "plan":"lifetime","includes":"updates",\n "signature":{"alg":"ed25519","kid":"3f9a…","sig":"…"}}',
     domain_limit: '{"status":<s>"domain_limit"</s>,"domain":"old.example.org",\n "error":"This license is active on another site. ..."}',
     email_mismatch: '{"status":<s>"email_mismatch"</s>,\n "error":"This key belongs to a different email address."}',
     expired: '{"status":<s>"expired"</s>,"expires":"2026-06-30",\n "error":"License has expired."}'
@@ -607,7 +795,7 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
     var email = el('lk-email').value || 'pat@example.com';
     var key = (el('lk-key').value || '').slice(0, 10);
     var out = '<span class="lk-c"># What the client sends and the server answers</span>\nPOST /wp-json/cielo-licenses/v1/' + action + '\n' +
-      esc('{"license_key":"' + key + '…","email":"' + email + '",\n "domain":"shop.example.net","plugin":"acme-widgets","version":"1.0.0"}') +
+      esc('{"license_key":"' + key + '…","email":"' + email + '",\n "domain":"pat-plans.example.com","plugin":"task-board","version":"1.5.2"}') +
       '\n\n<span class="lk-c"># answer</span>\n' + esc(answer).replace(/&lt;s&gt;/g, '<span class="lk-s">').replace(/&lt;\/s&gt;/g, '</span>');
     el('lk-term').innerHTML = out;
   }
