@@ -76,6 +76,10 @@ You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reli
 
 Licenses > Settings > Products has one row per plugin. The empty last row adds one; clearing a slug removes a row.
 
+**Two ways to add a plugin:** type it into the empty last row by hand, or let the plugin's repo describe itself. For the second, the plugin's repo has a `cielo-license.json` at its root ([example](../examples/cielo-license.json)); paste the repo's GitHub link (`https://github.com/owner/plugin`, `owner/plugin`, or a `/tree/<branch>` link) into **Set up a product from GitHub** and click **Fill in from GitHub**. The server reads the file and fills in the product row and its plans (highlighted) without saving; check them, change anything, then **Save Changes**. Running it again for an existing slug refills that row and replaces its plan rows on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file.
+
+`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`nothing`, `notify`, `update`), `betas` (`beta_sites`, `everyone`, `off`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+
 | Field | What to enter |
 | --- | --- |
 | **Slug** | Lower case letters, digits, `-` or `_`, such as `acme-widgets`. Your plugin sends it as `plugin`. Pick it once: changing it later orphans existing licenses. `all-access` is reserved. |

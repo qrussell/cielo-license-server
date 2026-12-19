@@ -28,6 +28,32 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 		);
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
 	}
+	// cielo-license.json in a public repo, and in a private one that needs the token.
+	if ( preg_match( '#^https://api\.github\.com/repos/acme/(widgets|private-widgets)/contents/cielo-license\.json#', $url, $m ) ) {
+		$private = 'private-widgets' === $m[1];
+		if ( $private && empty( $args['headers']['Authorization'] ) ) {
+			return array( 'headers' => array(), 'body' => '{"message":"Not Found"}', 'response' => array( 'code' => 404, 'message' => 'Not Found' ), 'cookies' => array(), 'filename' => null );
+		}
+		$body = array(
+			'slug'         => $private ? 'private-widgets' : 'widgets',
+			'name'         => $private ? 'Private Widgets' : 'Acme Widgets <b>Pro</b>',
+			'repo'         => $private ? 'acme/private-widgets-releases' : '',
+			'free_from'    => '2027-01-01',
+			'free_until'   => '2027-12-31',
+			'paid_expires' => '+1 year',
+			'sites'        => 2,
+			'buy_url'      => 'https://store.example.com/widgets/',
+			'updates_from' => 'github',
+			'unlicensed'   => 'notify',
+			'betas'        => 'everyone',
+			'updates_end'  => '2020-01-01',
+			'plans'        => array(
+				'free'   => array( 'name' => 'Free', 'includes' => array( 'templates' ) ),
+				'yearly' => array( 'name' => 'Yearly', 'term' => '+1 year', 'sites' => 3, 'includes' => array( 'updates', 'support', 'bogus' ) ),
+			),
+		);
+		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	}
 	// Another update host's latest.json.
 	if ( 'https://dl.example.com/notebook/latest.json' === $url ) {
 		$body = array(

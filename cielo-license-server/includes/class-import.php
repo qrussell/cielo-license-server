@@ -1,0 +1,208 @@
+<?php
+/**
+ * Set up a product from its GitHub repo: Licenses > Settings > "Set up from
+ * GitHub" takes a repo link, reads cielo-license.json from the repo (with the
+ * GitHub token saved in Settings, so private repos work) and fills in the
+ * product row and its plans on the settings form. Nothing is saved until the
+ * store owner checks the rows and clicks Save.
+ *
+ * cielo-license.json (every field optional except slug):
+ *
+ *     {
+ *       "slug": "acme-widgets",
+ *       "name": "Acme Widgets",
+ *       "repo": "acme/acme-widgets-releases",   (default: the linked repo)
+ *       "free_from": "2027-01-01", "free_until": "2027-12-31",
+ *       "free_expires": "", "paid_expires": "+1 year",
+ *       "sites": 1,
+ *       "buy_url": "https://store.example.com/acme-widgets/",
+ *       "woo_product_id": 0,
+ *       "updates_from": "github", "updates_url": "",
+ *       "unlicensed": "notify", "betas": "beta_sites",
+ *       "plans": {
+ *         "free":   { "name": "Free", "includes": [ "updates" ] },
+ *         "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": [ "updates", "support" ], "woo_product_id": 0 }
+ *       }
+ *     }
+ *
+ * "Support ends" is never read from the file: ending support needs a year's
+ * notice and emails every license holder, so it is set by hand.
+ *
+ * @package Cielo_License_Server
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CLS_Import {
+
+	/** The file read from the repo's root. */
+	const FILE = 'cielo-license.json';
+
+	public static function init() {
+		add_action( 'admin_post_cls_import_product', array( __CLASS__, 'handle' ) );
+	}
+
+	/** The transient that carries the imported rows to the settings page, per user. */
+	public static function key() {
+		return 'cls_import_' . get_current_user_id();
+	}
+
+	/** owner/name from a GitHub link (https://github.com/owner/name[/tree/<ref>…]), or owner/name itself. */
+	public static function parse_link( $link ) {
+		$link = trim( (string) $link );
+		if ( preg_match( '#^(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+?)(?:\.git)?(?:/tree/([^?\#]+))?/?(?:[?\#].*)?$#i', $link, $m ) ) {
+			return array( $m[1] . '/' . $m[2], isset( $m[3] ) ? rawurldecode( $m[3] ) : '' );
+		}
+		if ( preg_match( '#^([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+)$#', $link, $m ) ) {
+			return array( $m[1] . '/' . $m[2], '' );
+		}
+		return array( '', '' );
+	}
+
+	/**
+	 * Reads cielo-license.json from a repo.
+	 *
+	 * @return array|WP_Error The decoded file.
+	 */
+	public static function fetch( $repo, $ref = '' ) {
+		$url     = 'https://api.github.com/repos/' . $repo . '/contents/' . self::FILE . ( '' !== $ref ? '?ref=' . rawurlencode( $ref ) : '' );
+		$headers = array(
+			'Accept'     => 'application/vnd.github.raw+json',
+			'User-Agent' => 'Cielo-License-Server',
+		);
+		$token   = (string) get_option( 'cls_github_token', '' );
+		if ( '' !== $token ) {
+			$headers['Authorization'] = 'Bearer ' . $token;
+		}
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 15,
+				'headers' => $headers,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'unreachable', __( 'GitHub could not be reached. Try again in a minute.', 'cielo-license-server' ) );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( 404 === $code ) {
+			return new WP_Error(
+				'not_found',
+				'' === $token
+					/* translators: %s: file name */
+					? sprintf( __( 'No %s found. If the repo is private, save a GitHub token (with read access to its contents) under Client plugins below, then try again.', 'cielo-license-server' ), self::FILE )
+					/* translators: %s: file name */
+					: sprintf( __( 'No %s found in that repo, or the saved GitHub token can\'t read it.', 'cielo-license-server' ), self::FILE )
+			);
+		}
+		if ( 200 !== $code ) {
+			/* translators: %d: HTTP status */
+			return new WP_Error( 'refused', sprintf( __( 'GitHub refused the request (HTTP %d). A GitHub token under Client plugins below may help.', 'cielo-license-server' ), $code ) );
+		}
+		$body = (string) wp_remote_retrieve_body( $response );
+		$data = strlen( $body ) <= 65536 ? json_decode( $body, true ) : null;
+		if ( ! is_array( $data ) ) {
+			/* translators: %s: file name */
+			return new WP_Error( 'bad_json', sprintf( __( '%s is not valid JSON.', 'cielo-license-server' ), self::FILE ) );
+		}
+		return $data;
+	}
+
+	/**
+	 * Turns the file into a product row and plan rows for the settings form.
+	 * The settings form's own Save cleans every field again.
+	 *
+	 * @return array|WP_Error { slug, product: field => value, plans: [ row, … ] }
+	 */
+	public static function rows( array $data, $repo ) {
+		$slug = isset( $data['slug'] ) && is_string( $data['slug'] ) ? sanitize_key( $data['slug'] ) : '';
+		if ( '' === $slug || 'all-access' === $slug ) {
+			/* translators: %s: file name */
+			return new WP_Error( 'no_slug', sprintf( __( '%s needs a "slug": the plugin slug its licenses are for.', 'cielo-license-server' ), self::FILE ) );
+		}
+		$text = function ( $key ) use ( $data ) {
+			return isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? sanitize_text_field( (string) $data[ $key ] ) : '';
+		};
+		$own_repo = $text( 'repo' );
+		$product  = array(
+			'name'           => '' !== $text( 'name' ) ? $text( 'name' ) : $slug,
+			'repo'           => preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', $own_repo ) ? $own_repo : $repo,
+			'woo_product_id' => absint( $text( 'woo_product_id' ) ),
+			'free_from'      => $text( 'free_from' ),
+			'free_until'     => $text( 'free_until' ),
+			'free_expires'   => $text( 'free_expires' ),
+			'paid_expires'   => $text( 'paid_expires' ),
+			'max_domains'    => '' !== $text( 'sites' ) ? absint( $text( 'sites' ) ) : ( '' !== $text( 'max_domains' ) ? absint( $text( 'max_domains' ) ) : 1 ),
+			'buy_url'        => esc_url_raw( $text( 'buy_url' ) ),
+			'updates_from'   => cls_clean_updates_from( $text( 'updates_from' ) ),
+			'updates_url'    => 0 === strpos( $text( 'updates_url' ), 'https://' ) ? esc_url_raw( $text( 'updates_url' ), array( 'https' ) ) : '',
+			'unlicensed'     => cls_clean_unlicensed( $text( 'unlicensed' ) ),
+			'betas'          => cls_clean_betas( $text( 'betas' ) ),
+		);
+		$plans = array();
+		foreach ( isset( $data['plans'] ) && is_array( $data['plans'] ) ? $data['plans'] : array() as $plan_slug => $plan ) {
+			$plan_slug = sanitize_key( (string) $plan_slug );
+			if ( '' === $plan_slug || ! is_array( $plan ) ) {
+				continue;
+			}
+			$includes = isset( $plan['includes'] ) ? $plan['includes'] : array( 'updates' );
+			$sites    = isset( $plan['sites'] ) ? $plan['sites'] : ( isset( $plan['max_domains'] ) ? $plan['max_domains'] : 1 );
+			$plans[]  = array(
+				'product'        => $slug,
+				'plan'           => $plan_slug,
+				'name'           => isset( $plan['name'] ) && is_scalar( $plan['name'] ) ? sanitize_text_field( (string) $plan['name'] ) : $plan_slug,
+				'woo_product_id' => isset( $plan['woo_product_id'] ) && is_scalar( $plan['woo_product_id'] ) ? absint( $plan['woo_product_id'] ) : 0,
+				'term'           => isset( $plan['term'] ) && is_scalar( $plan['term'] ) ? sanitize_text_field( (string) $plan['term'] ) : '',
+				'max_domains'    => is_scalar( $sites ) ? absint( $sites ) : 1,
+				'includes'       => implode( ', ', cls_clean_includes( is_array( $includes ) ? $includes : (string) $includes ) ),
+			);
+		}
+		return array(
+			'slug'    => $slug,
+			'repo'    => $repo,
+			'product' => $product,
+			'plans'   => $plans,
+		);
+	}
+
+	/** admin-post: read the file, keep the rows for the settings page, go back to it. */
+	public static function handle() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'cielo-license-server' ), 403 );
+		}
+		check_admin_referer( 'cls_import_product', 'cls_import_nonce' );
+		$link             = isset( $_POST['github_link'] ) ? sanitize_text_field( wp_unslash( $_POST['github_link'] ) ) : '';
+		list( $repo, $ref ) = self::parse_link( $link );
+		$back             = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' );
+		if ( '' === $repo ) {
+			$result = new WP_Error( 'bad_link', __( 'Paste a GitHub repo link, such as https://github.com/owner/plugin, or owner/plugin.', 'cielo-license-server' ) );
+		} else {
+			$data   = self::fetch( $repo, $ref );
+			$result = is_wp_error( $data ) ? $data : self::rows( $data, $repo );
+		}
+		if ( is_wp_error( $result ) ) {
+			set_transient( self::key(), array( 'error' => $result->get_error_message() ), 10 * MINUTE_IN_SECONDS );
+		} else {
+			set_transient( self::key(), $result, 10 * MINUTE_IN_SECONDS );
+		}
+		wp_safe_redirect( add_query_arg( 'imported', 1, $back ) . '#cls-products' );
+		exit;
+	}
+
+	/**
+	 * For the settings page: the imported rows (once), or null.
+	 *
+	 * @return array|null
+	 */
+	public static function take() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads this user's own pending import.
+		if ( empty( $_GET['imported'] ) ) {
+			return null;
+		}
+		$rows = get_transient( self::key() );
+		delete_transient( self::key() );
+		return is_array( $rows ) ? $rows : null;
+	}
+}

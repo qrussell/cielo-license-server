@@ -356,7 +356,14 @@ class CLS_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$products   = cls_products();
+		$products = cls_products();
+		$import   = CLS_Import::take();
+		$filled   = ( $import && empty( $import['error'] ) ) ? $import['slug'] : '';
+		if ( '' !== $filled ) {
+			// Filled in from the repo's cielo-license.json, for review: nothing is saved until Save.
+			$keep                 = isset( $products[ $filled ]['updates_end'] ) ? $products[ $filled ]['updates_end'] : '';
+			$products[ $filled ]  = array_merge( $import['product'], array( 'updates_end' => $keep ) );
+		}
 		$products[] = array(); // An empty row to add a product.
 		$fields     = array(
 			'slug'           => __( 'Slug', 'cielo-license-server' ),
@@ -393,10 +400,25 @@ class CLS_Admin {
 			<?php if ( $too_soon ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: 1: product slugs, 2: days */ __( 'Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept.', 'cielo-license-server' ), $too_soon, CLS_END_NOTICE_DAYS ) ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( $import && ! empty( $import['error'] ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( $import['error'] ); ?></p></div>
+			<?php elseif ( '' !== $filled ) : ?>
+				<div class="notice notice-warning"><p><?php echo esc_html( sprintf( /* translators: 1: product slug, 2: file name, 3: owner/name */ __( 'Filled in "%1$s" and its plans from %2$s in github.com/%3$s (highlighted). Nothing is saved yet: check the rows, then click Save Changes.', 'cielo-license-server' ), $filled, CLS_Import::FILE, $import['repo'] ) ); ?></p></div>
+			<?php endif; ?>
+			<h2><?php esc_html_e( 'Set up a product from GitHub', 'cielo-license-server' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cls_import_product">
+				<?php wp_nonce_field( 'cls_import_product', 'cls_import_nonce' ); ?>
+				<p>
+					<input type="text" name="github_link" class="regular-text" placeholder="https://github.com/owner/plugin" aria-label="<?php esc_attr_e( 'GitHub repo link', 'cielo-license-server' ); ?>">
+					<?php submit_button( __( 'Fill in from GitHub', 'cielo-license-server' ), 'secondary', 'cls_import', false ); ?>
+				</p>
+				<p class="description"><?php echo esc_html( sprintf( /* translators: %s: file name */ __( 'Reads %s from the root of the repo (a /tree/<branch> link reads that branch) and fills in the product row and its plans below for you to check and save. Private repos need the GitHub token under Client plugins, with read access to the repo\'s contents. "Support ends" is never read from the file.', 'cielo-license-server' ), CLS_Import::FILE ) ); ?></p>
+			</form>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cls_settings">
 				<?php wp_nonce_field( 'cls_settings', 'cls_nonce' ); ?>
-				<h2><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></h2>
+				<h2 id="cls-products"><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></h2>
 				<p><?php esc_html_e( 'One row per plugin. The slug is what the plugin sends as "plugin". Dates are YYYY-MM-DD (UTC). "Updates end" takes a date, a time such as +1 year, or blank for lifetime. Clear the slug to remove a row.', 'cielo-license-server' ); ?></p>
 				<p><?php esc_html_e( 'Updates are decided here, never by the plugin: the plugin asks this server and follows its signed answer. "Updates from": GitHub releases (the default; the plugin finds the newest release of the GitHub repo itself and downloads its zip from GitHub, so the release assets must be public), Another host (the same from the latest.json address: {"version", "package", "sha256", "beta": {…}}), or This server (a one-hour link on this server that works only for that site; it redirects to the GitHub zip, or serves a private zip through the cls_download_url filter). Only sites whose license includes updates are told where to download, unless "Sites without a license" is Can update. "See new versions" shows them the new version without a download. "Betas": who is also offered GitHub pre-releases (betas, release candidates) or the latest.json beta.', 'cielo-license-server' ); ?></p>
 				<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( '"Support ends" announces the last day of support and updates. It must be at least %d days away. Saving a new date emails every holder of a license for that plugin and shows the notice on My licenses and in the plugin. Leave empty while support continues.', 'cielo-license-server' ), CLS_END_NOTICE_DAYS ) ); ?></p>
@@ -404,7 +426,7 @@ class CLS_Admin {
 					<thead><tr><?php foreach ( $fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
 					<tbody>
 					<?php $i = 0; foreach ( $products as $slug => $product ) : ?>
-						<tr>
+						<tr<?php echo ( '' !== $filled && $slug === $filled ) ? ' class="cls-imported" style="outline:2px solid #dba617"' : ''; ?>>
 						<?php foreach ( $fields as $field => $label ) : ?>
 							<?php $value = 'slug' === $field ? ( is_string( $slug ) ? $slug : '' ) : ( isset( $product[ $field ] ) ? $product[ $field ] : '' ); ?>
 							<?php if ( isset( $choices[ $field ] ) ) : ?>
@@ -439,13 +461,22 @@ class CLS_Admin {
 						$plan_rows[] = array_merge( (array) $plan, array( 'product' => $product_slug, 'plan' => $plan_slug, 'includes' => implode( ', ', (array) ( isset( $plan['includes'] ) ? $plan['includes'] : array() ) ) ) );
 					}
 				}
+				if ( '' !== $filled && $import['plans'] ) {
+					// The file's plans replace this product's plan rows on the form.
+					$plan_rows = array_values( array_filter( $plan_rows, function ( $row ) use ( $filled ) {
+						return $row['product'] !== $filled;
+					} ) );
+					foreach ( $import['plans'] as $row ) {
+						$plan_rows[] = $row + array( 'imported' => true );
+					}
+				}
 				$plan_rows[] = array();
 				?>
 				<table class="widefat striped">
 					<thead><tr><?php foreach ( $plan_fields as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?></tr></thead>
 					<tbody>
 					<?php foreach ( $plan_rows as $i => $row ) : ?>
-						<tr>
+						<tr<?php echo ! empty( $row['imported'] ) ? ' class="cls-imported" style="outline:2px solid #dba617"' : ''; ?>>
 						<?php foreach ( $plan_fields as $field => $label ) : ?>
 							<td><input type="text" name="plans[<?php echo esc_attr( $i ); ?>][<?php echo esc_attr( $field ); ?>]" value="<?php echo esc_attr( isset( $row[ $field ] ) ? $row[ $field ] : '' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" style="width:100%"></td>
 						<?php endforeach; ?>
@@ -509,7 +540,7 @@ class CLS_Admin {
 					<tr><th><label for="cls-token"><?php esc_html_e( 'GitHub token', 'cielo-license-server' ); ?></label></th>
 						<td><input type="password" id="cls-token" name="github_token" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( get_option( 'cls_github_token', '' ) ? __( 'Saved (leave empty to keep)', 'cielo-license-server' ) : '' ); ?>">
 						<label><input type="checkbox" name="github_token_clear" value="1"> <?php esc_html_e( 'Remove', 'cielo-license-server' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Optional. A read-only token raises GitHub\'s limit from 60 to 5,000 release checks an hour. Without it the last release seen is used whenever GitHub refuses.', 'cielo-license-server' ); ?></p></td></tr>
+						<p class="description"><?php esc_html_e( 'Optional. A read-only token raises GitHub\'s limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets "Fill in from GitHub" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos).', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
 				<?php submit_button(); ?>
 			</form>
