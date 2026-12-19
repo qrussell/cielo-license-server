@@ -140,6 +140,7 @@ class CLS_Import {
 			'updates_url'    => 0 === strpos( $text( 'updates_url' ), 'https://' ) ? esc_url_raw( $text( 'updates_url' ), array( 'https' ) ) : '',
 			'unlicensed'     => cls_clean_unlicensed( $text( 'unlicensed' ) ),
 			'betas'          => cls_clean_betas( $text( 'betas' ) ),
+			'features'       => cls_clean_features( $text( 'features' ) ),
 		);
 		$plans = array();
 		foreach ( isset( $data['plans'] ) && is_array( $data['plans'] ) ? $data['plans'] : array() as $plan_slug => $plan ) {

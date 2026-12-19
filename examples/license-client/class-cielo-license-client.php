@@ -55,6 +55,12 @@
  *   Only the update download needs a valid license.
  * - Treats a copy of the site on another domain as unlicensed until it is
  *   activated there.
+ * - The License box follows the store: which buttons it shows (Get license,
+ *   Buy a license, or a link to the store's Buy page) and what it says to sites
+ *   without a license come from the product's offers in the server's signed
+ *   answers (second signature; Cielo License Server releases after 1.4.0). The
+ *   free_button / buy_button settings below are used only until such an answer
+ *   has arrived, or with an older server.
  * - Get license: one click asks the server for a free license for this site.
  *   The server emails a confirm link; once the owner confirms, the box picks up
  *   the key by itself and activates it. "Buy a license" (optional) opens the
@@ -259,6 +265,7 @@ class Cielo_License_Client {
 			if ( ! is_array( $data ) || empty( $data['status'] ) || ! $this->signed( $action, $data ) ) {
 				continue; // Not an answer from our store: treat it like an unreachable server.
 			}
+			$this->keep_offers( $action, $data );
 			if ( 'rate_limited' === $data['status'] ) {
 				return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
 			}
@@ -271,8 +278,9 @@ class Cielo_License_Client {
 	 * Whether an answer carries a good signature: by a built-in key, for this
 	 * call, this site and this plugin, and made within a day of this site's clock.
 	 */
-	public function signed( $action, array $data ) {
-		$sig = isset( $data['signature'] ) && is_array( $data['signature'] ) ? $data['signature'] : array();
+	public function signed( $action, array $data, $version = 1 ) {
+		$key = 2 === $version ? 'signature2' : 'signature';
+		$sig = isset( $data[ $key ] ) && is_array( $data[ $key ] ) ? $data[ $key ] : array();
 		$kid = isset( $sig['kid'] ) ? (string) $sig['kid'] : '';
 		if ( '' === $kid || empty( $this->args['public_keys'][ $kid ] ) || empty( $sig['sig'] ) || ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
 			return false;
@@ -282,8 +290,12 @@ class Cielo_License_Client {
 		if ( $site !== $this->site() || abs( time() - $ts ) > self::MAX_SKEW ) {
 			return false;
 		}
-		$lines = array( 'cls-sig-v1', $action, $site, $this->args['product'] );
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' ) as $field ) {
+		$fields = array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' );
+		if ( 2 === $version ) {
+			array_push( $fields, 'offers', 'unlicensed', 'buy_url', 'features' );
+		}
+		$lines = array( 2 === $version ? 'cls-sig-v2' : 'cls-sig-v1', $action, $site, $this->args['product'] );
+		foreach ( $fields as $field ) {
 			$lines[] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
 		$lines[] = (string) $ts;
@@ -297,6 +309,73 @@ class Cielo_License_Client {
 		} catch ( Throwable $e ) {
 			return false;
 		}
+	}
+
+	/**
+	 * Keeps the product's offers from an answer whose second signature checks
+	 * out (servers up to 1.4.0 send none: then nothing changes). Kept in their
+	 * own option, apart from the saved license, and used by the License box.
+	 */
+	protected function keep_offers( $action, array $data ) {
+		if ( ! isset( $data['offers'], $data['unlicensed'] ) || ! $this->signed( $action, $data, 2 ) ) {
+			return;
+		}
+		$offers  = array_values( array_intersect( array( 'free', 'buy' ), array_map( 'trim', explode( ',', (string) $data['offers'] ) ) ) );
+		$buy_url = isset( $data['buy_url'] ) ? esc_url_raw( (string) $data['buy_url'], array( 'https', 'http' ) ) : '';
+		$kept    = array(
+			'offers'     => $offers,
+			'unlicensed' => in_array( $data['unlicensed'], array( 'nothing', 'notify', 'update' ), true ) ? (string) $data['unlicensed'] : 'nothing',
+			'buy_url'    => $buy_url,
+			'features'   => isset( $data['features'] ) && 'licensed' === $data['features'] ? 'licensed' : 'full',
+		);
+		if ( get_option( $this->args['option'] . '_offers' ) !== $kept ) {
+			update_option( $this->args['option'] . '_offers', $kept, false );
+		}
+	}
+
+	/**
+	 * What the License box offers: the store's last signed offers, or the
+	 * plugin's own settings until the store has sent some.
+	 *
+	 * @return array { free: bool, buy: bool, buy_url: string, unlicensed: string ('' = unknown), features: full|licensed }
+	 */
+	public function offers() {
+		$kept = get_option( $this->args['option'] . '_offers' );
+		if ( is_array( $kept ) && isset( $kept['offers'], $kept['unlicensed'] ) ) {
+			return array(
+				'free'       => in_array( 'free', (array) $kept['offers'], true ),
+				'buy'        => in_array( 'buy', (array) $kept['offers'], true ),
+				'buy_url'    => isset( $kept['buy_url'] ) ? (string) $kept['buy_url'] : '',
+				'unlicensed' => (string) $kept['unlicensed'],
+				'features'   => isset( $kept['features'] ) ? (string) $kept['features'] : 'full',
+			);
+		}
+		return array(
+			'free'       => (bool) $this->args['free_button'],
+			'buy'        => (bool) $this->args['buy_button'],
+			'buy_url'    => '',
+			'unlicensed' => '',
+			'features'   => 'full',
+		);
+	}
+
+	/**
+	 * Whether the plugin's licensed features may run here. Until the store says
+	 * otherwise they always may: a plugin that has never heard from the store, or
+	 * whose product is set to "Features without a license: Work fully", works
+	 * fully without a license. Once the store's signed answer says "Need a
+	 * license", they need a valid license here (and, with $type, one whose plan
+	 * includes it, such as "addons"). Reads saved answers only; no request.
+	 * Like the rest of the saved answer, the store's last word stays in force
+	 * while it can't be reached.
+	 *
+	 * @param string $type Optional: what the license's plan must include.
+	 */
+	public function features_unlocked( $type = '' ) {
+		if ( 'licensed' !== $this->offers()['features'] ) {
+			return true;
+		}
+		return '' === $type ? $this->is_active() : $this->includes( $type );
 	}
 
 	/** The installed version, from the plugin header. */
@@ -367,6 +446,7 @@ class Cielo_License_Client {
 			$data = $this->request( 'deactivate', $license );
 		}
 		delete_option( $this->args['option'] );
+		delete_option( $this->args['option'] . '_offers' );
 		delete_site_transient( 'update_plugins' );
 		if ( is_wp_error( $data ) ) {
 			return new WP_Error( 'license_server', __( 'The key was removed from this site, but the license server could not be reached to free it. Free the site on the store\'s My licenses page before activating elsewhere.', 'cielo-license-client' ) );
@@ -797,6 +877,16 @@ class Cielo_License_Client {
 			case 'wrong_plugin':
 				return __( 'This key was not found for this plugin. Check the key in your license email.', 'cielo-license-client' );
 			default:
+				// The store may let sites without a license update too (its "Sites without
+				// a license: Can update"): then a license brings no updates of its own.
+				$unlicensed = $this->offers()['unlicensed'];
+				if ( '' === $unlicensed ) { // Older server: go by its last keyless answer.
+					$anon       = get_transient( 'cls_client_anon_' . md5( $this->args['option'] ) );
+					$unlicensed = is_array( $anon ) && ! empty( $anon['package'] ) ? 'update' : 'nothing';
+				}
+				if ( 'update' === $unlicensed ) {
+					return __( 'No license yet. The plugin works and gets updates without one; a license is optional.', 'cielo-license-client' );
+				}
 				return __( 'No license yet. The plugin works without one; a license brings updates.', 'cielo-license-client' );
 		}
 	}
@@ -811,6 +901,8 @@ class Cielo_License_Client {
 		$license = $this->get();
 		$active  = $this->is_active();
 		$claim   = $this->pending_claim();
+		$offers  = $this->offers();
+		$buttons = $offers['free'] || $offers['buy'];
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a notice after a redirect.
 		$message = isset( $_GET[ $id . '_msg' ] ) ? sanitize_text_field( wp_unslash( $_GET[ $id . '_msg' ] ) ) : '';
 		?>
@@ -875,16 +967,18 @@ class Cielo_License_Client {
 					} )();
 					</script>
 				<?php elseif ( '' === $license['key'] || ! $active ) : ?>
-					<?php if ( $this->args['free_button'] || $this->args['buy_button'] ) : ?>
-						<?php if ( $this->args['free_button'] ) : ?>
+					<?php if ( $buttons ) : ?>
+						<?php if ( $offers['free'] ) : ?>
 							<p><label><?php esc_html_e( 'Email for the license', 'cielo-license-client' ); ?><br><input type="email" name="claim_email" class="regular-text" value="<?php echo esc_attr( '' !== $license['email'] ? $license['email'] : get_option( 'admin_email' ) ); ?>"></label></p>
 						<?php endif; ?>
 						<p>
-							<?php if ( $this->args['free_button'] ) : ?>
+							<?php if ( $offers['free'] ) : ?>
 								<button class="button button-primary" name="do" value="get_free"><?php esc_html_e( 'Get license', 'cielo-license-client' ); ?></button>
 							<?php endif; ?>
-							<?php if ( $this->args['buy_button'] ) : ?>
-								<button class="button<?php echo $this->args['free_button'] ? '' : ' button-primary'; ?>" name="do" value="buy"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></button>
+							<?php if ( $offers['buy'] ) : ?>
+								<button class="button<?php echo $offers['free'] ? '' : ' button-primary'; ?>" name="do" value="buy"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></button>
+							<?php elseif ( '' !== $offers['buy_url'] ) : ?>
+								<a class="button" href="<?php echo esc_url( $offers['buy_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></a>
 							<?php endif; ?>
 						</p>
 						<p class="description">
@@ -894,6 +988,8 @@ class Cielo_License_Client {
 							?>
 						</p>
 						<details style="margin:1em 0"><summary><?php esc_html_e( 'Already have a key?', 'cielo-license-client' ); ?></summary>
+					<?php elseif ( '' !== $offers['buy_url'] ) : ?>
+						<p><a class="button" href="<?php echo esc_url( $offers['buy_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></a></p>
 					<?php endif; ?>
 					<p><label><?php esc_html_e( 'License email', 'cielo-license-client' ); ?><br><input type="email" name="license_email" class="regular-text" value="<?php echo esc_attr( $license['email'] ); ?>"></label></p>
 					<p><label><?php esc_html_e( 'License key', 'cielo-license-client' ); ?><br><input type="text" name="license_key" class="regular-text code" autocomplete="off"></label></p>
@@ -906,8 +1002,8 @@ class Cielo_License_Client {
 						}
 						?>
 					</p>
-					<button class="button<?php echo ( $this->args['free_button'] || $this->args['buy_button'] ) ? '' : ' button-primary'; ?>" name="do" value="activate"><?php esc_html_e( 'Activate', 'cielo-license-client' ); ?></button>
-					<?php if ( $this->args['free_button'] || $this->args['buy_button'] ) : ?>
+					<button class="button<?php echo ( $buttons ) ? '' : ' button-primary'; ?>" name="do" value="activate"><?php esc_html_e( 'Activate', 'cielo-license-client' ); ?></button>
+					<?php if ( $buttons ) : ?>
 						</details>
 					<?php endif; ?>
 				<?php else : ?>
@@ -928,7 +1024,9 @@ class Cielo_License_Client {
 		check_admin_referer( $id, $id . '_nonce' );
 		$do   = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		$back = wp_get_referer() ? wp_get_referer() : admin_url();
-		if ( 'get_free' === $do || 'buy' === $do ) {
+		if ( ( 'get_free' === $do && ! $this->offers()['free'] ) || ( 'buy' === $do && ! $this->offers()['buy'] ) ) {
+			$message = __( 'The store does not offer this right now.', 'cielo-license-client' );
+		} elseif ( 'get_free' === $do || 'buy' === $do ) {
 			$result = $this->claim(
 				'buy' === $do ? 'buy' : 'free',
 				isset( $_POST['claim_email'] ) ? sanitize_email( wp_unslash( $_POST['claim_email'] ) ) : get_option( 'admin_email' ),

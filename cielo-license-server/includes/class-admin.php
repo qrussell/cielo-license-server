@@ -382,11 +382,13 @@ class CLS_Admin {
 			'updates_url'    => __( 'latest.json address', 'cielo-license-server' ),
 			'unlicensed'     => __( 'Sites without a license', 'cielo-license-server' ),
 			'betas'          => __( 'Betas', 'cielo-license-server' ),
+			'features'       => __( 'Features without a license', 'cielo-license-server' ),
 		);
 		$choices = array(
 			'updates_from' => cls_updates_from_choices(),
 			'unlicensed'   => cls_unlicensed_choices(),
 			'betas'        => cls_betas_choices(),
+			'features'     => cls_features_choices(),
 		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
 		$saved = ! empty( $_GET['saved'] );
@@ -589,6 +591,7 @@ class CLS_Admin {
 				'updates_url'    => isset( $row['updates_url'] ) && 0 === strpos( trim( (string) $row['updates_url'] ), 'https://' ) ? esc_url_raw( trim( (string) $row['updates_url'] ), array( 'https' ) ) : '',
 				'unlicensed'     => cls_clean_unlicensed( isset( $row['unlicensed'] ) ? sanitize_key( $row['unlicensed'] ) : '' ),
 				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
+				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
 			);
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.

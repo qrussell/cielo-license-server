@@ -16,6 +16,14 @@
  * `site` is the domain as the server stored it; clients check it is their own
  * and that `ts` is recent.
  *
+ * Answers also carry a second signature, `signature2` (v 2), over:
+ *   cls-sig-v2, action, site, plugin, status, expires, updates_end,
+ *   new_version, package, package_sha256, includes, offers, unlicensed,
+ *   buy_url, features, ts
+ * so newer clients can trust the product's offers (what the License box shows)
+ * too. `signature` (v 1) stays exactly as before, so clients already shipped
+ * keep checking it and ignore the new fields.
+ *
  * @package Cielo_License_Server
  */
 
@@ -27,6 +35,9 @@ class CLS_Signing {
 
 	/** Fields covered by the signature, in order. */
 	const FIELDS = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'ts' );
+
+	/** Fields covered by the second (v2) signature, in order. */
+	const FIELDS_V2 = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features', 'ts' );
 
 	/** The 64-byte secret key, or '' when signing is not possible. */
 	private static function secret() {
@@ -60,10 +71,10 @@ class CLS_Signing {
 		return '' === $public ? '' : substr( hash( 'sha256', base64_decode( $public ) ), 0, 16 ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A key, not code.
 	}
 
-	/** The text that is signed for an answer. */
-	public static function message( $fields ) {
-		$lines = array( 'cls-sig-v1' );
-		foreach ( self::FIELDS as $field ) {
+	/** The text that is signed for an answer (version 1 or 2). */
+	public static function message( $fields, $version = 1 ) {
+		$lines = array( 2 === $version ? 'cls-sig-v2' : 'cls-sig-v1' );
+		foreach ( 2 === $version ? self::FIELDS_V2 : self::FIELDS as $field ) {
 			$lines[] = isset( $fields[ $field ] ) ? (string) $fields[ $field ] : '';
 		}
 		return implode( "\n", $lines );
@@ -88,17 +99,19 @@ class CLS_Signing {
 			'plugin' => $plugin,
 			'ts'     => time(),
 		);
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' ) as $field ) {
-			$fields[ $field ] = isset( $data[ $field ] ) ? (string) $data[ $field ] : '';
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features' ) as $field ) {
+			$fields[ $field ] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
-		$data['signature'] = array(
-			'v'    => 1,
-			'alg'  => 'ed25519',
-			'kid'  => self::key_id(),
-			'site' => $site,
-			'ts'   => $fields['ts'],
-			'sig'  => base64_encode( sodium_crypto_sign_detached( self::message( $fields ), $secret ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A signature, not code.
-		);
+		foreach ( array( 1 => 'signature', 2 => 'signature2' ) as $version => $key ) {
+			$data[ $key ] = array(
+				'v'    => $version,
+				'alg'  => 'ed25519',
+				'kid'  => self::key_id(),
+				'site' => $site,
+				'ts'   => $fields['ts'],
+				'sig'  => base64_encode( sodium_crypto_sign_detached( self::message( $fields, $version ), $secret ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A signature, not code.
+			);
+		}
 		return $data;
 	}
 }

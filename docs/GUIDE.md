@@ -248,9 +248,11 @@ On your settings page, for administrators:
 $acme_license->render_box();
 ```
 
-It shows the status, **Get license** (and **Buy a license** when turned on; see "Get license, from inside the plugin" above), the email and key fields with **Activate** under *Already have a key?*, then **Check now** and **Deactivate on this site** once active, plus any end-of-support notice from the store. Activating sends the email, the key and the site's domain; Get license sends the email and the domain; the box says so. Set `'free_button' => false` for a plugin without free licenses.
+It shows the status, **Get license** and **Buy a license** as the store offers them (see below), the email and key fields with **Activate** under *Already have a key?*, then **Check now** and **Deactivate on this site** once active, plus any end-of-support notice from the store. Activating sends the email, the key and the site's domain; Get license sends the email and the domain; the box says so.
 
-To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates".
+**The store decides what the box offers.** Every signed answer, including the keyless update check from sites without a license, says what the product offers right now: **Get license** while its free window (Free from / Free until) is open, **Buy a license** when one of its plans is sold through WooCommerce (or a link to its *Buy page* otherwise), and what sites without a license get (*Sites without a license*; with *Can update* the box says a license is optional). **Features without a license** decides what the plugin itself does: *Work fully* (the default; licenses are optional) or *Need a license* (the plugin's licensed features, checked with `$acme_license->features_unlocked()`, or `features_unlocked( 'addons' )` for what a plan must include, need a valid license). A copy that has never heard from the store always works fully. Change those in Licenses > Settings and every installed copy follows at its next check (about every 12 hours), with no plugin release. `free_button` and `buy_button` are only used until the plugin has heard from a store that sends offers.
+
+To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates". For features that should need a license, gate them with `$acme_license->features_unlocked()`: true until the store's product is set to *Features without a license: Need a license*, so a plugin can ship free now and turn paid later from the store alone.
 
 ### Step 4: free the license on uninstall
 
@@ -274,7 +276,8 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
 5. **Site moves:** a copy on another domain is unlicensed (it asks only as a site without a license) until activated there.
 6. **Plans:** offer updates only when `includes` has `updates`; unlock templates or add-ons only from a signed answer that includes them.
-7. Without a saved license, send only a keyless `update` call and follow its answer; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
+7. **Offers:** show Get license / Buy a license and the no-license wording from the last signed `offers` and `unlicensed`, checked with the second signature `signature2` (see "Signed answers" in API.md).
+8. Without a saved license, send only a keyless `update` call and follow its answer; ask at most every 12 hours (the server allows 60 calls in 10 minutes per site and per key); free the license on uninstall; show `notice` (an announced end of support); list the store under External services.
 
 Writing your own client: the full API is in [API.md](API.md), including the exact signed text under "Signed answers". In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status` and a `signature`.
 
