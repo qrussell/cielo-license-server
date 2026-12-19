@@ -154,6 +154,7 @@ class Cielo_License_Client {
 		add_action( 'in_plugin_update_message-' . $this->basename, array( $this, 'update_message' ), 10, 2 );
 		add_action( 'admin_post_' . $this->args['option'], array( $this, 'handle_form' ) );
 		add_action( 'wp_ajax_' . $this->args['option'] . '_poll', array( $this, 'ajax_poll' ) );
+		add_filter( 'plugins_api', array( $this, 'details' ), 10, 3 );
 	}
 
 	/* ---------- The saved license ---------- */
@@ -184,6 +185,8 @@ class Cielo_License_Client {
 				'plan'        => '',
 				'includes'    => array(),
 				'claim'       => array(),
+				'held_by'     => '',
+				'staging'     => '',
 			)
 		);
 	}
@@ -236,7 +239,7 @@ class Cielo_License_Client {
 	 * @return array|WP_Error The signed answer (always has "status"), or WP_Error
 	 *                        when no address gave a good answer.
 	 */
-	public function request( $action, array $license ) {
+	public function request( $action, array $license, array $extra = array() ) {
 		$error = new WP_Error( 'license_server', __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) );
 		foreach ( $this->servers() as $server ) {
 			$response = wp_remote_post(
@@ -248,12 +251,15 @@ class Cielo_License_Client {
 						'Accept'       => 'application/json',
 					),
 					'body'    => wp_json_encode(
-						array(
-							'license_key' => $license['key'],
-							'email'       => $license['email'],
-							'domain'      => $this->site(),
-							'plugin'      => $this->args['product'],
-							'version'     => $this->version(),
+						array_merge(
+							$extra,
+							array(
+								'license_key' => $license['key'],
+								'email'       => $license['email'],
+								'domain'      => $this->site(),
+								'plugin'      => $this->args['product'],
+								'version'     => $this->version(),
+							)
 						)
 					),
 				)
@@ -398,6 +404,10 @@ class Cielo_License_Client {
 		if ( isset( $data['new_version'] ) ) {
 			$license['new_version'] = sanitize_text_field( (string) $data['new_version'] );
 		}
+		// Where the license is held when this site was refused (domain_limit), and the
+		// last day of a staging copy's updates. For the License box only.
+		$license['held_by'] = 'domain_limit' === $license['status'] && isset( $data['domain'] ) ? sanitize_text_field( (string) $data['domain'] ) : '';
+		$license['staging'] = 'valid' === $license['status'] && isset( $data['staging_until'] ) ? sanitize_text_field( (string) $data['staging_until'] ) : '';
 		return $license;
 	}
 
@@ -406,7 +416,7 @@ class Cielo_License_Client {
 	 *
 	 * @return true|WP_Error
 	 */
-	public function activate( $email, $key ) {
+	public function activate( $email, $key, $mode = '' ) {
 		$email = strtolower( sanitize_email( (string) $email ) );
 		$key   = preg_replace( '/[^A-Za-z0-9\-]/', '', (string) $key );
 		if ( ! is_email( $email ) || '' === $key || strlen( $key ) > 64 ) {
@@ -424,7 +434,9 @@ class Cielo_License_Client {
 				'site'  => $this->site(),
 			)
 		);
-		$data = $this->request( 'activate', $license );
+		// "move": free the license's other site(s) and use it here. "staging": a test
+		// copy of a licensed site, updated for 14 days without using a site.
+		$data = $this->request( 'activate', $license, in_array( $mode, array( 'move', 'staging' ), true ) ? array( 'mode' => $mode ) : array() );
 		if ( is_wp_error( $data ) ) {
 			return $data;
 		}
@@ -476,9 +488,57 @@ class Cielo_License_Client {
 			set_transient( $cache, array(), HOUR_IN_SECONDS ); // Try again in an hour; keep the saved status.
 			return null;
 		}
+		return $this->take_update( $data, false );
+	}
+
+	/**
+	 * The update call this site would make now, for a batch of several plugins
+	 * (the SDK's update-many), or null when the last answer is still fresh.
+	 *
+	 * @return array|null { plugin, version, license_key, email }
+	 */
+	public function update_item() {
+		$license  = $this->get();
+		$licensed = '' !== $license['key'] && $this->site() === $license['site'];
+		if ( is_array( get_transient( $licensed ? 'cls_client_' . md5( $this->args['option'] ) : 'cls_client_anon_' . md5( $this->args['option'] ) ) ) ) {
+			return null;
+		}
+		return array(
+			'plugin'      => $this->args['product'],
+			'version'     => $this->version(),
+			'license_key' => $licensed ? $license['key'] : '',
+			'email'       => $licensed ? $license['email'] : '',
+		);
+	}
+
+	/**
+	 * Takes an update answer: from check(), or from a batch call ($check true).
+	 * Only an answer signed for this site and plugin is kept.
+	 *
+	 * @param array $data  The answer.
+	 * @param bool  $check Check the signature (a batch answer has not been checked yet).
+	 * @return array|null The answer, or null when it was not taken.
+	 */
+	public function take_update( array $data, $check = true ) {
+		if ( $check && ( empty( $data['status'] ) || 'rate_limited' === $data['status'] || ! $this->signed( 'update', $data ) ) ) {
+			return null;
+		}
+		$license = $this->get();
+		if ( '' === $license['key'] || $this->site() !== $license['site'] ) {
+			if ( 'no_license' !== $data['status'] ) {
+				return null;
+			}
+			set_transient( 'cls_client_anon_' . md5( $this->args['option'] ), $data, self::TTL );
+			return $data;
+		}
 		$this->save( $this->remember( $license, $data ) );
-		set_transient( $cache, $data, self::TTL );
+		set_transient( 'cls_client_' . md5( $this->args['option'] ), $data, self::TTL );
 		return $data;
+	}
+
+	/** License API addresses, in order (for the SDK's batch call). */
+	public function server_list() {
+		return $this->servers();
 	}
 
 	/**
@@ -790,6 +850,14 @@ class Cielo_License_Client {
 			'package'     => $release['package'],
 			'url'         => $this->args['get_url'],
 		);
+		// Minimum WordPress and PHP and "Tested up to" for the new version, so
+		// WordPress itself holds back an update this site can't run.
+		$info = $this->info();
+		foreach ( array( 'requires', 'requires_php', 'tested' ) as $key ) {
+			if ( isset( $info[ $key ] ) ) {
+				$item->$key = $info[ $key ];
+			}
+		}
 		if ( version_compare( $item->new_version, $this->version(), '>' ) ) {
 			$transient->response[ $this->basename ] = $item;
 		} else {
@@ -838,6 +906,96 @@ class Cielo_License_Client {
 		return $file;
 	}
 
+	/**
+	 * What the server says about the latest release (unsigned, display only):
+	 * requires, requires_php, tested (version numbers), changelog (Markdown), date.
+	 */
+	public function info() {
+		$data = $this->check();
+		$info = is_array( $data ) && isset( $data['info'] ) && is_array( $data['info'] ) ? $data['info'] : array();
+		$out  = array();
+		foreach ( array( 'requires', 'requires_php', 'tested' ) as $key ) {
+			if ( isset( $info[ $key ] ) && is_string( $info[ $key ] ) && preg_match( '/^[0-9][0-9.]{0,15}$/', $info[ $key ] ) ) {
+				$out[ $key ] = $info[ $key ];
+			}
+		}
+		if ( isset( $info['date'] ) && is_string( $info['date'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $info['date'] ) ) {
+			$out['date'] = $info['date'];
+		}
+		if ( isset( $info['changelog'] ) && is_string( $info['changelog'] ) ) {
+			$out['changelog'] = substr( $info['changelog'], 0, 20000 );
+		}
+		return $out;
+	}
+
+	/**
+	 * "View details" on the Plugins and Updates screens: the new version, what it
+	 * needs, and the release notes from the server.
+	 *
+	 * @param false|object|array $result Another filter's answer.
+	 * @param string             $action plugins_api action.
+	 * @param object             $args   Has slug.
+	 * @return false|object|array
+	 */
+	public function details( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || ! is_object( $args ) || empty( $args->slug ) || dirname( $this->basename ) !== $args->slug ) {
+			return $result;
+		}
+		$release = $this->latest();
+		$info    = $this->info();
+		$details = (object) array(
+			'name'          => $this->args['name'],
+			'slug'          => dirname( $this->basename ),
+			'version'       => $release ? $release['version'] : $this->version(),
+			'requires'      => isset( $info['requires'] ) ? $info['requires'] : '',
+			'requires_php'  => isset( $info['requires_php'] ) ? $info['requires_php'] : '',
+			'tested'        => isset( $info['tested'] ) ? $info['tested'] : '',
+			'last_updated'  => isset( $info['date'] ) ? $info['date'] : '',
+			'homepage'      => $this->args['get_url'],
+			'download_link' => $release ? $release['package'] : '',
+			'sections'      => array(
+				'changelog' => isset( $info['changelog'] ) && '' !== trim( $info['changelog'] ) ? self::markdown( $info['changelog'] ) : '<p>' . esc_html__( 'No release notes.', 'cielo-license-client' ) . '</p>',
+			),
+		);
+		return $details;
+	}
+
+	/** A small, safe Markdown to HTML for release notes: headings, lists, bold, code, links. */
+	public static function markdown( $text ) {
+		$html = '';
+		$list = false;
+		foreach ( preg_split( '/\r\n|\r|\n/', (string) $text ) as $line ) {
+			$line   = rtrim( $line );
+			$inline = function ( $t ) {
+				$t = esc_html( $t );
+				$t = preg_replace( '/\*\*(.+?)\*\*/', '<strong>$1</strong>', $t );
+				$t = preg_replace( '/`([^`]+)`/', '<code>$1</code>', $t );
+				return preg_replace_callback(
+					'/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/',
+					function ( $m ) {
+						return '<a href="' . esc_url( html_entity_decode( $m[2] ) ) . '">' . $m[1] . '</a>';
+					},
+					$t
+				);
+			};
+			if ( preg_match( '/^\s*[-*]\s+(.*)$/', $line, $m ) ) {
+				$html .= ( $list ? '' : '<ul>' ) . '<li>' . $inline( $m[1] ) . '</li>';
+				$list  = true;
+				continue;
+			}
+			if ( $list ) {
+				$html .= '</ul>';
+				$list  = false;
+			}
+			if ( preg_match( '/^#{1,6}\s+(.*)$/', $line, $m ) ) {
+				$html .= '<h4>' . $inline( $m[1] ) . '</h4>';
+			} elseif ( '' !== trim( $line ) ) {
+				$html .= '<p>' . $inline( $line ) . '</p>';
+			}
+		}
+		return wp_kses_post( $html . ( $list ? '</ul>' : '' ) );
+	}
+
 	/** Whether a signed answer's "includes" list has a type. */
 	protected function answer_includes( array $data, $type ) {
 		return in_array( $type, array_map( 'trim', explode( ',', isset( $data['includes'] ) ? (string) $data['includes'] : '' ) ), true );
@@ -866,7 +1024,11 @@ class Cielo_License_Client {
 				return __( 'Not active on this site. Click Activate.', 'cielo-license-client' );
 			case 'domain_limit':
 				/* translators: %s: the site that holds the license */
-				return sprintf( __( 'This license is already active on %s. Deactivate it there first, or free that site on the store\'s My licenses page.', 'cielo-license-client' ), isset( $data['domain'] ) ? sanitize_text_field( (string) $data['domain'] ) : __( 'another site', 'cielo-license-client' ) );
+				return sprintf( __( 'This license is already active on %s. Move it here, use this site as a staging copy for 14 days, or deactivate it there first.', 'cielo-license-client' ), ! empty( $data['domain'] ) ? sanitize_text_field( (string) $data['domain'] ) : ( '' !== $this->get()['held_by'] ? $this->get()['held_by'] : __( 'another site', 'cielo-license-client' ) ) );
+			case 'staging_used':
+				return __( 'This staging copy\'s 14 days have ended. Move the license here, or use a key of its own.', 'cielo-license-client' );
+			case 'staging_limit':
+				return __( 'This license already has 3 staging copies running. Wait for one to end, or deactivate it there.', 'cielo-license-client' );
 			case 'expired':
 				return __( 'This license has ended. The plugin keeps working; updates need a renewed license.', 'cielo-license-client' );
 			case 'revoked':
@@ -967,6 +1129,19 @@ class Cielo_License_Client {
 					} )();
 					</script>
 				<?php elseif ( '' === $license['key'] || ! $active ) : ?>
+					<?php if ( '' !== $license['key'] && ( 'domain_limit' === $license['status'] || $this->site() !== $license['site'] ) ) : ?>
+						<p><?php echo esc_html( $this->status_text( 'domain_limit' ) ); ?></p>
+						<p>
+							<button class="button button-primary" name="do" value="move"><?php esc_html_e( 'Move the license here', 'cielo-license-client' ); ?></button>
+							<button class="button" name="do" value="staging"><?php esc_html_e( 'This is a staging copy (14 days)', 'cielo-license-client' ); ?></button>
+						</p>
+						<p class="description">
+							<?php
+							/* translators: %s: this site's domain */
+							echo esc_html( sprintf( __( 'Move frees the other site and activates %s. A staging copy gets updates for 14 days without using a site. Both send the saved email and key with this site\'s address.', 'cielo-license-client' ), $this->site() ) );
+							?>
+						</p>
+					<?php endif; ?>
 					<?php if ( $buttons ) : ?>
 						<?php if ( $offers['free'] ) : ?>
 							<p><label><?php esc_html_e( 'Email for the license', 'cielo-license-client' ); ?><br><input type="email" name="claim_email" class="regular-text" value="<?php echo esc_attr( '' !== $license['email'] ? $license['email'] : get_option( 'admin_email' ) ); ?>"></label></p>
@@ -1007,6 +1182,10 @@ class Cielo_License_Client {
 						</details>
 					<?php endif; ?>
 				<?php else : ?>
+					<?php if ( '' !== $license['staging'] ) : ?>
+						<p><?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Staging copy: updates through %s, without using a site. Move the license here to keep this site.', 'cielo-license-client' ), $license['staging'] ) ); ?>
+							<button class="button-link" name="do" value="move"><?php esc_html_e( 'Move the license here', 'cielo-license-client' ); ?></button></p>
+					<?php endif; ?>
 					<button class="button" name="do" value="check"><?php esc_html_e( 'Check now', 'cielo-license-client' ); ?></button>
 					<button class="button" name="do" value="deactivate"><?php esc_html_e( 'Deactivate on this site', 'cielo-license-client' ); ?></button>
 				<?php endif; ?>
@@ -1050,6 +1229,10 @@ class Cielo_License_Client {
 				isset( $_POST['license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['license_key'] ) ) : ''
 			);
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'License activated. This site now gets updates.', 'cielo-license-client' );
+		} elseif ( 'move' === $do || 'staging' === $do ) {
+			$saved   = $this->get();
+			$result  = $this->activate( $saved['email'], $saved['key'], $do );
+			$message = is_wp_error( $result ) ? $result->get_error_message() : ( 'staging' === $do ? __( 'Staging copy: this site gets updates for 14 days without using a site.', 'cielo-license-client' ) : __( 'License moved here. This site now gets updates.', 'cielo-license-client' ) );
 		} elseif ( 'deactivate' === $do ) {
 			$result  = $this->deactivate();
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'License deactivated on this site. You can now activate it on another site.', 'cielo-license-client' );

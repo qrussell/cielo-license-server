@@ -55,6 +55,17 @@ The store decides, per product (Licenses > Settings > Products), never the plugi
 
 `new_version` is the latest release the server sees (GitHub's latest release, or the host's `version`); the plugin uses the newer of it and what it finds through the pointer. Each download asks `update` again first, so a license that has ended, or a plan without `updates`, stops downloads at once.
 
+**Release info (1.4.1).** When `new_version` is given, `update` also returns `info` (not signed; for display): `requires`, `requires_php`, `tested` (from `readme.txt` at the release's tag on GitHub, or the same keys in latest.json), `changelog` (the GitHub release text or latest.json `changelog`, Markdown) and `date`. Clients use it for WordPress's "View details" and put the three versions on the update entry, so WordPress holds back an update the site can't run. It never decides whether or where to download.
+
+**Several plugins in one call (1.4.1).** `POST update-many` with `{"domain", "items": [{"plugin", "version", "license_key", "email"}, …]}` (up to 20; a plugin once) answers `{"status": "ok", "items": {"<plugin>": <the update answer>}}`: each item exactly as its own `update` call, signed for its plugin, with its own refusals and rate limits. An empty key gets the keyless answer. Servers without it answer 404; clients then call `update` per plugin.
+
+**Staging copies and moving (1.4.1).** `activate` takes an optional `mode`:
+
+| `mode` | What happens |
+| --- | --- |
+| `staging` | This domain is a test copy: `valid` for 14 days without using a site, with `expires` (signed) set to its last day when that is sooner and `staging_until`. Up to 3 running per license (`staging_limit`); a domain whose 14 days ended can't start again (`staging_used`). `verify`, `update` and downloads treat it as active until then; `deactivate` frees it. |
+| `move` | Frees the license's counted sites when it is full, then activates this domain. 5 moves a day per license. |
+
 **Sites without a license.** A plugin with no saved license (or a copy on another domain) calls `update` with an empty `license_key` and `email`, at most every 12 hours. The answer is signed for that `domain`, has `status: no_license`, and follows the product's **Sites without a license** setting: *Can update* (default since 1.4.1: `package` as for a licensed site), *See new versions* (`new_version` only) or *Nothing* (empty `new_version` and `package`). Each call is counted under Licenses > Installations (1.4.1): only the `domain`, `plugin`, `version`, the server address called and the time are kept, in the table `{prefix}cls_sites`, for products set up on the server; rows older than 90 days are removed.
 
 ## Get license (one click, 1.3.0)

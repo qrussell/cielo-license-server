@@ -54,7 +54,8 @@ WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on loca
 python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free license per site), Setup page and backups, plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
-tests/sdk_test.sh            # 28 checks: the SDK (two plugins, newest copy loaded, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
+python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
+tests/sdk_test.sh            # 38 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
 ```
 
 Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every merge request, with WooCommerce 10.4.2 from its GitHub release.

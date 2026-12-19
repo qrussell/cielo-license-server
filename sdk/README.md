@@ -71,6 +71,9 @@ The filter `<product>_license_servers` (with `-` as `_`, such as `acme_widgets_l
 - Every plugin that ships this folder registers its copy when it loads. On `plugins_loaded` (priority 1) the **newest** copy's code is loaded, once, and starts a client for every registered plugin. So two plugins can ship different SDK versions without clashing, and nothing needs renaming.
 - `cielo-license.json` is read for `slug`, `name` and the `client` object only. Its other fields are the store's (Licenses > Settings > Set up a product from GitHub reads the same file), and the plugin ignores them: **the store decides** sites, terms, betas and where updates come from, and sends it in signed answers.
 - The client accepts only answers signed by the public key written into `cielo-license.json`, for this site, made within a day. It keeps the last good answer if the store can't be reached and shows a notice after 30 days. A copy of the site on another domain is unlicensed until activated there.
+- When two or more plugins on a site use the SDK, their update checks go to the store in one call.
+- **View details** shows the release notes from the store, and WordPress holds back an update whose *Requires PHP* or *Requires at least* the site doesn't meet.
+- A copy of the site offers **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
 - It sends the license key and email (once saved), this site's domain, the plugin slug and version. Nothing else.
 
 ## Upgrading the SDK

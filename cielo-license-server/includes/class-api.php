@@ -51,6 +51,15 @@ class CLS_API {
 		}
 		register_rest_route(
 			self::NS,
+			'/update-many',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'update_many' ),
+				'permission_callback' => '__return_true', // Public: each item's key and email are its proof.
+			)
+		);
+		register_rest_route(
+			self::NS,
 			'/public-key',
 			array(
 				'methods'             => 'GET',
@@ -108,6 +117,8 @@ class CLS_API {
 			// "Product for older clients", so other products' keys are refused.
 			'plugin'  => isset( $p['plugin'] ) && '' !== $p['plugin'] ? sanitize_key( (string) $p['plugin'] ) : (string) get_option( 'cls_legacy_product', '' ),
 			'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
+			// activate only: "move" frees the license's other sites first; "staging" marks a test copy.
+			'mode'    => isset( $p['mode'] ) && in_array( $p['mode'], array( 'move', 'staging' ), true ) ? $p['mode'] : '',
 		);
 		$route      = explode( '/', untrailingslashit( $request->get_route() ) );
 		self::$call = array(
@@ -222,8 +233,47 @@ class CLS_API {
 		if ( '' === $p['domain'] ) {
 			return self::answer( array( 'status' => 'invalid', 'error' => __( 'No domain given.', 'cielo-license-server' ) ) );
 		}
+		if ( 'staging' === $p['mode'] && ! in_array( $p['domain'], $license['domains'], true ) ) {
+			// A copy of a licensed site for testing: updates for CLS_STAGING_DAYS, no site used.
+			$until = cls_add_staging( $license, $p['domain'] );
+			if ( is_wp_error( $until ) ) {
+				return self::answer( array( 'status' => $until->get_error_code(), 'error' => $until->get_error_message() ) );
+			}
+			cls_mark_seen( $license['id'], $p['domain'] );
+			return self::answer( self::for_site( self::valid( $license, $p['plugin'] ), cls_license( $license['id'] ), $p['domain'] ) );
+		}
+		if ( 'move' === $p['mode'] && ! in_array( $p['domain'], $license['domains'], true ) && ! cls_is_dev_domain( $p['domain'] ) ) {
+			// The site moved (or the owner chose this one): free the sites that count, then add this one.
+			if ( ! cls_rate_limit( 'move-' . $license['id'], 5, DAY_IN_SECONDS ) ) {
+				return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'This license has moved too often today. Try again tomorrow, or free a site under My licenses.', 'cielo-license-server' ) ), 429 );
+			}
+			$counted = cls_counted_domains( $license['domains'] );
+			if ( $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
+				foreach ( $counted as $old ) {
+					cls_remove_domain( $license['id'], $old, 'moved' );
+				}
+				$license = cls_license( $license['id'] );
+			}
+		}
 		$limit = self::add_domain( $license, $p['domain'] );
 		return $limit ? $limit : self::answer( self::valid( $license, $p['plugin'] ) );
+	}
+
+	/**
+	 * Adjusts a valid answer for a staging copy: its "expires" (signed) becomes the
+	 * day its staging ends, when that is sooner than the license's end, and
+	 * "staging_until" says so.
+	 */
+	private static function for_site( $out, $license, $domain ) {
+		if ( in_array( $domain, $license['domains'], true ) || empty( $license['staging'][ $domain ] ) ) {
+			return $out;
+		}
+		$day = gmdate( 'Y-m-d', $license['staging'][ $domain ] - 1 );
+		if ( 'lifetime' === $out['expires'] || strcmp( $day, $out['expires'] ) < 0 ) {
+			$out['expires'] = $day;
+		}
+		$out['staging_until'] = $day;
+		return $out;
 	}
 
 	public static function deactivate( WP_REST_Request $request ) {
@@ -235,7 +285,7 @@ class CLS_API {
 		if ( ! $license ) {
 			$license = cls_license( cls_find_license( $p['key'] ) );
 		}
-		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
+		if ( ! in_array( $p['domain'], $license['domains'], true ) && ! isset( $license['staging'][ $p['domain'] ] ) ) {
 			return self::answer( array( 'status' => 'not_active' ) );
 		}
 		cls_remove_domain( $license['id'], $p['domain'], 'deactivated' );
@@ -259,11 +309,11 @@ class CLS_API {
 			}
 			return self::answer( self::valid( $license, $p['plugin'] ) );
 		}
-		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
+		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'expires' => '' === $license['expires'] ? 'lifetime' : $license['expires'] ) );
 		}
 		cls_mark_seen( $license['id'], $p['domain'] );
-		return self::answer( self::valid( $license, $p['plugin'] ) );
+		return self::answer( self::for_site( self::valid( $license, $p['plugin'] ), $license, $p['domain'] ) );
 	}
 
 	public static function update( WP_REST_Request $request ) {
@@ -281,17 +331,71 @@ class CLS_API {
 			$data['package']     = '';
 			return self::answer( $data, $refusal->get_status() );
 		}
-		if ( ! in_array( $p['domain'], $license['domains'], true ) ) {
+		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
 			return self::answer( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ) );
 		}
 		cls_mark_seen( $license['id'], $p['domain'] );
-		$out                = self::valid( $license, $p['plugin'] );
+		$out                = self::for_site( self::valid( $license, $p['plugin'] ), $license, $p['domain'] );
 		$out['new_version'] = $version;
 		$out['package']     = '';
 		if ( in_array( 'updates', cls_license_includes( $license ), true ) ) {
 			$out = self::add_package( $out, $release, $license['id'], $p, $product );
 		}
+		if ( '' !== $version ) {
+			$out['info'] = self::release_info( $release );
+		}
 		return self::answer( $out );
+	}
+
+	/** Most items in one update-many call. */
+	const MANY_MAX = 20;
+
+	/**
+	 * Several plugins on one site ask for updates in one call: {domain, items: [
+	 * {plugin, version, license_key, email}, …]}. Each item is answered exactly as
+	 * its own update call would be (signed for its plugin, with its own refusals and
+	 * rate limits), in "items" keyed by plugin slug.
+	 */
+	public static function update_many( WP_REST_Request $request ) {
+		$body   = $request->get_json_params();
+		$domain = is_array( $body ) && isset( $body['domain'] ) ? (string) $body['domain'] : '';
+		$items  = is_array( $body ) && isset( $body['items'] ) && is_array( $body['items'] ) ? array_slice( $body['items'], 0, self::MANY_MAX ) : array();
+		$out    = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) || empty( $item['plugin'] ) || ! is_string( $item['plugin'] ) ) {
+				continue;
+			}
+			$slug = sanitize_key( $item['plugin'] );
+			if ( '' === $slug || isset( $out[ $slug ] ) ) {
+				continue;
+			}
+			$one = new WP_REST_Request( 'POST', '/' . self::NS . '/update' );
+			$one->set_header( 'Content-Type', 'application/json' );
+			$one->set_body(
+				wp_json_encode(
+					array(
+						'license_key' => isset( $item['license_key'] ) && is_string( $item['license_key'] ) ? $item['license_key'] : '',
+						'email'       => isset( $item['email'] ) && is_string( $item['email'] ) ? $item['email'] : '',
+						'domain'      => $domain,
+						'plugin'      => $slug,
+						'version'     => isset( $item['version'] ) && is_string( $item['version'] ) ? $item['version'] : '',
+					)
+				)
+			);
+			$answer       = self::update( $one );
+			$out[ $slug ] = $answer->get_data();
+		}
+		self::$call = array(
+			'action' => '',
+			'site'   => '',
+			'plugin' => '',
+		);
+		return new WP_REST_Response(
+			array(
+				'status' => 'ok',
+				'items'  => (object) $out,
+			)
+		);
 	}
 
 	/**
@@ -317,6 +421,9 @@ class CLS_API {
 		$out['new_version'] = $release ? $release['version'] : '';
 		if ( 'update' === $product['unlicensed'] ) {
 			$out = self::add_package( $out, $release, 0, $p, $product );
+		}
+		if ( '' !== $out['new_version'] ) {
+			$out['info'] = self::release_info( $release );
 		}
 		return self::answer( $out );
 	}
@@ -409,7 +516,7 @@ class CLS_API {
 			if ( ! $product || 'update' !== $product['unlicensed'] ) {
 				return self::answer( array( 'status' => 'invalid' ), 403 );
 			}
-		} elseif ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( 'updates', cls_license_includes( $license ), true ) || ! in_array( $args['d'], $license['domains'], true ) || ! cls_license_covers( $license, $args['p'] ) ) {
+		} elseif ( 'cielo_license' !== get_post_type( $args['l'] ) || 'revoked' === $license['status'] || cls_is_past( $license['expires'] ) || ! in_array( 'updates', cls_license_includes( $license ), true ) || ! cls_license_has_site( $license, $args['d'] ) || ! cls_license_covers( $license, $args['p'] ) ) {
 			return self::answer( array( 'status' => 'invalid' ), 403 );
 		}
 		if ( $product && 'server' !== $product['updates_from'] ) {
@@ -480,10 +587,76 @@ class CLS_API {
 			'zip'     => isset( $data['assets'][0]['browser_download_url'] ) ? (string) $data['assets'][0]['browser_download_url'] : '',
 			// GitHub gives each asset's checksum as "sha256:<hex>".
 			'sha256'  => isset( $data['assets'][0]['digest'] ) && preg_match( '/^sha256:([0-9a-f]{64})$/', (string) $data['assets'][0]['digest'], $m ) ? $m[1] : '',
+			'notes'   => isset( $data['body'] ) && is_string( $data['body'] ) ? substr( $data['body'], 0, 20000 ) : '',
+			'date'    => isset( $data['published_at'] ) && is_string( $data['published_at'] ) ? substr( $data['published_at'], 0, 10 ) : '',
 		);
+		// Requires at least / Requires PHP / Tested up to, from the release's readme.txt:
+		// read once per release (kept with the last release seen).
+		if ( $last && $last['version'] === $release['version'] && isset( $last['requires'] ) ) {
+			$release += array_intersect_key( $last, array_flip( array( 'requires', 'requires_php', 'tested' ) ) );
+		} else {
+			$release += self::readme_requirements( $repo, (string) $data['tag_name'], $headers );
+		}
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( $repo ), $release, false );
 		return $release;
+	}
+
+	/**
+	 * Requires at least, Requires PHP and Tested up to from a GitHub repo's
+	 * readme.txt at a tag. Empty values when there is none.
+	 *
+	 * @return array { requires, requires_php, tested }
+	 */
+	public static function readme_requirements( $repo, $tag, $headers ) {
+		$out      = array(
+			'requires'     => '',
+			'requires_php' => '',
+			'tested'       => '',
+		);
+		$response = wp_remote_get(
+			'https://api.github.com/repos/' . $repo . '/contents/readme.txt?ref=' . rawurlencode( $tag ),
+			array(
+				'timeout' => 10,
+				'headers' => array_merge( $headers, array( 'Accept' => 'application/vnd.github.raw+json' ) ),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return $out;
+		}
+		return self::requirements_from_text( substr( (string) wp_remote_retrieve_body( $response ), 0, 8192 ) );
+	}
+
+	/** Reads "Requires at least:", "Requires PHP:" and "Tested up to:" lines (readme.txt or a plugin header). */
+	public static function requirements_from_text( $text ) {
+		$out = array();
+		foreach ( array( 'requires' => 'Requires at least', 'requires_php' => 'Requires PHP', 'tested' => 'Tested up to' ) as $key => $label ) {
+			$out[ $key ] = preg_match( '/^[\s*#=]*' . $label . ':\s*([0-9][0-9.]*)/mi', $text, $m ) ? $m[1] : '';
+		}
+		return $out;
+	}
+
+	/**
+	 * What a site shows about the latest release, sent unsigned next to the signed
+	 * fields: requires (WordPress), requires_php, tested, changelog (the release
+	 * notes, Markdown) and date. The plugin only uses it to show "View details" and
+	 * to let WordPress hold back an update the site can't run; it never decides
+	 * whether or where to download.
+	 */
+	public static function release_info( $release ) {
+		if ( ! $release ) {
+			return array();
+		}
+		$info = array();
+		foreach ( array( 'requires', 'requires_php', 'tested', 'date' ) as $key ) {
+			if ( ! empty( $release[ $key ] ) ) {
+				$info[ $key ] = (string) $release[ $key ];
+			}
+		}
+		if ( ! empty( $release['notes'] ) ) {
+			$info['changelog'] = (string) $release['notes'];
+		}
+		return $info;
 	}
 
 	/**
@@ -526,10 +699,19 @@ class CLS_API {
 			return $last;
 		}
 		$sha     = isset( $data['sha256'] ) && is_string( $data['sha256'] ) ? strtolower( $data['sha256'] ) : '';
+		$text    = function ( $key, $max = 32 ) use ( $data ) {
+			return isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? substr( (string) $data[ $key ], 0, $max ) : '';
+		};
 		$release = array(
-			'version' => $version,
-			'zip'     => $zip,
-			'sha256'  => preg_match( '/^[0-9a-f]{64}$/', $sha ) ? $sha : '',
+			'version'      => $version,
+			'zip'          => $zip,
+			'sha256'       => preg_match( '/^[0-9a-f]{64}$/', $sha ) ? $sha : '',
+			// Optional: "requires", "requires_php", "tested", "changelog" (Markdown), "date".
+			'requires'     => preg_match( '/^[0-9.]+$/', $text( 'requires' ) ) ? $text( 'requires' ) : '',
+			'requires_php' => preg_match( '/^[0-9.]+$/', $text( 'requires_php' ) ) ? $text( 'requires_php' ) : '',
+			'tested'       => preg_match( '/^[0-9.]+$/', $text( 'tested' ) ) ? $text( 'tested' ) : '',
+			'notes'        => $text( 'changelog', 20000 ),
+			'date'         => preg_match( '/^\d{4}-\d{2}-\d{2}/', $text( 'date' ) ) ? substr( $text( 'date' ), 0, 10 ) : '',
 		);
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( 'url:' . $url ), $release, false );
@@ -546,6 +728,15 @@ class CLS_API {
  */
 function cls_remove_domain( $license_id, $domain, $how = 'deactivated' ) {
 	$license = cls_license( $license_id );
+	if ( isset( $license['staging'][ $domain ] ) ) {
+		$staging = $license['staging'];
+		unset( $staging[ $domain ] );
+		update_post_meta( $license_id, '_license_staging', $staging );
+		if ( ! in_array( $domain, $license['domains'], true ) ) {
+			cls_log( $license_id, $how, $domain );
+			return;
+		}
+	}
 	if ( ! in_array( $domain, $license['domains'], true ) ) {
 		return;
 	}

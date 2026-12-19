@@ -302,11 +302,19 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 
 Writing your own client: the full API is in [API.md](API.md), including the exact signed text under "Signed answers". In short, `POST` JSON `{license_key, email, domain, plugin, version}` to `activate`, `deactivate`, `verify` or `update`; every answer has a `status` and a `signature`.
 
+### Copies, staging sites and moves
+
+A copy of a licensed site on another domain is unlicensed until the owner chooses, in the License box: **Move the license here** (frees the old site; for a site that moved) or **This is a staging copy** (updates for 14 days without using a site, up to 3 copies at a time). Local and test domains (`localhost`, `.local`, `.test`) never need either.
+
+### Renewal reminders
+
+Licenses > Settings > **Renewal reminders** emails the owner 30 days and 7 days before a dated license's updates end, with the product's Buy page (or My licenses). Default: paid licenses only. The filter `cls_renewal_reminder` changes the email.
+
 ## 7. Publish releases
 
 Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against GitHub's SHA-256 digest; the store never hosts or passes on the zip.
 
-1. Raise the `Version:` in your plugin header.
+1. Raise the `Version:` in your plugin header. Keep `Requires at least`, `Requires PHP` and `Tested up to` current in `readme.txt`: the server reads them at the release's tag and WordPress then holds back the update on sites that can't run it. The GitHub release text becomes the **View details** changelog. (With *Another host*, put `requires`, `requires_php`, `tested` and `changelog` in latest.json.)
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
 3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Drafts are never offered. Mark betas and release candidates (`v1.2.0-beta.1`) as pre-releases: only sites the product's **Betas** setting allows get them (by default, sites already running a beta), and those sites also get the final release when it comes.
 4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. **Check now** in the License box, or Dashboard > Updates > Check again, asks at once.
