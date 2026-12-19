@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Checks the SDK (sdk/) and Licenses > Integrate against the test site. Two plugins
+# ship the SDK: "Acme Widgets" (product notebook, settings from the cielo-license.json
+# the Integrate page makes) and "Beta Gadgets" (product later, settings as arguments,
+# with a newer copy of the SDK, which must be the one loaded).
+# Run after setup-site.sh. Exits non-zero on any FAIL.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
+ROOT="${SITE_ROOT:-/tmp/cls-site}"; PLUGINS="$ROOT/site/wp-content/plugins"; URL=http://localhost:8098
+A="$PLUGINS/acme-sdk"; B="$PLUGINS/beta-gadgets"
+rm -rf "$A" "$B"; mkdir -p "$A" "$B"
+"$REPO/bin/copy-sdk.sh" "$A/cielo-license" > /dev/null
+"$REPO/bin/copy-sdk.sh" "$B/cielo-license" > /dev/null
+# Beta Gadgets ships a "newer" SDK: same code, version 9.9.9, and a marker.
+sed -i "s/'1\.0\.0'/'9.9.9'/g" "$B/cielo-license/cielo-license.php"
+printf "\ndefine( 'CLS_TEST_SDK_FROM', 'beta-gadgets' );\n" >> "$B/cielo-license/class-cielo-license-sdk.php"
+cat > "$A/acme-sdk.php" <<'PHP'
+<?php
+/**
+ * Plugin Name: Acme Widgets (SDK)
+ * Version: 1.0.0
+ * Update URI: http://localhost:8098/acme-widgets
+ */
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_register( __FILE__ );
+PHP
+cat > "$A/uninstall.php" <<'PHP'
+<?php
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_uninstall( 'notebook' );
+PHP
+cat > "$B/beta-gadgets.php" <<'PHP'
+<?php
+/**
+ * Plugin Name: Beta Gadgets
+ * Version: 2.0.0
+ */
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_register(
+	__FILE__,
+	array(
+		'product'      => 'later',
+		'name'         => 'Beta Gadgets',
+		'servers'      => array( 'http://localhost:8098/wp-json/cielo-licenses/v1/' ),
+		'public_keys'  => array( 'k' => 'placeholder' ), // Replaced in the test, below.
+		'license_page' => false,
+	)
+);
+PHP
+T=$(mktemp -d)/t.php
+cat > "$T" <<'PHP'
+<?php
+$_SERVER['HTTP_HOST'] = 'localhost:8098'; $_SERVER['REQUEST_URI'] = '/';
+define( 'WP_ADMIN', true );
+require getenv( 'ROOT' ) . '/site/wp-load.php';
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+require_once ABSPATH . 'wp-admin/includes/admin.php';
+function ok( $n, $c, $i = '' ) { echo ( $c ? 'PASS ' : 'FAIL ' ) . $n . ( $c ? '' : ' ' . print_r( $i, true ) ) . "\n"; }
+wp_set_current_user( 1 );
+if ( 'setup' !== getenv( 'STEP' ) ) {
+	add_filter( 'home_url', function () { return 'https://sdk.example.net'; } );
+}
+switch ( getenv( 'STEP' ) ) {
+	case 'setup':
+		// The JSON exactly as Licenses > Integrate hands it out.
+		file_put_contents( WP_PLUGIN_DIR . '/acme-sdk/cielo-license.json', CLS_Integrate::config_json( 'notebook' ) );
+		$b = file_get_contents( WP_PLUGIN_DIR . '/beta-gadgets/beta-gadgets.php' );
+		file_put_contents( WP_PLUGIN_DIR . '/beta-gadgets/beta-gadgets.php', str_replace( "array( 'k' => 'placeholder' )", var_export( array( CLS_Signing::key_id() => CLS_Signing::public_key() ), true ), $b ) );
+		activate_plugin( 'acme-sdk/acme-sdk.php' );
+		activate_plugin( 'beta-gadgets/beta-gadgets.php' );
+		$c = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'sdk@example.com' ) );
+		update_option( 'sdk_test_license', $c );
+		$cfg = json_decode( file_get_contents( WP_PLUGIN_DIR . '/acme-sdk/cielo-license.json' ), true );
+		ok( 'integrate: JSON has the product, the License API address first and the public key', 'notebook' === $cfg['slug'] && cls_api_url() === $cfg['client']['servers'][0] && array( CLS_Signing::key_id() => CLS_Signing::public_key() ) === $cfg['client']['public_keys'], $cfg );
+		ok( 'integrate: get_url is the product\'s sign-up page; Get license on (free window set), Buy off (no WooCommerce product)', home_url( '/free/' ) === $cfg['client']['get_url'] && true === $cfg['client']['free_button'] && false === $cfg['client']['buy_button'], $cfg['client'] );
+		$rows = CLS_Import::rows( $cfg, 'acme/notebook' );
+		ok( 'integrate: Set up a product from GitHub reads the same file back to the same row', ! is_wp_error( $rows ) && 'notebook' === $rows['slug'] && 'server' === $rows['product']['updates_from'], $rows );
+		ok( 'integrate: SDK zip has its four files', 4 === count( CLS_Integrate::sdk_files() ), CLS_Integrate::sdk_files() );
+		ok( 'integrate: unknown product has no JSON', '' === CLS_Integrate::config_json( 'nope' ) );
+		break;
+	case 'loaded':
+		global $cielo_license_sdk;
+		$a = cielo_license( 'notebook' );
+		$b = cielo_license( 'later' );
+		ok( 'sdk: both plugins have a client', $a instanceof Cielo_License_Client && $b instanceof Cielo_License_Client );
+		ok( 'sdk: the newest copy (9.9.9, Beta Gadgets) is the one loaded, once', '9.9.9' === $cielo_license_sdk['version'] && defined( 'CLS_TEST_SDK_FROM' ) && false !== strpos( ( new ReflectionClass( 'Cielo_License_SDK' ) )->getFileName(), '/beta-gadgets/' ) );
+		// The client class too, unless another plugin (client_test.sh's) already loaded its own copy.
+		ok( 'sdk: the client class comes from the newest copy', is_plugin_active( 'acme-widgets/acme-widgets.php' ) || false !== strpos( ( new ReflectionClass( 'Cielo_License_Client' ) )->getFileName(), '/beta-gadgets/' ) );
+		ok( 'sdk: unknown product gives null', null === cielo_license( 'nope' ) );
+		$links = apply_filters( 'plugin_action_links_acme-sdk/acme-sdk.php', array(), 'acme-sdk/acme-sdk.php' );
+		ok( 'sdk: "Add license" link on the Plugins screen, to the License page', isset( $links['cielo-license'] ) && false !== strpos( $links['cielo-license'], 'options.php?page=notebook-license' ) && false !== strpos( $links['cielo-license'], 'Add license' ), $links );
+		$links = apply_filters( 'plugin_action_links_beta-gadgets/beta-gadgets.php', array(), 'beta-gadgets/beta-gadgets.php' );
+		ok( 'sdk: license_page false adds no link', ! isset( $links['cielo-license'] ), $links );
+		wp_set_current_user( 0 );
+		$links = apply_filters( 'plugin_action_links_acme-sdk/acme-sdk.php', array(), 'acme-sdk/acme-sdk.php' );
+		ok( 'sdk: no link for someone who can\'t manage options', ! isset( $links['cielo-license'] ) );
+		wp_set_current_user( 1 );
+		$id  = (int) get_option( 'sdk_test_license' );
+		$key = cls_license( $id )['key'];
+		$r   = $a->activate( 'sdk@example.com', $key );
+		ok( 'sdk: activate through the SDK client (signed answer accepted with the JSON\'s key)', ! is_wp_error( $r ) && $a->is_active(), $r );
+		$links = apply_filters( 'plugin_action_links_acme-sdk/acme-sdk.php', array(), 'acme-sdk/acme-sdk.php' );
+		ok( 'sdk: link reads "License" once active', false !== strpos( $links['cielo-license'], '>License<' ), $links );
+		ok( 'sdk: includes() works through cielo_license()', cielo_license( 'notebook' )->includes( 'updates' ) );
+		wp_cache_flush();
+		ok( 'sdk: server has the site', in_array( 'sdk.example.net', cls_license( $id )['domains'], true ) );
+		ok( 'sdk: settings kept for uninstall (no secret, just addresses, key, slug, file)', is_array( get_option( 'cielo_license_sdk_notebook' ) ) && WP_PLUGIN_DIR . '/acme-sdk/acme-sdk.php' === get_option( 'cielo_license_sdk_notebook' )['file'] );
+		break;
+	case 'page':
+		global $submenu;
+		do_action( 'admin_menu' );
+		$found = false;
+		foreach ( isset( $submenu['options.php'] ) ? $submenu['options.php'] : array() as $item ) {
+			$found = $found || 'notebook-license' === $item[2];
+		}
+		ok( 'sdk: License page registered (hidden, under options.php)', $found, isset( $submenu['options.php'] ) ? $submenu['options.php'] : null );
+		$_GET['page'] = 'notebook-license';
+		ob_start();
+		Cielo_License_SDK::render_page();
+		$html = ob_get_clean();
+		ok( 'sdk: License page shows the box with Deactivate', false !== strpos( $html, 'id="notebook_license"' ) && false !== strpos( $html, 'Deactivate on this site' ), substr( $html, 0, 400 ) );
+		break;
+	case 'uninstall':
+		$id = (int) get_option( 'sdk_test_license' );
+		// As WordPress runs it: the plugin's main file is not loaded, uninstall.php is.
+		include WP_PLUGIN_DIR . '/acme-sdk/uninstall.php';
+		wp_cache_flush();
+		ok( 'sdk: uninstall frees the site on the server', ! in_array( 'sdk.example.net', cls_license( $id )['domains'], true ), cls_license( $id )['domains'] );
+		ok( 'sdk: uninstall forgets the saved settings', false === get_option( 'cielo_license_sdk_notebook' ) );
+		break;
+	case 'missing':
+		// A plugin with neither cielo-license.json nor settings: licensing is off, no error.
+		$r = Cielo_License_SDK::start( WP_PLUGIN_DIR . '/nothing-here/nothing.php' );
+		ok( 'sdk: missing settings give no client and no error', null === $r && null === cielo_license( 'nothing' ) );
+		break;
+}
+PHP
+run() { env ROOT="$ROOT" "$@" php "$T"; }
+OUT=$( {
+  run STEP=setup
+  run STEP=loaded
+  run STEP=page
+  # Licenses > Integrate in the browser's place: admin only, both downloads.
+  J=$(mktemp); D=$(mktemp -d)
+  curl -s -c "$J" -b "$J" -o /dev/null "$URL/wp-login.php"
+  curl -s -c "$J" -b "$J" -o /dev/null --data-urlencode log=admin --data-urlencode pwd=admin-pass-123 --data-urlencode testcookie=1 "$URL/wp-login.php"
+  P=$(curl -s -b "$J" "$URL/wp-admin/edit.php?post_type=cielo_license&page=cls-integrate&product=notebook")
+  grep -q "cielo_license_register( __FILE__ );" <<< "$P" && grep -q "cielo_license_uninstall( &#039;notebook&#039; );" <<< "$P" && echo "PASS integrate: page shows the two lines and the uninstall line" || echo "FAIL integrate: page"
+  SDK=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=sdk[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')
+  CFG=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=config[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')
+  curl -s -b "$J" -o "$D/sdk.zip" "$URL/wp-admin/$SDK"
+  ( cd "$D" && unzip -q sdk.zip ) && [ -f "$D/cielo-license/cielo-license.php" ] && [ -f "$D/cielo-license/class-cielo-license-client.php" ] && [ -f "$D/cielo-license/class-cielo-license-sdk.php" ] && echo "PASS integrate: SDK zip unzips to cielo-license/ with the loader, SDK and client" || echo "FAIL integrate: SDK zip"
+  curl -s -b "$J" "$URL/wp-admin/$CFG" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS integrate: cielo-license.json download" if d["slug"]=="notebook" and d["client"]["public_keys"] else "FAIL integrate: json")' 2>/dev/null || echo "FAIL integrate: json download"
+  curl -s -o /dev/null -w '%{http_code}' "$URL/wp-admin/$SDK" | grep -qv '^200$' && ! curl -s "$URL/wp-admin/$SDK" | grep -q '"slug"' && echo "PASS integrate: downloads refused when signed out" || echo "FAIL integrate: signed out"
+  P=$(curl -s -b "$J" "$URL/wp-admin/options.php?page=notebook-license")
+  grep -q '<h1>Notebook license</h1>' <<< "$P" && grep -q 'id="notebook_license"' <<< "$P" && echo "PASS sdk: License page opens from the Plugins link, titled with the plugin's name" || echo "FAIL sdk: License page over HTTP"
+  P=$(curl -s -b "$J" "$URL/wp-admin/plugins.php")
+  grep -q 'options.php?page=notebook-license' <<< "$P" && echo "PASS sdk: Plugins screen shows the link" || echo "FAIL sdk: Plugins screen link"
+  rm -rf "$J" "$D"
+  run STEP=uninstall
+  run STEP=missing
+} 2>&1 )
+echo "$OUT"
+echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"
+! grep -qv '^PASS' <<< "$OUT"

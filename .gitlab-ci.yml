@@ -12,7 +12,7 @@ workflow:
 .lint: &lint
   stage: lint
   script:
-    - find cielo-license-server examples -name '*.php' -print0 | xargs -0 -n1 php -l
+    - find cielo-license-server examples sdk -name '*.php' -print0 | xargs -0 -n1 php -l
 
 site-version:
   stage: lint
@@ -45,6 +45,7 @@ test:
     - python3 tests/api_test.py
     - python3 tests/woo_test.py
     - tests/client_test.sh
+    - tests/sdk_test.sh
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
   artifacts:

@@ -17,6 +17,7 @@ cp "$HERE/test-helpers.php" site/wp-content/mu-plugins/cls-test-helpers.php
 sed "s#__ROOT__#$ROOT/site#" "$HERE/wp-config.php" > site/wp-config.php
 sed "s#__ROOT__#$ROOT/site#" "$HERE/router.php" > router.php
 cp -R "$REPO/cielo-license-server" site/wp-content/plugins/
+"$REPO/bin/copy-sdk.sh" site/wp-content/plugins/cielo-license-server/sdk
 SITE="$ROOT/site" php "$HERE/install.php"
 if [ -n "${WC_ZIP:-}" ]; then
   unzip -q "$WC_ZIP" -d site/wp-content/plugins

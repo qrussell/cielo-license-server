@@ -1,0 +1,210 @@
+<?php
+/**
+ * Cielo License SDK: starts a Cielo_License_Client for each plugin that called
+ * cielo_license_register(), and gives each one a License page and a "License"
+ * link on the Plugins screen. Loaded once, from the newest copy of the SDK.
+ *
+ * @package Cielo_License_SDK
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Cielo_License_SDK {
+
+	/** The settings file read next to the plugin's main file. */
+	const CONFIG_FILE = 'cielo-license.json';
+
+	/** @var Cielo_License_Client[] By product slug. */
+	protected static $clients = array();
+
+	/** @var array Settings by product slug, as started. */
+	protected static $settings = array();
+
+	/**
+	 * Starts licensing for one plugin.
+	 *
+	 * Settings come from cielo-license.json next to $file ("slug", "name" and the
+	 * "client" object), then from $args, which win:
+	 *
+	 * - servers      License API addresses, the store's first, then fallbacks.
+	 * - public_keys  Key id => base64 Ed25519 public key, from the store.
+	 * - product      The product slug (the file's "slug").
+	 * - name         The plugin's name (the file's "name").
+	 * - get_url      Where people get a key. Optional.
+	 * - free_button  Show Get license (default true).
+	 * - buy_button   Show Buy a license (default false).
+	 * - buy_plan     The plan Buy a license sells (default "paid").
+	 * - option       Option name for the saved license (default "<product>_license").
+	 * - license_page Add a License page and a Plugins-screen link (default true). Set
+	 *                false when the plugin shows render_box() on its own page.
+	 *
+	 * @param string $file The plugin's main file.
+	 * @param array  $args Settings that override the file.
+	 * @return Cielo_License_Client|null Null when a required setting is missing.
+	 */
+	public static function start( $file, array $args = array() ) {
+		$settings = array_merge( self::read_config( $file ), $args );
+		$settings = wp_parse_args(
+			$settings,
+			array(
+				'servers'      => array(),
+				'public_keys'  => array(),
+				'product'      => '',
+				'license_page' => true,
+			)
+		);
+		$settings['file']    = $file;
+		$settings['product'] = sanitize_key( $settings['product'] );
+		if ( '' === $settings['product'] || ( ! $settings['servers'] && empty( $settings['server'] ) ) || ! $settings['public_keys'] ) {
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Tells the developer what is missing.
+				error_log( sprintf( 'Cielo License SDK: %s needs a product slug, servers and public_keys (in %s or the arguments). Licensing is off for it.', $file, self::CONFIG_FILE ) );
+			}
+			return null;
+		}
+		$product = $settings['product'];
+		if ( isset( self::$clients[ $product ] ) ) {
+			return self::$clients[ $product ];
+		}
+		$client                     = new Cielo_License_Client( $settings );
+		self::$clients[ $product ]  = $client;
+		self::$settings[ $product ] = $settings;
+		self::remember( $product, $settings );
+		if ( $settings['license_page'] ) {
+			add_action( 'admin_menu', array( __CLASS__, 'add_pages' ) );
+			add_filter( 'plugin_action_links_' . plugin_basename( $file ), array( __CLASS__, 'plugin_link' ), 10, 2 );
+		}
+		return $client;
+	}
+
+	/**
+	 * The client for a product, or null.
+	 *
+	 * @param string $product Product slug.
+	 * @return Cielo_License_Client|null
+	 */
+	public static function client( $product ) {
+		$product = sanitize_key( $product );
+		return isset( self::$clients[ $product ] ) ? self::$clients[ $product ] : null;
+	}
+
+	/**
+	 * Frees the license on this site and forgets the saved settings.
+	 *
+	 * @param string $product Product slug.
+	 */
+	public static function uninstall( $product ) {
+		$product = sanitize_key( $product );
+		$client  = self::client( $product );
+		if ( ! $client ) {
+			$saved = get_option( self::option( $product ) );
+			if ( is_array( $saved ) && ! empty( $saved['file'] ) ) {
+				$saved['license_page'] = false;
+				$client                = self::start( $saved['file'], $saved );
+			}
+		}
+		if ( $client ) {
+			$client->deactivate();
+		}
+		delete_option( self::option( $product ) );
+	}
+
+	/**
+	 * Settings from cielo-license.json next to the main plugin file: "slug", "name"
+	 * and the "client" object. Other fields in the file are the store's and are not read.
+	 *
+	 * @param string $file The plugin's main file.
+	 * @return array
+	 */
+	protected static function read_config( $file ) {
+		$path = dirname( $file ) . '/' . self::CONFIG_FILE;
+		if ( ! is_readable( $path ) ) {
+			return array();
+		}
+		$json = json_decode( (string) file_get_contents( $path ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		if ( ! is_array( $json ) ) {
+			return array();
+		}
+		$settings = isset( $json['client'] ) && is_array( $json['client'] ) ? $json['client'] : array();
+		if ( ! empty( $json['slug'] ) ) {
+			$settings['product'] = (string) $json['slug'];
+		}
+		if ( ! empty( $json['name'] ) && empty( $settings['name'] ) ) {
+			$settings['name'] = (string) $json['name'];
+		}
+		return $settings;
+	}
+
+	/** Option that keeps a product's settings for cielo_license_uninstall(). */
+	protected static function option( $product ) {
+		return 'cielo_license_sdk_' . str_replace( '-', '_', $product );
+	}
+
+	/** Saves the settings for uninstall, only when they changed. */
+	protected static function remember( $product, array $settings ) {
+		$keep = array_intersect_key( $settings, array_flip( array( 'file', 'servers', 'server', 'public_keys', 'product', 'name', 'option' ) ) );
+		if ( get_option( self::option( $product ) ) !== $keep ) {
+			update_option( self::option( $product ), $keep, false );
+		}
+	}
+
+	/** Page slug of a product's License page. */
+	protected static function page( $product ) {
+		return $product . '-license';
+	}
+
+	/** Adds each product's License page, reached from its Plugins-screen link (not shown in the menu). */
+	public static function add_pages() {
+		static $added = false;
+		if ( $added ) {
+			return;
+		}
+		$added = true;
+		foreach ( self::$settings as $product => $settings ) {
+			if ( ! $settings['license_page'] ) {
+				continue;
+			}
+			$name = isset( $settings['name'] ) && '' !== $settings['name'] ? $settings['name'] : $product;
+			/* translators: %s: plugin name */
+			$title = sprintf( __( '%s license', 'cielo-license-client' ), $name );
+			add_submenu_page( 'options.php', $title, $title, 'manage_options', self::page( $product ), array( __CLASS__, 'render_page' ) );
+		}
+	}
+
+	/** The License page: the plugin's name and its License box. */
+	public static function render_page() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which box to show.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		foreach ( self::$settings as $product => $settings ) {
+			if ( self::page( $product ) === $page ) {
+				echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
+				self::$clients[ $product ]->render_box();
+				echo '</div>';
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Adds "License" to the plugin's row on the Plugins screen.
+	 *
+	 * @param array  $links  Action links.
+	 * @param string $plugin plugin-folder/plugin-file.php.
+	 * @return array
+	 */
+	public static function plugin_link( $links, $plugin ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return $links;
+		}
+		foreach ( self::$settings as $product => $settings ) {
+			if ( $settings['license_page'] && plugin_basename( $settings['file'] ) === $plugin ) {
+				$client = self::$clients[ $product ];
+				$label  = $client->is_active() ? __( 'License', 'cielo-license-client' ) : __( 'Add license', 'cielo-license-client' );
+				$links  = array_merge( array( 'cielo-license' => '<a href="' . esc_url( admin_url( 'options.php?page=' . self::page( $product ) ) ) . '">' . esc_html( $label ) . '</a>' ), $links );
+			}
+		}
+		return $links;
+	}
+}

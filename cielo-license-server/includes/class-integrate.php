@@ -1,0 +1,321 @@
+<?php
+/**
+ * Licenses > Integrate: everything a plugin developer needs to add licensing to a
+ * product, filled in from this store's settings. Pick a product, download the SDK
+ * folder and the product's cielo-license.json (with this store's addresses and
+ * public key written in), then add two lines to the plugin.
+ *
+ * @package Cielo_License_Server
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CLS_Integrate {
+
+	/** The SDK folder's name inside a plugin. */
+	const SDK_FOLDER = 'cielo-license';
+
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
+		add_action( 'admin_post_cls_integrate_download', array( __CLASS__, 'download' ) );
+	}
+
+	public static function menu() {
+		add_submenu_page( 'edit.php?post_type=cielo_license', __( 'Add licensing to a plugin', 'cielo-license-server' ), __( 'Integrate', 'cielo-license-server' ), 'manage_options', 'cls-integrate', array( __CLASS__, 'page' ) );
+	}
+
+	/**
+	 * The SDK's files: name in the folder => path on this server. The release zip
+	 * carries them in cielo-license-server/sdk/ (bin/build-zip.sh); a checkout of the
+	 * repo reads sdk/ and examples/license-client/ instead.
+	 *
+	 * @return array<string, string> Empty when a file is missing.
+	 */
+	public static function sdk_files() {
+		$names = array( 'cielo-license.php', 'class-cielo-license-sdk.php', 'class-cielo-license-client.php', 'README.md' );
+		$built = dirname( CLS_FILE ) . '/sdk/';
+		$repo  = dirname( dirname( CLS_FILE ) ) . '/';
+		$files = array();
+		foreach ( $names as $name ) {
+			if ( is_readable( $built . $name ) ) {
+				$files[ $name ] = $built . $name;
+			} elseif ( 'class-cielo-license-client.php' === $name && is_readable( $repo . 'examples/license-client/' . $name ) ) {
+				$files[ $name ] = $repo . 'examples/license-client/' . $name;
+			} elseif ( is_readable( $repo . 'sdk/' . $name ) ) {
+				$files[ $name ] = $repo . 'sdk/' . $name;
+			} else {
+				return array();
+			}
+		}
+		return $files;
+	}
+
+	/**
+	 * Addresses a plugin should call: the License API address, then this site's own
+	 * REST address as the fallback when they differ.
+	 *
+	 * @return string[]
+	 */
+	public static function servers() {
+		$servers = array( cls_api_url() );
+		$own     = trailingslashit( rest_url( 'cielo-licenses/v1/' ) );
+		if ( $own !== $servers[0] ) {
+			$servers[] = $own;
+		}
+		return $servers;
+	}
+
+	/**
+	 * The published page with this product's sign-up form, or the Buy page, or ''.
+	 *
+	 * @param string $slug    Product slug.
+	 * @param array  $product Product settings.
+	 */
+	public static function get_url( $slug, array $product ) {
+		$pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => 'publish',
+				's'              => '[cielo_license_signup',
+				'posts_per_page' => 20,
+				'fields'         => 'ids',
+			)
+		);
+		foreach ( $pages as $id ) {
+			if ( preg_match( '/\[cielo_license_signup[^\]]*product=["\']?' . preg_quote( $slug, '/' ) . '["\'\s\]]/', (string) get_post_field( 'post_content', $id ) ) ) {
+				return (string) get_permalink( $id );
+			}
+		}
+		return (string) $product['buy_url'];
+	}
+
+	/**
+	 * A product's cielo-license.json: the store's fields (so Settings > Set up a
+	 * product from GitHub can read it back) and the "client" object the SDK reads.
+	 *
+	 * @param string $slug Product slug.
+	 * @return array|null
+	 */
+	public static function config( $slug ) {
+		$products = cls_products();
+		if ( ! isset( $products[ $slug ] ) ) {
+			return null;
+		}
+		$p      = $products[ $slug ];
+		$config = array(
+			'slug'           => $slug,
+			'name'           => $p['name'],
+			'repo'           => $p['repo'],
+			'free_from'      => $p['free_from'],
+			'free_until'     => $p['free_until'],
+			'free_expires'   => $p['free_expires'],
+			'paid_expires'   => $p['paid_expires'],
+			'sites'          => (int) $p['max_domains'],
+			'buy_url'        => $p['buy_url'],
+			'woo_product_id' => (int) $p['woo_product_id'],
+			'updates_from'   => $p['updates_from'],
+			'updates_url'    => $p['updates_url'],
+			'unlicensed'     => $p['unlicensed'],
+			'betas'          => $p['betas'],
+			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
+		);
+		$saved = get_option( 'cls_plans', array() );
+		if ( is_array( $saved ) && ! empty( $saved[ $slug ] ) ) {
+			$config['plans'] = array();
+			foreach ( (array) $saved[ $slug ] as $plan_slug => $plan ) {
+				$plan                          = (array) $plan;
+				$config['plans'][ $plan_slug ] = array(
+					'name'           => isset( $plan['name'] ) ? (string) $plan['name'] : $plan_slug,
+					'term'           => isset( $plan['term'] ) ? (string) $plan['term'] : '',
+					'sites'          => isset( $plan['max_domains'] ) ? (int) $plan['max_domains'] : 1,
+					'includes'       => cls_clean_includes( isset( $plan['includes'] ) ? $plan['includes'] : array( 'updates' ) ),
+					'woo_product_id' => isset( $plan['woo_product_id'] ) ? (int) $plan['woo_product_id'] : 0,
+				);
+			}
+		}
+		$sells = (int) $p['woo_product_id'] > 0;
+		foreach ( isset( $config['plans'] ) ? $config['plans'] : array() as $plan ) {
+			$sells = $sells || $plan['woo_product_id'] > 0;
+		}
+		$config['client'] = array(
+			'servers'     => self::servers(),
+			'public_keys' => array( CLS_Signing::key_id() => CLS_Signing::public_key() ),
+			'get_url'     => self::get_url( $slug, $p ),
+			'free_button' => '' !== $p['free_from'],
+			'buy_button'  => $sells && class_exists( 'WooCommerce' ),
+		);
+		return $config;
+	}
+
+	/** The JSON text of a product's cielo-license.json. */
+	public static function config_json( $slug ) {
+		$config = self::config( $slug );
+		return null === $config ? '' : wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n";
+	}
+
+	/** Licenses > Integrate. */
+	public static function page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$products = cls_products();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the product shown.
+		$slug = isset( $_GET['product'] ) ? sanitize_key( wp_unslash( $_GET['product'] ) ) : (string) key( $products );
+		if ( ! isset( $products[ $slug ] ) ) {
+			$slug = (string) key( $products );
+		}
+		$sdk = self::sdk_files();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Add licensing to a plugin', 'cielo-license-server' ); ?></h1>
+			<?php if ( ! $products ) : ?>
+				<p><?php echo wp_kses_post( sprintf( /* translators: %s: link to Settings */ __( 'Add a product first under <a href="%s">Licenses &gt; Settings</a>.', 'cielo-license-server' ), esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings#cls-products' ) ) ) ); ?></p>
+			</div>
+				<?php
+				return;
+			endif;
+			?>
+			<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+				<input type="hidden" name="post_type" value="cielo_license">
+				<input type="hidden" name="page" value="cls-integrate">
+				<p><label><?php esc_html_e( 'Plugin:', 'cielo-license-server' ); ?>
+					<select name="product" onchange="this.form.submit()">
+						<?php foreach ( $products as $product_slug => $product ) : ?>
+							<option value="<?php echo esc_attr( $product_slug ); ?>" <?php selected( $slug, $product_slug ); ?>><?php echo esc_html( $product['name'] . ' (' . $product_slug . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select></label>
+					<noscript><?php submit_button( __( 'Show', 'cielo-license-server' ), 'secondary', '', false ); ?></noscript>
+				</p>
+			</form>
+			<?php if ( '' === CLS_Signing::public_key() ) : ?>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'This server has no signing key (PHP\'s sodium extension is missing), so plugins could not check its answers. Fix that first.', 'cielo-license-server' ); ?></p></div>
+			<?php endif; ?>
+
+			<h2><?php esc_html_e( '1. Download two things', 'cielo-license-server' ); ?></h2>
+			<p>
+				<?php if ( $sdk ) : ?>
+					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=sdk&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'The SDK (cielo-license folder, zip)', 'cielo-license-server' ); ?></a>
+				<?php else : ?>
+					<span class="description"><?php esc_html_e( 'The SDK files are missing from this copy of the server plugin.', 'cielo-license-server' ); ?></span>
+				<?php endif; ?>
+				<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=config&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'cielo-license.json', 'cielo-license-server' ); ?></a>
+			</p>
+			<p><?php esc_html_e( 'Unzip the SDK into your plugin\'s folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store\'s License API address, its fallback, the public key and the product\'s settings; the "client" part is what the plugin reads, the rest lets Settings > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key.', 'cielo-license-server' ); ?></p>
+			<details><summary><?php esc_html_e( 'See cielo-license.json', 'cielo-license-server' ); ?></summary>
+				<textarea class="large-text code" rows="16" readonly onclick="this.select()"><?php echo esc_textarea( self::config_json( $slug ) ); ?></textarea>
+			</details>
+
+			<h2><?php esc_html_e( '2. Add two lines to the main plugin file', 'cielo-license-server' ); ?></h2>
+			<textarea class="large-text code" rows="3" readonly onclick="this.select()">require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_register( __FILE__ );</textarea>
+			<p><?php echo wp_kses_post( sprintf( /* translators: %s: example header line */ __( 'Also add %s to the plugin header, so WordPress.org never offers another plugin with the same folder name as an update.', 'cielo-license-server' ), '<code>Update URI: ' . esc_html( home_url( '/' . $slug ) ) . '</code>' ) ); ?></p>
+			<p><?php esc_html_e( 'That gives the plugin an "Add license" link on the Plugins screen (a License page with Get license, Activate and Deactivate), and updates through Dashboard > Updates as this store decides. The plugin keeps working without a license.', 'cielo-license-server' ); ?></p>
+
+			<h2><?php esc_html_e( '3. Free the license when the plugin is deleted', 'cielo-license-server' ); ?></h2>
+			<p><?php esc_html_e( 'In uninstall.php:', 'cielo-license-server' ); ?></p>
+			<textarea class="large-text code" rows="2" readonly onclick="this.select()"><?php echo esc_textarea( "require_once __DIR__ . '/cielo-license/cielo-license.php';\ncielo_license_uninstall( '" . $slug . "' );" ); ?></textarea>
+
+			<h2><?php esc_html_e( '4. Say what it sends', 'cielo-license-server' ); ?></h2>
+			<p><?php esc_html_e( 'Paste under "External services" in readme.txt:', 'cielo-license-server' ); ?></p>
+			<textarea class="large-text" rows="5" readonly onclick="this.select()"><?php echo esc_textarea( self::readme_text( $products[ $slug ] ) ); ?></textarea>
+
+			<h2><?php esc_html_e( 'Optional', 'cielo-license-server' ); ?></h2>
+			<ul style="list-style:disc;margin-left:2em">
+				<li><?php echo wp_kses_post( sprintf( /* translators: %s: code */ __( 'Unlock what a plan includes: %s (true only while a valid license that includes it is active here).', 'cielo-license-server' ), '<code>cielo_license( \'' . esc_html( $slug ) . '\' )->includes( \'templates\' )</code>' ) ); ?></li>
+				<li><?php echo wp_kses_post( sprintf( /* translators: 1: code, 2: code */ __( 'Show the License box on your own settings page: %1$s, and register with %2$s to drop the SDK\'s own page.', 'cielo-license-server' ), '<code>cielo_license( \'' . esc_html( $slug ) . '\' )->render_box()</code>', '<code>cielo_license_register( __FILE__, array( \'license_page\' => false ) )</code>' ) ); ?></li>
+				<li><?php esc_html_e( 'Call cielo_license() from plugins_loaded at priority 2 or later, or any hook after it (init, admin_init).', 'cielo-license-server' ); ?></li>
+				<li><?php esc_html_e( 'Several of your plugins can ship the SDK: nothing to rename, the newest copy is loaded once.', 'cielo-license-server' ); ?></li>
+			</ul>
+		</div>
+		<?php
+	}
+
+	/** Suggested readme.txt "External services" text for a product. */
+	public static function readme_text( array $product ) {
+		$host  = (string) wp_parse_url( cls_api_url(), PHP_URL_HOST );
+		$text  = sprintf(
+			/* translators: 1: store name, 2: host name */
+			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain, the plugin\'s slug and its version. Nothing else is sent.', 'cielo-license-server' ),
+			cls_store_name(),
+			$host
+		);
+		if ( 'github' === $product['updates_from'] ) {
+			$text .= ' ' . __( 'Update downloads come from GitHub (api.github.com, github.com), which receives only an ordinary download request.', 'cielo-license-server' );
+		} elseif ( 'url' === $product['updates_from'] && '' !== $product['updates_url'] ) {
+			/* translators: %s: host name */
+			$text .= ' ' . sprintf( __( 'Update downloads come from %s, which receives only an ordinary download request.', 'cielo-license-server' ), (string) wp_parse_url( $product['updates_url'], PHP_URL_HOST ) );
+		}
+		/* translators: %s: address of the license terms or the store */
+		$text .= ' ' . sprintf( __( 'Terms and privacy: %s', 'cielo-license-server' ), cls_account_url() );
+		return $text;
+	}
+
+	/**
+	 * Writes the SDK zip (files under cielo-license/) with PHP's zip extension, or
+	 * WordPress's bundled PclZip where the extension is missing.
+	 *
+	 * @param string $path  Zip file to write.
+	 * @param array  $files Name in the folder => path.
+	 */
+	public static function make_zip( $path, array $files ) {
+		if ( class_exists( 'ZipArchive' ) ) {
+			$zip = new ZipArchive();
+			if ( true !== $zip->open( $path, ZipArchive::OVERWRITE ) ) {
+				return false;
+			}
+			foreach ( $files as $name => $file ) {
+				$zip->addFile( $file, self::SDK_FOLDER . '/' . $name );
+			}
+			return $zip->close();
+		}
+		require_once ABSPATH . 'wp-admin/includes/class-pclzip.php';
+		wp_delete_file( $path ); // PclZip makes the file itself.
+		$list = array();
+		foreach ( $files as $name => $file ) {
+			$list[] = array(
+				PCLZIP_ATT_FILE_NAME          => $file,
+				PCLZIP_ATT_FILE_NEW_FULL_NAME => self::SDK_FOLDER . '/' . $name,
+			);
+		}
+		$zip = new PclZip( $path );
+		return 0 !== $zip->create( $list );
+	}
+
+	/** admin-post: the SDK zip or a product's cielo-license.json. */
+	public static function download() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'cielo-license-server' ), 403 );
+		}
+		check_admin_referer( 'cls_integrate_download' );
+		$what = isset( $_GET['what'] ) ? sanitize_key( wp_unslash( $_GET['what'] ) ) : '';
+		$slug = isset( $_GET['product'] ) ? sanitize_key( wp_unslash( $_GET['product'] ) ) : '';
+		if ( 'config' === $what ) {
+			$json = self::config_json( $slug );
+			if ( '' === $json ) {
+				wp_die( esc_html__( 'Unknown product.', 'cielo-license-server' ), 404 );
+			}
+			nocache_headers();
+			header( 'Content-Type: application/json; charset=utf-8' );
+			header( 'Content-Disposition: attachment; filename="cielo-license.json"' );
+			echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A JSON file download.
+			exit;
+		}
+		$files = self::sdk_files();
+		$tmp   = $files ? wp_tempnam( 'cielo-license-sdk' ) : '';
+		if ( ! $files || ! self::make_zip( $tmp, $files ) ) {
+			if ( $tmp ) {
+				wp_delete_file( $tmp );
+			}
+			wp_die( esc_html__( 'The SDK zip can\'t be made here.', 'cielo-license-server' ), 500 );
+		}
+		nocache_headers();
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="cielo-license-sdk.zip"' );
+		header( 'Content-Length: ' . filesize( $tmp ) );
+		readfile( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Sends the zip just made.
+		wp_delete_file( $tmp );
+		exit;
+	}
+}
