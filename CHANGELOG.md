@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.4.2 (unreleased)
 
 ### Fixes
+- **Privacy policy text:** the text suggested in Settings > Privacy now says what is kept for sites without a license (domain, plugin, version, time of the last check) and that it is deleted 90 days after a site's last check.
+- **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
 - **An ended license no longer loses updates that sites without a license get.** With *Sites without a license: Can update* (the default since 1.4.1), a site whose license had ended, been revoked, was not active on that site, or whose plan leaves out updates got no update at all, while a site with no license got it. Those sites now get the same update as a site without a license. With *See new versions* or *Nothing*, nothing changes.
 - **Drop-in client and SDK (1.1.1):** install any update the server's signed answer gives (it already decides which sites may update), and say "This license has ended. The plugin keeps working and still gets updates." when that is the case. Plugins should ship the new copy; older copies still get updates without a license, but not with an ended one.
 

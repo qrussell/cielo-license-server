@@ -147,7 +147,7 @@ class CLS_Privacy {
 		}
 		wp_add_privacy_policy_content(
 			__( 'Cielo License Server', 'cielo-license-server' ),
-			wp_kses_post( wpautop( __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ) ) )
+			wp_kses_post( wpautop( sprintf( /* translators: %d: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin, and delete them %d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ) )
 		);
 	}
 }

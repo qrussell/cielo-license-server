@@ -1012,7 +1012,7 @@ function cls_unlicensed_sites() {
 	global $wpdb;
 	$table = cls_sites_table();
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Own table; a report.
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE seen < %d", time() - 90 * DAY_IN_SECONDS ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE seen < %d", time() - CLS_UNLICENSED_KEEP_DAYS * DAY_IN_SECONDS ) );
 	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT plugin, domain, seen, version, host FROM {$table} WHERE seen >= %d", time() - 30 * DAY_IN_SECONDS ), ARRAY_A );
 	// phpcs:enable
 	return is_array( $rows ) ? $rows : array();
@@ -1159,6 +1159,11 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
 define( 'CLS_DATA_VERSION', 3 );
+
+/** Days a site without a license stays counted after its last check. */
+if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
+	define( 'CLS_UNLICENSED_KEEP_DAYS', 90 );
+}
 
 /** Runs once after an update (and on activation). */
 function cls_upgrade() {
