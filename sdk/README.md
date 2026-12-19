@@ -1,0 +1,82 @@
+# Cielo License SDK
+
+Licenses and updates for a WordPress plugin, from a store running Cielo License Server. Two lines of code, nothing to rename.
+
+## Add it in five minutes
+
+1. **On the store**, open **Licenses > Integrate**, pick the plugin, and download:
+   - **the SDK** (`cielo-license-sdk.zip`): unzip it into your plugin's folder. It makes `cielo-license/`.
+   - **`cielo-license.json`**: put it next to your main plugin file. It already holds the store's License API address, a fallback address, the store's public key, the product slug and the product's settings.
+2. **In your main plugin file**, add `Update URI:` to the header and two lines:
+
+   ```php
+   /**
+    * Plugin Name: Acme Widgets
+    * Version:     1.0.0
+    * Update URI:  https://store.example.com/acme-widgets
+    */
+
+   require_once __DIR__ . '/cielo-license/cielo-license.php';
+   cielo_license_register( __FILE__ );
+   ```
+
+3. **In `uninstall.php`**, free the license when the plugin is deleted:
+
+   ```php
+   require_once __DIR__ . '/cielo-license/cielo-license.php';
+   cielo_license_uninstall( 'acme-widgets' );
+   ```
+
+4. **In `readme.txt`**, paste the "External services" text from the Integrate page.
+
+Done. Your plugin now has:
+
+- an **Add license** link on the Plugins screen (it reads **License** once a license is active), opening a License page with **Get license** (one click; the store emails a confirm link), **Buy a license** when the store sells it, **Activate** for an existing key, **Check now** and **Deactivate on this site**;
+- updates in **Dashboard > Updates**, from wherever the store says (GitHub releases, another host, or the store itself), checked against the store's signature and the zip's SHA-256;
+- no change in behaviour without a license: the store decides, per product, whether unlicensed sites get nothing, see new versions, or can update. The plugin never switches features off.
+
+## Optional
+
+```php
+// After plugins_loaded (priority 2 or later), or on init / admin_init:
+$license = cielo_license( 'acme-widgets' );
+if ( $license && $license->includes( 'templates' ) ) {
+	// The license's plan includes templates, and it is valid on this site.
+}
+$license->is_active();   // Any valid license active here.
+$license->render_box();  // The License box on your own settings page.
+
+// No License page or Plugins-screen link from the SDK (you show render_box() yourself):
+cielo_license_register( __FILE__, array( 'license_page' => false ) );
+
+// Settings without a cielo-license.json (or to override one of its values):
+cielo_license_register(
+	__FILE__,
+	array(
+		'product'     => 'acme-widgets',
+		'name'        => 'Acme Widgets',
+		'servers'     => array( 'https://licenses.example.com/wp-json/cielo-licenses/v1/', 'https://store.example.com/wp-json/cielo-licenses/v1/' ),
+		'public_keys' => array( '3f9a0c1d2e4b5a69' => 'base64 public key' ),
+		'get_url'     => 'https://store.example.com/acme-widgets/license/',
+		'free_button' => true,
+		'buy_button'  => false,
+	)
+);
+```
+
+The filter `<product>_license_servers` (with `-` as `_`, such as `acme_widgets_license_servers`) lets a site owner point the plugin at another address.
+
+## How it works
+
+- Every plugin that ships this folder registers its copy when it loads. On `plugins_loaded` (priority 1) the **newest** copy's code is loaded, once, and starts a client for every registered plugin. So two plugins can ship different SDK versions without clashing, and nothing needs renaming.
+- `cielo-license.json` is read for `slug`, `name` and the `client` object only. Its other fields are the store's (Licenses > Settings > Set up a product from GitHub reads the same file), and the plugin ignores them: **the store decides** sites, terms, betas and where updates come from, and sends it in signed answers.
+- The client accepts only answers signed by the public key written into `cielo-license.json`, for this site, made within a day. It keeps the last good answer if the store can't be reached and shows a notice after 30 days. A copy of the site on another domain is unlicensed until activated there.
+- It sends the license key and email (once saved), this site's domain, the plugin slug and version. Nothing else.
+
+## Upgrading the SDK
+
+Replace the `cielo-license/` folder with a newer one from the store's Integrate page. Keep `cielo-license.json`. If the store's public key or address changes, download the JSON again and ship a release before the old key is retired.
+
+## Without the SDK
+
+`class-cielo-license-client.php` also works on its own (copy it, rename the class with your prefix, and construct it yourself). See the store's guide, section 6, and `docs/API.md` to write a client in another language.

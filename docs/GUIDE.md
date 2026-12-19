@@ -196,15 +196,36 @@ Use this for reviewers, agencies, support cases, refunds outside WooCommerce, an
 
 ## 6. Add licensing to your plugin
 
+### Quick start: the SDK (two lines)
+
+1. On the store, open **Licenses > Integrate** and pick the plugin. Download **the SDK** (unzip it into your plugin's folder: it makes `cielo-license/`) and **`cielo-license.json`** (put it next to your main plugin file). The JSON already holds the License API address, the store's own address as the fallback, the public key and its id, and the product's settings.
+2. In the main plugin file, add an `Update URI:` header line and:
+   ```php
+   require_once __DIR__ . '/cielo-license/cielo-license.php';
+   cielo_license_register( __FILE__ );
+   ```
+3. In `uninstall.php`:
+   ```php
+   require_once __DIR__ . '/cielo-license/cielo-license.php';
+   cielo_license_uninstall( 'acme-widgets' );
+   ```
+4. Paste the Integrate page's **External services** text into `readme.txt`.
+
+The plugin now has an **Add license** link on the Plugins screen (a License page with Get license, Activate, Check now and Deactivate) and updates through Dashboard > Updates, as the store decides. Use `cielo_license( 'acme-widgets' )` (after `plugins_loaded`) for `includes( 'templates' )`, `is_active()` or `render_box()` on your own page; `cielo_license_register( __FILE__, array( 'license_page' => false ) )` drops the SDK's own page. Several plugins can ship the SDK without renaming anything: every copy registers itself and only the newest is loaded. Details: [sdk/README.md](../sdk/README.md).
+
+The SDK is the drop-in client below plus a loader; everything in the rest of this section (client rules, what it sends) applies to it too. Use the steps below instead when you want the class inside your own code with your own prefix.
+
+### Without the SDK
+
 The repo ships a drop-in client: [`examples/license-client/class-cielo-license-client.php`](../examples/license-client/class-cielo-license-client.php). It gives your plugin a License box, adds your updates to WordPress's update list, and follows every client rule below. `tests/client_test.sh` checks it against a real server.
 
-### Step 1: copy and rename
+#### Step 1: copy and rename
 
 1. Copy the file to your plugin, for example `includes/class-acme-license-client.php`.
 2. Rename the class `Cielo_License_Client` to your own prefix, such as `Acme_License_Client`. Two plugins that ship the same class name would clash.
 3. Replace the text domain `cielo-license-client` with your plugin's.
 
-### Step 2: connect it
+#### Step 2: connect it
 
 In your main plugin file:
 
@@ -240,7 +261,7 @@ $acme_license = new Acme_License_Client(
 - **`servers`**: the License API address from the store's settings, then one or two fallbacks (such as the store's own address). The client tries the next one only when an address can't be reached (network error, HTTP 5xx or a bad signature), never when the server refuses a key. The constant lets a site owner point elsewhere if they must; the filter `<option>_servers` (`acme_widgets_license_servers` here) does the same in code.
 - **`public_keys`**: the store's public key, by its id. The client accepts only answers signed by it, for this site, made within 24 hours of the site's clock. When you replace the store's key, ship a release with both keys first.
 
-### Step 3: show the License box
+#### Step 3: show the License box
 
 On your settings page, for administrators:
 
@@ -254,7 +275,7 @@ It shows the status, **Get license** and **Buy a license** as the store offers t
 
 To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates". For features that should need a license, gate them with `$acme_license->features_unlocked()`: true until the store's product is set to *Features without a license: Need a license*, so a plugin can ship free now and turn paid later from the store alone.
 
-### Step 4: free the license on uninstall
+#### Step 4: free the license on uninstall
 
 In `uninstall.php`, build the client with the same settings (keep them in one function you can call from both files) and call:
 
@@ -262,7 +283,7 @@ In `uninstall.php`, build the client with the same settings (keep them in one fu
 $acme_license->deactivate();
 ```
 
-### Step 5: say what it sends
+#### Step 5: say what it sends
 
 In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
 

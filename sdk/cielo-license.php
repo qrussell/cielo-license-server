@@ -1,0 +1,118 @@
+<?php
+/**
+ * Cielo License SDK: licenses and updates from a Cielo License Server, in one line.
+ *
+ * Put this folder (cielo-license/) in your plugin, put the cielo-license.json your
+ * store's Licenses > Integrate page gives you next to your main plugin file, and add
+ * to the main plugin file:
+ *
+ *     require_once __DIR__ . '/cielo-license/cielo-license.php';
+ *     cielo_license_register( __FILE__ );
+ *
+ * That is all: a "License" link appears on the Plugins screen, updates come through
+ * WordPress's own Dashboard > Updates, and the license is freed when the plugin is
+ * deleted (see uninstall below). Nothing to rename: when several plugins ship this
+ * folder, every copy registers here and only the newest copy's code is loaded.
+ *
+ * Optional:
+ *     cielo_license( 'your-slug' )                 // The client, after plugins_loaded:
+ *         ->includes( 'templates' )               //   what the license unlocks,
+ *         ->is_active()                           //   whether a valid license is active here,
+ *         ->render_box()                          //   the License box on your own page.
+ *     cielo_license_register( __FILE__, array( 'license_page' => false ) )  // No License page of ours.
+ *
+ * In uninstall.php:
+ *     require_once __DIR__ . '/cielo-license/cielo-license.php';
+ *     cielo_license_uninstall( 'your-slug' );
+ *
+ * Keep this file small and its functions unchanged between versions: the first copy
+ * WordPress loads defines them, whichever version it is. The work is done by the
+ * newest copy's Cielo_License_SDK class.
+ *
+ * Needs WordPress 5.8+ and PHP 7.4+. License: GPLv2 or later.
+ *
+ * @package Cielo_License_SDK
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// Register this copy. The newest version wins; a tie keeps the first one found.
+if ( empty( $GLOBALS['cielo_license_sdk'] ) || ! is_array( $GLOBALS['cielo_license_sdk'] ) ) {
+	$GLOBALS['cielo_license_sdk'] = array(
+		'version' => '',
+		'dir'     => '',
+		'queue'   => array(),
+		'booted'  => false,
+	);
+}
+if ( version_compare( '1.0.0', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
+	$GLOBALS['cielo_license_sdk']['version'] = '1.0.0';
+	$GLOBALS['cielo_license_sdk']['dir']     = __DIR__;
+}
+
+if ( ! function_exists( 'cielo_license_register' ) ) {
+	/**
+	 * Adds licensing to a plugin.
+	 *
+	 * @param string $file The plugin's main file (__FILE__ there).
+	 * @param array  $args Optional settings; they override cielo-license.json next to $file.
+	 *                     See Cielo_License_SDK::start() for the list.
+	 */
+	function cielo_license_register( $file, array $args = array() ) {
+		$GLOBALS['cielo_license_sdk']['queue'][] = array( (string) $file, $args );
+		if ( did_action( 'plugins_loaded' ) ) {
+			// Registered late (the plugin is being activated, or in uninstall.php).
+			cielo_license_sdk_boot();
+		}
+	}
+
+	/**
+	 * The license client for a product slug, or null before plugins_loaded or when
+	 * the plugin did not register.
+	 *
+	 * @param string $product The product slug.
+	 * @return Cielo_License_Client|null
+	 */
+	function cielo_license( $product ) {
+		cielo_license_sdk_boot();
+		return class_exists( 'Cielo_License_SDK', false ) ? Cielo_License_SDK::client( $product ) : null;
+	}
+
+	/**
+	 * Frees this site's license for a product, for uninstall.php. Uses the settings
+	 * the plugin registered with last time it ran.
+	 *
+	 * @param string $product The product slug.
+	 */
+	function cielo_license_uninstall( $product ) {
+		cielo_license_sdk_boot();
+		if ( class_exists( 'Cielo_License_SDK', false ) ) {
+			Cielo_License_SDK::uninstall( $product );
+		}
+	}
+
+	/** Loads the newest copy's code once, then starts every plugin registered so far. */
+	function cielo_license_sdk_boot() {
+		$sdk = &$GLOBALS['cielo_license_sdk'];
+		if ( ! $sdk['booted'] ) {
+			if ( ! did_action( 'plugins_loaded' ) && ! doing_action( 'plugins_loaded' ) ) {
+				return; // Too early: other plugins may still bring a newer copy.
+			}
+			$sdk['booted'] = true;
+			if ( ! class_exists( 'Cielo_License_Client', false ) ) {
+				require_once $sdk['dir'] . '/class-cielo-license-client.php';
+			}
+			if ( ! class_exists( 'Cielo_License_SDK', false ) ) {
+				require_once $sdk['dir'] . '/class-cielo-license-sdk.php';
+			}
+		}
+		while ( $sdk['queue'] ) {
+			list( $file, $args ) = array_shift( $sdk['queue'] );
+			Cielo_License_SDK::start( $file, $args );
+		}
+	}
+
+	add_action( 'plugins_loaded', 'cielo_license_sdk_boot', 1 );
+}
