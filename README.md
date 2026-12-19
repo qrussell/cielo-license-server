@@ -2,7 +2,7 @@
 
 A WordPress plugin for cielocloud.org that sells and checks license keys for Cielo Cloud's own plugins. GitLab `lab/cielo-license-server` is the main repository; its push mirror copies `main` and `v*` tags to GitHub `qrussell/cielo-license-server`, whose releases the plugin updates itself from (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-- **Free licenses by email**: `[cielo_license_signup product="slug"]` creates a subscriber account (with a choose-password email) and emails the key. One free license per person and product; open only between the product's "Free from" and "Free until" dates. An unticked box records news consent with its text and time.
+- **Free licenses by email**: `[cielo_license_signup product="slug"]` emails a key to the address given; no account is made. One free license per email and product; open only between the product's "Free from" and "Free until" dates. An unticked box records news consent with its text and time.
 - **Paid licenses from WooCommerce**: a paid order for the product's WooCommerce product id gives a license; a buyer whose license has ended keeps the same key (renewal); otherwise each order makes a new license. Works with WooCommerce order tables (HPOS).
 - **One site at a time** (per product setting): a license is tied to its owner's email and to the domain it is activated on. Moving: deactivate in the client plugin, or free the old site under My licenses.
 - **My licenses**: `[cielo_my_licenses]` shows a signed-in subscriber their keys, end dates and active sites, with **Free this site** and **Email it to me**.

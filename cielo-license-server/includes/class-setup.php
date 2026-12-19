@@ -125,7 +125,7 @@ class CLS_Setup {
 			__( 'Terms and privacy', 'cielo-license-server' ),
 			sprintf(
 				/* translators: %s: link to Settings > Privacy */
-				__( 'Have the License terms in Settings checked before launch, and add the suggested text to your <a href="%s">privacy policy</a> (license accounts, domains, check-ins, news consent).', 'cielo-license-server' ),
+				__( 'Have the License terms in Settings checked before launch, and add the suggested text to your <a href="%s">privacy policy</a> (license emails, accounts for paid orders, domains, check-ins, news consent).', 'cielo-license-server' ),
 				esc_url( admin_url( 'options-privacy.php?tab=policyguide' ) )
 			),
 		);

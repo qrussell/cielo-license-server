@@ -1365,17 +1365,34 @@ function cls_expiry_text( $expires ) {
 }
 
 /**
- * The free license of an account for a product, made when there is none yet
- * (one free license per person and product).
+ * The free license of an email address for a product: the one it already has, or
+ * a new one. Free licenses need no account on the store: the license keeps only
+ * the email. When an account with that email already exists it becomes the
+ * owner, so the license shows on that account's My licenses page.
  *
- * @param string  $slug Product slug.
- * @param WP_User $user The account.
- * @return int License post id, or 0.
+ * @param string         $slug  Product slug.
+ * @param string|WP_User $email Email address (or, as before 1.4.2, an account).
+ * @return int License id, or 0.
  */
-function cls_free_license_for( $slug, $user ) {
-	foreach ( cls_user_licenses( $user ) as $license ) {
+function cls_free_license_for( $slug, $email ) {
+	$email = strtolower( sanitize_email( $email instanceof WP_User ? $email->user_email : (string) $email ) );
+	if ( ! is_email( $email ) ) {
+		return 0;
+	}
+	$existing = get_posts(
+		array(
+			'post_type'      => 'cielo_license',
+			'post_status'    => 'publish',
+			'posts_per_page' => 100,
+			'fields'         => 'ids',
+			'meta_key'       => '_license_email', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_value'     => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		)
+	);
+	foreach ( $existing as $id ) {
+		$license = cls_license( $id );
 		if ( $license['plugin'] === $slug && 'free' === $license['kind'] ) {
-			return (int) $license['id'];
+			return (int) $id;
 		}
 	}
 	$product   = cls_product( $slug );
@@ -1383,7 +1400,7 @@ function cls_free_license_for( $slug, $user ) {
 	if ( ! $product || ! $free_plan ) {
 		return 0;
 	}
-	$email = strtolower( $user->user_email );
+	$user = get_user_by( 'email', $email );
 	return (int) cls_create_license(
 		array(
 			'plugin'      => $slug,
@@ -1392,11 +1409,33 @@ function cls_free_license_for( $slug, $user ) {
 			'plan'        => 'free',
 			'expires'     => cls_expiry_from_rule( $free_plan['term'] ),
 			'max_domains' => (int) $free_plan['max_domains'],
-			'owner'       => $user->ID,
+			'owner'       => $user ? $user->ID : 0,
 			/* translators: 1: email, 2: product name */
 			'title'       => sprintf( __( '%1$s (free %2$s)', 'cielo-license-server' ), $email, $product['name'] ),
 		)
 	);
+}
+
+/**
+ * Saves news consent from a free sign-up on the license (free licenses have no
+ * account): granted, when, the text agreed to and the product.
+ */
+function cls_save_news_consent( $license_id, $slug ) {
+	update_post_meta(
+		$license_id,
+		'_license_news_consent',
+		array(
+			'granted' => true,
+			'at'      => gmdate( 'c' ),
+			'text'    => CLS_Frontend::news_text(),
+			'source'  => $slug,
+		)
+	);
+}
+
+/** Whether a license's email has an account on this store (so My licenses can show it). */
+function cls_license_has_account( $license ) {
+	return (int) $license['owner'] > 0 || ( '' !== $license['email'] && (bool) get_user_by( 'email', $license['email'] ) );
 }
 
 /** Emails a license's key to its owner. */
@@ -1421,8 +1460,10 @@ function cls_send_license_email( $license_id ) {
 		/* translators: %s: product name */
 		sprintf( __( 'To activate it, open %s\'s settings page in WordPress, enter this email and key, and click Activate. A license works on one site at a time.', 'cielo-license-server' ), $name ),
 		'',
-		/* translators: %s: address of the My licenses page */
-		sprintf( __( 'See your licenses, or free one from a site you no longer use: %s', 'cielo-license-server' ), cls_account_url() ),
+		cls_license_has_account( $license )
+			/* translators: %s: address of the My licenses page */
+			? sprintf( __( 'See your licenses, or free one from a site you no longer use: %s', 'cielo-license-server' ), cls_account_url() )
+			: __( 'To use it on another site, click Deactivate in the plugin on the old site first. If the old site is gone, choose to move the license when you activate it on the new one.', 'cielo-license-server' ),
 		'',
 		cls_terms_text(),
 	);

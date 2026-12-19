@@ -88,13 +88,24 @@ class CLS_Privacy {
 				),
 			);
 		}
-		$user    = get_user_by( 'email', $email );
-		$consent = $user ? get_user_meta( $user->ID, 'cls_news_consent', true ) : '';
-		if ( is_array( $consent ) && ! empty( $consent['granted'] ) ) {
+		// News consent: on the license since 1.4.2 (free licenses have no account), on the account before.
+		$user      = get_user_by( 'email', $email );
+		$consents  = array();
+		$from_user = $user ? get_user_meta( $user->ID, 'cls_news_consent', true ) : '';
+		if ( is_array( $from_user ) && ! empty( $from_user['granted'] ) ) {
+			$consents[ 'user-' . $user->ID ] = $from_user;
+		}
+		foreach ( self::licenses_for( $email ) as $license ) {
+			$on_license = get_post_meta( $license['id'], '_license_news_consent', true );
+			if ( is_array( $on_license ) && ! empty( $on_license['granted'] ) ) {
+				$consents[ 'license-' . $license['id'] ] = $on_license;
+			}
+		}
+		foreach ( $consents as $key => $consent ) {
 			$items[] = array(
 				'group_id'    => 'cielo-license-consent',
 				'group_label' => __( 'News by email', 'cielo-license-server' ),
-				'item_id'     => 'cielo-license-consent-' . $user->ID,
+				'item_id'     => 'cielo-license-consent-' . $key,
 				'data'        => array(
 					array( 'name' => __( 'Agreed to', 'cielo-license-server' ), 'value' => isset( $consent['text'] ) ? $consent['text'] : '' ),
 					array( 'name' => __( 'When', 'cielo-license-server' ), 'value' => isset( $consent['at'] ) ? $consent['at'] : '' ),
@@ -116,6 +127,7 @@ class CLS_Privacy {
 			update_post_meta( $license['id'], '_license_email', '' );
 			delete_post_meta( $license['id'], '_license_log' );
 			delete_post_meta( $license['id'], '_license_seen' );
+			delete_post_meta( $license['id'], '_license_news_consent' );
 			cls_log( $license['id'], 'erased' );
 			wp_update_post(
 				array(

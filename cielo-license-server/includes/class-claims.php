@@ -385,22 +385,12 @@ class CLS_Claims {
 		if ( self::site_has_other_free( $claim['product'], $claim['domain'], $claim['email'] ) ) {
 			return __( 'This site already has a free license for this plugin under another email address.', 'cielo-license-server' );
 		}
-		$user = cls_get_or_create_customer( $claim['email'], $claim['name'] );
-		$id   = $user ? cls_free_license_for( $claim['product'], $user ) : 0;
+		$id = cls_free_license_for( $claim['product'], $claim['email'] );
 		if ( ! $id ) {
 			return __( 'Something went wrong. Please try again later.', 'cielo-license-server' );
 		}
 		if ( $claim['news'] ) {
-			update_user_meta(
-				$user->ID,
-				'cls_news_consent',
-				array(
-					'granted' => true,
-					'at'      => gmdate( 'c' ),
-					'text'    => CLS_Frontend::news_text(),
-					'source'  => $claim['product'],
-				)
-			);
+			cls_save_news_consent( $id, $claim['product'] );
 		}
 		$claim['license'] = $id;
 		$claim['verify']  = ''; // Single use.
