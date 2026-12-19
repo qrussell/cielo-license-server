@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2 (unreleased)
+
+### Fixes
+- **Privacy policy text:** the text suggested in Settings > Privacy now says what is kept for sites without a license (domain, plugin, version, time of the last check) and that it is deleted 90 days after a site's last check.
+- **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
+
 ## 1.4.1 (2026-12-19)
 
 Licenses are optional by default: every site can update, and sites without a license are still counted as installations.
