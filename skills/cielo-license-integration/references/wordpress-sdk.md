@@ -1,0 +1,199 @@
+# WordPress plugins: the Cielo License SDK
+
+Applies to WordPress plugins using SDK 1.1.x with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+
+## What the plugin ships
+
+```
+acme-widgets/
+├─ acme-widgets.php          main file: Update URI header + two lines
+├─ cielo-license.json        from the store's Licenses > Integrate page
+├─ cielo-license/            the SDK folder, unchanged
+│  ├─ cielo-license.php
+│  ├─ class-cielo-license-sdk.php
+│  ├─ class-cielo-license-client.php
+│  └─ README.md
+├─ uninstall.php             frees the license
+└─ readme.txt                External services text; Requires at least, Requires PHP, Tested up to
+```
+
+**Why no renaming:** every plugin that ships `cielo-license/` registers its copy when it loads. On `plugins_loaded` (priority 1) the newest copy's code loads once and starts a client for every registered plugin. Two plugins can ship different SDK versions without clashing. An edited copy would change every other plugin on that site, so never edit it.
+
+## `cielo-license.json`
+
+Download it from Licenses > Integrate and keep it next to the main plugin file, committed at the same path in the repo (the store can also set the product up from the repo's copy).
+
+The plugin reads only:
+
+| Field | Meaning |
+| --- | --- |
+| `slug` | Product slug on the store. Lower case, digits, `-`. Should equal the plugin folder. Never changes once released. |
+| `name` | Product name as people see it. |
+| `client.servers` | License API address first, then fallbacks. Don't hand-edit; download again. |
+| `client.public_keys` | Key id => base64 Ed25519 public key. Written in, never fetched. |
+| `client.get_url`, `client.free_button`, `client.buy_button`, `client.buy_plan` | Used only until the plugin hears from the store; then the store's signed offers decide. |
+| `client.license_page` | `false` when the plugin shows the License box on its own settings page. |
+
+Everything else in the file (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, `free_from`, …) is the **store's** product setup (see store-setup.md). The plugin ignores it. Never put license keys, support-end dates or secrets in it.
+
+A `client` block looks like:
+
+```json
+"client": {
+  "servers": [
+    "https://licenses.example.com/wp-json/cielo-licenses/v1/",
+    "https://shop.example.com/wp-json/cielo-licenses/v1/"
+  ],
+  "public_keys": { "3f9a0c1d2e4b5a69": "base64 public key" },
+  "get_url": "https://shop.example.com/acme-widgets/license/",
+  "free_button": true,
+  "buy_button": false
+}
+```
+
+The key id is the first 16 hex characters of the SHA-256 of the raw 32-byte public key.
+
+## Registering
+
+At the top level of the main plugin file:
+
+```php
+/**
+ * Plugin Name: Acme Widgets
+ * Version:     1.0.0
+ * Update URI:  https://shop.example.com/acme-widgets
+ */
+
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_register( __FILE__ );
+```
+
+- `Update URI:` on the store's domain stops WordPress.org offering a same-named plugin as an update.
+- Overrides go in the second argument (they win over the JSON). A release build must not override `servers` or `public_keys`.
+
+```php
+cielo_license_register(
+	__FILE__,
+	array(
+		'license_page' => false,          // show render_box() yourself
+		'buy_button'   => true,           // until the store's signed offers arrive
+		'buy_plan'     => 'yearly',
+		// 'option' => 'acme_widgets_license' (default: <slug with _>_license)
+	)
+);
+```
+
+Without a JSON file, pass `product`, `name`, `servers`, `public_keys` (and optionally `get_url`) in the array. With no slug, servers or keys the SDK logs a message under `WP_DEBUG` and licensing stays off for that plugin.
+
+A site owner can point the plugin elsewhere with the filter `<option>_servers`, e.g. `acme_widgets_license_servers`.
+
+## Using the client
+
+Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 or later (`init`, `admin_init`, REST callbacks). Earlier it returns `null`: treat that as "no answer yet" (full functionality).
+
+| Method | What it tells you (reads the saved signed answer; no request) |
+| --- | --- |
+| `is_active()` | A valid license is active on this site. |
+| `includes( $type )` | Valid here and the plan includes `updates`, `templates`, `addons` or `support`. |
+| `features_unlocked( $type = '' )` | True unless the store's product says *Features without a license: Need a license*; then needs a valid license (and, with `$type`, a plan that includes it). Never-heard-from-the-store copies always get `true`. |
+| `render_box()` | The License box, for your own settings page (with `license_page => false`). Admins only. |
+| `offers()` | What the box offers now (`free`, `buy`, `buy_url`, `unlicensed`, `features`). Rarely needed in product code. |
+
+### Gating premium features
+
+```php
+function acme_can_use( $type = '' ) {
+	$license = function_exists( 'cielo_license' ) ? cielo_license( 'acme-widgets' ) : null;
+	return ! $license || $license->features_unlocked( $type );
+}
+
+// Where it is shown:
+if ( acme_can_use() ) {
+	add_submenu_page( /* … PDF export screen … */ );
+}
+
+// Where it runs, too:
+register_rest_route( 'acme/v1', '/export-pdf', array(
+	'methods'             => 'POST',
+	'permission_callback' => function () {
+		return current_user_can( 'edit_posts' ) && acme_can_use();
+	},
+	'callback'            => 'acme_export_pdf',
+) );
+```
+
+Rules:
+
+- Ask at the point of use, every time. Don't cache the answer in your own option, transient or constant; don't read `<slug>_license` yourself.
+- Gate both where a feature is shown (menu, button, block) and where it runs (REST, AJAX, cron, CLI).
+- Core features are never gated. Data made with a premium feature stays readable, exportable and deletable when it is off; only creating more may stop.
+- Prefer a free, license-optional core plugin plus a paid add-on plugin: when the add-on's license ends, only the add-on changes.
+- Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`.
+- Newer SDKs may add a per-feature call (for example `cielo_license_allowed( $slug, $feature )`); if the SDK's README documents it, prefer it.
+
+## The License box
+
+The SDK's License page (default) gives a **License** / **Add license** link on the Plugins screen and a page with: status, **Get license** (one click; the store emails a confirm link, then the key activates itself), **Buy a license** (WooCommerce checkout on the store), *Already have a key?* with **Activate**, **Check now**, **Deactivate on this site**, the store's notices, and on a copied site **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
+
+Don't build your own key form, status text or buy buttons: every word comes from the SDK and the store's signed answer so the store can change offers for every product at once. On your own settings page use `render_box()` and add, at most, one line on what a license does and a link to your support page.
+
+## Uninstall
+
+```php
+// uninstall.php
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
+require_once __DIR__ . '/cielo-license/cielo-license.php';
+cielo_license_uninstall( 'acme-widgets' );
+```
+
+It frees this site's license on the store (using the settings saved the last time the plugin ran) and removes the saved option.
+
+## readme.txt: External services
+
+Paste the text from Licenses > Integrate and keep it current. It must say:
+
+- the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, on delete, and about twice a day with WordPress's update check;
+- what it receives: license key and email once saved, the site's domain, the plugin slug and installed version; without a saved license only domain, slug and version; nothing about users or content;
+- update downloads come from GitHub (`api.github.com`, `github.com`) or the named host, which receives an ordinary download request; answers are signed and zips checksum-checked;
+- links to the store's terms and privacy policy.
+
+## WordPress.org build
+
+WordPress.org forbids self-updaters. A plugin listed there ships a second build with no `cielo-license/` folder, no `cielo-license.json`, no `Update URI:` header and no External services text about the store. Guard every call:
+
+```php
+if ( file_exists( __DIR__ . '/cielo-license/cielo-license.php' ) ) {
+	require_once __DIR__ . '/cielo-license/cielo-license.php';
+	cielo_license_register( __FILE__ );
+}
+// elsewhere: function_exists( 'cielo_license' ) before calling it
+```
+
+Build script sketch: copy the plugin, `rm -rf cielo-license cielo-license.json`, `sed -i '/^ \* Update URI:/d' acme-widgets.php`, drop the store paragraph from readme.txt, zip. Run Plugin Check on that build (0 errors expected).
+
+## Releases
+
+- Zip's top folder = plugin folder (`acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
+- `Version:` in the main file matches the tag (`v1.2.0` or `1.2.0`).
+- With *Updates from: GitHub releases* (default): the zip is the **first asset** of a public, non-draft GitHub release. Assets must be public. For a private repo, use a separate public releases repo (the product's `repo` setting), *Another host*, or *This server*.
+- Betas/RCs: `v1.3.0-beta.1`, `v1.3.0-rc.1`, marked as GitHub pre-releases. Only sites the store's *Betas* setting allows get them (default: sites already on a beta, which also get the final). Never `-preview`.
+- Keep `Requires at least`, `Requires PHP`, `Tested up to` current in `readme.txt`: the store reads them at the tag and WordPress holds back updates the site can't run. The release text becomes **View details**.
+- Sites see a new release within about an hour (the store's GitHub cache) at their next check; **Check now** asks at once.
+
+## Upgrading the SDK
+
+Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json`. Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired.
+
+## Migrating a plugin that ships its own renamed client
+
+Older integrations copied `class-cielo-license-client.php` as `includes/class-<prefix>-license-client.php`, renamed the class, and built it in `includes/license.php`. Move them to the SDK:
+
+1. Add `cielo-license/` and `cielo-license.json` (slug = the old `product`).
+2. Keep the same option name so the saved license carries over: pass `'option' => '<prefix>_license'` to `cielo_license_register()` if it differs from `<slug with _>_license`.
+3. Replace `<prefix>_license_client()` calls with `cielo_license( 'slug' )`; replace `<prefix>_license_is_active()` / `<prefix>_license_includes()` with the client's `is_active()` / `includes()`.
+4. If the plugin had its own License box, either keep `render_box()` with `license_page => false`, or drop it and use the SDK's page.
+5. Delete the renamed client class and the old wiring; delete any separate GitHub updater that offers downloads (keep only a "View details"/"Check for updates" helper if it offers no downloads).
+6. Uninstall: `cielo_license_uninstall( 'slug' )`.
+7. Run the license tests (testing.md) and a manual activate / update / deactivate on a test site.

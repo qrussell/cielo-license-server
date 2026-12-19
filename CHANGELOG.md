@@ -2,6 +2,9 @@
 
 ## 1.4.2 (unreleased)
 
+### New
+- **A Claude skill for integrations:** the website's For developers section offers **cielo-license-integration**, a skill that teaches Claude to connect a WordPress plugin through the SDK, or other software through the API, with signature checkers in Python and Node. Source: https://github.com/qrussell/cielo-license-server/tree/main/skills/cielo-license-integration
+
 ### Changes
 - **Free licenses no longer make an account.** The sign-up form and Get license keep only the email on the license (and the news choice, if ticked), send no "choose a password" email, and the form no longer asks for a name. The key email explains how to move a license (Deactivate on the old site, or choose Move when activating). Paid orders still use the buyer's account, ready for the planned customer portal. Free licenses made before this keep their accounts.
 
