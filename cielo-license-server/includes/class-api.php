@@ -16,6 +16,8 @@
  *               status no_license, and new_version / package as the product's
  *               "Sites without a license" setting allows.
  *   valid answers carry updates_end + notice once an end has been announced
+ *   every answer for a known product carries its offers (see cls_product_offers():
+ *               offers, unlicensed, buy_url), covered by the second signature
  *   download    GET ?l=&d=&e=&s= : redirects to the release zip ("server" products)
  *
  * See docs/API.md.
@@ -77,6 +79,10 @@ class CLS_API {
 	/** An answer, signed (see CLS_Signing) when it answers a client call. */
 	private static function answer( $data, $code = 200 ) {
 		if ( '' !== self::$call['action'] && is_array( $data ) ) {
+			$offers = cls_product_offers( self::$call['plugin'] );
+			if ( $offers ) {
+				$data = array_merge( $data, $offers );
+			}
 			$data = CLS_Signing::sign( $data, self::$call['action'], self::$call['site'], self::$call['plugin'] );
 		}
 		return new WP_REST_Response( $data, $code );

@@ -156,7 +156,42 @@ switch ( getenv( 'STEP' ) ) {
 		$file = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
 		ok( 'no license, "Can update": GitHub\'s 2.0.0 is offered and downloads', $u && '2.0.0' === $u->new_version && '' !== $u->package && is_string( $file ), array( $u, $file ) );
 		ok( 'no license: the answers change nothing saved on the site', get_option( 'notebook_license' ) === $saved );
+		ok( 'no license, "Can update": the box says updates come without a license', false !== strpos( $c->status_text( '' ), 'gets updates without one' ), $c->status_text( '' ) );
+		$set_product( array( 'unlicensed' => 'notify' ) ); $no_cache(); $item();
+		ok( 'no license, "See new versions": the box says a license brings updates', false !== strpos( $c->status_text( '' ), 'a license brings updates' ), $c->status_text( '' ) );
 		$set_product( array( 'unlicensed' => 'nothing', 'updates_from' => 'server', 'updates_url' => '' ) ); $no_cache();
+		break;
+	case 'offers':
+		// The License box follows the store's signed offers, not the plugin's settings.
+		$saved_products = get_option( 'cls_products' ); $saved_license = get_option( 'notebook_license' );
+		delete_option( 'notebook_license' ); // A site with no license at all.
+		$set_product( array( 'free_from' => gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ), 'free_until' => gmdate( 'Y-m-d', time() + DAY_IN_SECONDS ), 'buy_url' => '', 'unlicensed' => 'nothing' ) );
+		delete_option( 'notebook_license_offers' ); $no_cache();
+		$o = $c->offers();
+		ok( 'offers: before any answer the plugin\'s own settings are used', $o['free'] && ! $o['buy'] && '' === $o['unlicensed'], $o );
+		$item();
+		$o = $c->offers();
+		ok( 'offers: a keyless answer brings the store\'s offers (free window open, Nothing for sites without a license)', $o['free'] && ! $o['buy'] && 'nothing' === $o['unlicensed'] && '' === $o['buy_url'], $o );
+		$set_product( array( 'free_until' => gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ), 'unlicensed' => 'update', 'buy_url' => 'https://store.example.com/notebook/', 'updates_from' => 'github' ) ); $no_cache(); $item();
+		$o = $c->offers();
+		ok( 'offers: closing the free window and adding a Buy page changes the box with no plugin release', ! $o['free'] && 'update' === $o['unlicensed'] && 'https://store.example.com/notebook/' === $o['buy_url'], $o );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'offers: the box has no Get license button, a Buy a license link to the store, and says a license is optional', false === strpos( $box, 'value="get_free"' ) && false !== strpos( $box, 'href="https://store.example.com/notebook/"' ) && false !== strpos( $box, 'a license is optional' ), $box );
+		$r = $c->request( 'update', array( 'key' => '', 'email' => '' ) );
+		ok( 'offers: the answer carries both signatures, and both check out', ! is_wp_error( $r ) && $c->signed( 'update', $r ) && $c->signed( 'update', $r, 2 ), $r );
+		ok( 'offers: changed offers fail the second signature but not the first (older clients never read them)', $c->signed( 'update', array_merge( $r, array( 'offers' => 'free' ) ) ) && ! $c->signed( 'update', array_merge( $r, array( 'offers' => 'free' ) ), 2 ) && ! $c->signed( 'update', array_merge( $r, array( 'buy_url' => 'https://evil.example.com/' ) ), 2 ), '' );
+		$before = get_option( 'notebook_license_offers' );
+		add_filter( 'pre_http_request', $forge = function ( $pre, $args, $url ) {
+			if ( false === strpos( $url, 'localhost:8098/wp-json/cielo-licenses/v1/update' ) ) { return $pre; }
+			remove_all_filters( 'pre_http_request' );
+			$real = wp_remote_post( $url, $args );
+			$data = json_decode( wp_remote_retrieve_body( $real ), true );
+			$data['offers'] = 'free'; // Changed on the way: the second signature no longer fits.
+			return array( 'headers' => array(), 'body' => wp_json_encode( $data ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+		}, 5, 3 );
+		$c->request( 'update', array( 'key' => '', 'email' => '' ) );
+		ok( 'offers: offers whose second signature fails are not kept', get_option( 'notebook_license_offers' ) === $before, get_option( 'notebook_license_offers' ) );
+		update_option( 'cls_products', $saved_products ); update_option( 'notebook_license', $saved_license, false ); delete_option( 'notebook_license_offers' ); $no_cache();
 		break;
 	case 'grace':
 		$l = $c->get(); $l['ok'] = time() - 31 * DAY_IN_SECONDS; update_option( 'notebook_license', $l, false );
@@ -220,6 +255,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=from-host
   run DOM=shop.example.net STEP=from-host BAD_SHA=1
   run DOM=nolicense.example.org STEP=unlicensed
+  run DOM=nolicense.example.org STEP=offers
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked

@@ -345,6 +345,50 @@ function cls_send_end_notices( $slug ) {
 }
 add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
 
+/**
+ * What a product offers sites right now, for the client's License box: sent in
+ * every signed answer, so switching a product between free and paid (or
+ * changing what sites without a license get) needs no plugin release.
+ *
+ * offers: comma list of "free" (the free window is open) and "buy" (a plan is
+ * sold through WooCommerce on this store, so the plugin can open its checkout);
+ * unlicensed: nothing | notify | update ("Sites without a license"); buy_url:
+ * the product's Buy page, or "". Null for an unknown product.
+ *
+ * @param string $slug Product slug.
+ * @return array|null
+ */
+function cls_product_offers( $slug ) {
+	$product = '' === (string) $slug ? null : cls_product( $slug );
+	if ( ! $product ) {
+		return null;
+	}
+	$offers = array();
+	if ( cls_free_window_open( $product ) ) {
+		$offers[] = 'free';
+	}
+	if ( function_exists( 'wc_get_checkout_url' ) ) {
+		foreach ( cls_plans( $slug ) as $plan ) {
+			if ( (int) $plan['woo_product_id'] > 0 ) {
+				$offers[] = 'buy';
+				break;
+			}
+		}
+	}
+	$out = array(
+		'offers'     => implode( ',', $offers ),
+		'unlicensed' => (string) $product['unlicensed'],
+		'buy_url'    => (string) $product['buy_url'],
+	);
+	/**
+	 * Filters what a product offers in signed answers.
+	 *
+	 * @param array  $out  offers, unlicensed, buy_url.
+	 * @param string $slug Product slug.
+	 */
+	return (array) apply_filters( 'cls_product_offers', $out, $slug );
+}
+
 /** Whether free licenses for a product can be claimed today (UTC). */
 function cls_free_window_open( $product ) {
 	if ( ! $product || '' === $product['free_from'] ) {

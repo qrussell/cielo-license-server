@@ -293,6 +293,17 @@ def sig_ok(action, r, plugin='notebook'):
         pub.verify(base64.b64decode(sg.get('sig', '')), msg); return sg.get('kid') == pk.get('kid')
     except (InvalidSignature, ValueError):
         return False
+FIELDS_V2 = FIELDS[:-1] + ['offers', 'unlicensed', 'buy_url', 'ts']
+def sig2_ok(action, r, plugin='notebook'):
+    sg = r.get('signature2') or {}
+    f = {'action': action, 'site': sg.get('site', ''), 'plugin': plugin, 'ts': sg.get('ts', '')}
+    for k in FIELDS_V2[3:-1]:
+        f[k] = r.get(k, '')
+    msg = '\n'.join(['cls-sig-v2'] + [str(f[k]) for k in FIELDS_V2]).encode()
+    try:
+        pub.verify(base64.b64decode(sg.get('sig', '')), msg); return sg.get('v') == 2 and sg.get('kid') == pk.get('kid')
+    except (InvalidSignature, ValueError):
+        return False
 check('the public key is published with its id', pk.get('alg') == 'ed25519' and len(pk.get('kid', '')) == 16, pk)
 code, r = api('verify', **dict(base, domain='shop-site.com'))
 check('a verify answer is signed for this site, recently, and checks out with the public key', sig_ok('verify', r) and r['signature']['site'] == 'shop-site.com' and abs(r['signature']['ts'] - time.time()) < 300, r)
@@ -309,6 +320,16 @@ php("update_option('cls_api_url', 'https://licenses.example.com/wp-json/cielo-li
 code, r = api('update', **dict(base, domain='shop-site.com'))
 check('with a License API address set, download links use it', r.get('package', '').startswith('https://licenses.example.com/wp-json/cielo-licenses/v1/download?'), r.get('package'))
 php("delete_option('cls_api_url');")
+
+# Each product's offers ride in every answer under a second signature; the first is unchanged.
+code, ro = api('verify', **dict(base, domain='shop-site.com'))
+check('answers carry the product\'s offers (free window open, no WooCommerce plan, Sites without a license: Nothing)', ro.get('offers') == 'free' and ro.get('unlicensed') == 'nothing' and ro.get('buy_url') == '', ro)
+check('the offers are covered by a second signature, and the first still checks out as before', sig_ok('verify', ro) and sig2_ok('verify', ro), ro)
+check('changed offers fail the second signature', not sig2_ok('verify', dict(ro, offers='free,buy')) and not sig2_ok('verify', dict(ro, buy_url='https://evil.example.com/')) and not sig2_ok('verify', dict(ro, unlicensed='update')), '')
+code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='later', version='1.0.0')
+check('a keyless answer carries the offers too (free window not open yet)', ro.get('status') == 'no_license' and ro.get('offers') == '' and sig2_ok('update', ro, plugin='later'), ro)
+code, ro = api('update', license_key='', email='', domain='keyless-site.com', plugin='no-such-product', version='1.0.0')
+check('no offers for a product the store does not have', 'offers' not in ro and sig_ok('update', ro, plugin='no-such-product'), ro)
 
 # Where updates come from is the server's choice, per product.
 def set_product(**kw):
