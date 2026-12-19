@@ -303,6 +303,7 @@ class CLS_API {
 		if ( ! cls_rate_limit( 'api-' . cls_client_ip(), 120, 10 * MINUTE_IN_SECONDS ) || ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], 60, 10 * MINUTE_IN_SECONDS ) ) ) {
 			return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
 		}
+		cls_mark_unlicensed_seen( $p['plugin'], $p['domain'] ); // Counted under Licenses > Installations.
 		$product = cls_product( $p['plugin'] );
 		$out     = array(
 			'status'      => 'no_license',

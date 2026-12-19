@@ -1,11 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 (unreleased)
+
+Licenses are optional by default: every site can update, and sites without a license are still counted as installations.
 
 ### New
 - **The store decides what each plugin's License box offers:** every signed answer now carries the product's offers (Get license while the free window is open, Buy a license when a plan is sold through WooCommerce, the Buy page link) and its *Sites without a license* setting. The drop-in client shows its buttons and its no-license wording from them, so switching a product between free and paid, or making a license optional, needs no plugin release. A new product setting, **Features without a license** (*Work fully*, the default, or *Need a license*), travels the same way; the client's `features_unlocked()` follows it, and a plugin that has never heard from the store always works fully. Plugins already shipped keep working: the offers have their own second signature (`signature2`), and the first is unchanged. Details: https://gitlab.cielocloud.dev/lab/cielo-license-server/-/blob/main/docs/API.md
 - **Drop-in client:** with *Sites without a license: Can update*, the License box says "No license yet. The plugin works and gets updates without one; a license is optional." instead of "a license brings updates" (from CheckMate's MR !13, folded in).
 - **Set up a product from GitHub:** paste a plugin's GitHub link in Licenses > Settings and the server reads `cielo-license.json` from the repo, filling in the product row and its plans for you to check and save. Private repos work with the GitHub token saved in Settings. Adding a product by hand still works as before. Example file: https://gitlab.cielocloud.dev/lab/cielo-license-server/-/blob/main/examples/cielo-license.json
+- **Active installations include sites without a license:** Licenses > Installations now counts every site that checks in, licensed or not, with the part without a license on its own line. Plugins with the drop-in client from 1.4.0 already ask the server every 12 hours without a key; each of those checks is now recorded (site address, plugin, version, server address and time only; no key, email or IP address). A site that later gets a license is counted once. Sites not seen for 90 days are removed.
+- **Works without a license by default:** every product's **Sites without a license** setting now defaults to *Can update*, so plugins update like free plugins and licenses stay optional. Choose *See new versions* or *Nothing* per product to keep updates for licensed sites.
+
+### Upgrading
+- Adds the table `{prefix}cls_sites` (data version 3), created on the first page load after the update.
+- Products set to *Nothing* for sites without a license (the 1.4.0 default) switch to *Can update*. Products set to *See new versions* keep it.
 
 ## 1.4.0 (2026-12-18)
 

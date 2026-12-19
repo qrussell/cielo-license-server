@@ -11,7 +11,7 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **Local and test sites** (localhost, .local, .test, .example, IP addresses) never use up the one site.
 - **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
 - **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.
-- **Active installations** (Licenses > Installations): licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called, so an old address can be retired once no site uses it.
+- **Active installations** (Licenses > Installations): sites active in the last 7 and 30 days per plugin, licensed or not (sites without a license are counted from the plugin's keyless check), by version and by the server address they called, so an old address can be retired once no site uses it.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key, last check per site, history), Licenses > Settings (products with Buy page, store name, My licenses page, news box text, product for older clients, visitor address behind a proxy, GitHub token).
 
 **Documentation:**

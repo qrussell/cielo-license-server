@@ -16,7 +16,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 
 ## 1. What a license does
 
-A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. A site with a valid license gets one-click updates in WordPress; a site without one still sees that a new version exists, with a note on how to get a key.
+A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. By default (*Sites without a license: Can update*) every site gets one-click updates, licensed or not, and is counted under Licenses > Installations; a product can instead keep updates for licensed sites only.
 
 Each license has:
 
@@ -94,7 +94,7 @@ Licenses > Settings > Products has one row per plugin. The empty last row adds o
 
 **Two ways to add a plugin:** type it into the empty last row by hand, or let the plugin's repo describe itself. For the second, the plugin's repo has a `cielo-license.json` at its root ([example](../examples/cielo-license.json)); paste the repo's GitHub link (`https://github.com/owner/plugin`, `owner/plugin`, or a `/tree/<branch>` link) into **Set up a product from GitHub** and click **Fill in from GitHub**. The server reads the file and fills in the product row and its plans (highlighted) without saving; check them, change anything, then **Save Changes**. Running it again for an existing slug refills that row and replaces its plan rows on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file.
 
-`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`nothing`, `notify`, `update`), `betas` (`beta_sites`, `everyone`, `off`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
 
 | Field | What to enter |
 | --- | --- |
@@ -110,7 +110,7 @@ Licenses > Settings > Products has one row per plugin. The empty last row adds o
 | **Buy page** | Where to buy. The sign-up page links to it once free licenses are no longer offered. |
 | **Updates from** | *GitHub releases* (default): the plugin finds the newest release of *GitHub repo* and downloads it from GitHub. *Another host*: the same from the *latest.json address*. *This server*: a one-hour link on this server (for zips that must stay private). See section 7. |
 | **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
-| **Sites without a license** | *Nothing* (default), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Can update* (like a free plugin). |
+| **Sites without a license** | *Can update* (default: like a free plugin; the sites are still counted under Installations), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Nothing*. |
 | **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): *Sites running a beta* (default), *Every site*, *No one*. |
 
 Common set-ups:
@@ -310,7 +310,7 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | Extend or renew by hand | Change *Updates through* (or clear it for lifetime). An expired license with a future date becomes active again. |
 | Abuse, chargeback | Set *Status* to Revoked. The site keeps the plugin but gets no updates; the client shows "turned off". |
 | A second site | Sell or give a second license, or raise *Sites at a time* on the license. |
-| How many sites use version X | Licenses > Installations: licensed sites active in the last 7 and 30 days per plugin, by version and by the server address they called. Unlicensed copies never call, so they are not counted. |
+| How many sites use version X | Licenses > Installations: sites active in the last 7 and 30 days per plugin, with and without a license (the part without one on its own line), by version and by the server address they called. Sites without a license are counted from the plugin's keyless check every 12 hours, so they need the 1.4.0 drop-in client or newer. |
 
 ### Ending support
 
@@ -366,6 +366,6 @@ What the License box shows, why, and what to do:
 - **Shortcodes:** `[cielo_license_signup product="slug"]`, `[cielo_my_licenses]`.
 - **Actions:** `cls_license_activated` and `cls_license_deactivated` (license array, domain): for example to notify yourself or a CRM.
 - **Filters:** `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
-- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
+- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.
 - **Design and decisions:** [DESIGN.md](DESIGN.md).
