@@ -143,6 +143,8 @@ class CLS_Woo {
 				if ( $id ) {
 					$ids[] = $id;
 					cls_log( $id, 'order', '#' . $order->get_order_number() );
+				} elseif ( CLS_Self_License::locked() ) {
+					$order->add_order_note( __( 'No license was made: Cielo License Server needs its own license on this store first.', 'cielo-license-server' ) );
 				}
 			}
 			if ( $ids ) {

@@ -8,6 +8,8 @@ A WordPress plugin for cielocloud.org that sells and checks license keys for Cie
 - **My licenses**: `[cielo_my_licenses]` shows a signed-in subscriber their keys, end dates and active sites, with **Free this site** and **Email it to me**.
 - **Updates**: the client's `update` call gets the latest GitHub release version and a one-hour signed download link.
 - **Ending support** (per product, "Support ends" in Settings): the date must be at least 365 days away when set or moved earlier. Saving it emails every license holder once (WP-Cron, 50 at a time), shows it on My licenses and in license emails, and sends `updates_end` + `notice` to client plugins. After that day licenses still verify but get no downloads.
+- **Full access (allow list)**: Licenses > Settings lists domains that get a product in full without a license (works fully and can update, whatever the product's settings say): `domain` for every product, `domain slug` for one, `*.example.com` for a domain and every name under it.
+- **The server's own license**: on Cielo Cloud's store (`licenses.cielocloud.org`, `cielocloud.org`) the server never needs one. Anywhere else the `cielo-license-server` product on cielocloud.org decides: with *Features without a license: Need a license*, a store without a valid license makes no new licenses (existing ones keep working) until one is added on its License page.
 - **Local and test sites** (localhost, .local, .test, .example, IP addresses) never use up the one site.
 - **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
 - **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.

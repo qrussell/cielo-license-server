@@ -182,9 +182,30 @@ switch ( getenv( 'STEP' ) ) {
 		$json = json_decode( file_get_contents( WP_PLUGIN_DIR . '/cielo-license-server/cielo-license.json' ), true );
 		ok( 'self: the server registers its own updates', $c instanceof Cielo_License_Client );
 		ok( 'self: asks cielocloud.org with its public key', 'https://cielocloud.org/wp-json/cielo-licenses/v1/' === $json['client']['servers'][0] && isset( $json['client']['public_keys']['ad7c779d16052891'] ), $json );
-		ok( 'self: no License page or Plugins link', ! has_filter( 'plugin_action_links_cielo-license-server/cielo_license_server.php' ) );
+		ok( 'self: License link on a store that is not Cielo Cloud\'s', (bool) has_filter( 'plugin_action_links_cielo-license-server/cielo_license_server.php' ) );
 		$data = get_plugin_data( WP_PLUGIN_DIR . '/cielo-license-server/cielo_license_server.php', false, false );
 		ok( 'self: Update URI names cielocloud.org', 'https://cielocloud.org/cielo-license-server' === $data['UpdateURI'], $data['UpdateURI'] );
+		break;
+	case 'self-lock':
+		// cielocloud.org has said "Need a license" for cielo-license-server, and this store has none.
+		$offers = array( 'offers' => array(), 'unlicensed' => 'update', 'features' => getenv( 'FEATURES' ) );
+		update_option( 'cielo_license_server_license_offers', $offers );
+		$id     = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'lock@example.com' ) );
+		$locked = 'licensed' === getenv( 'FEATURES' ) && ! in_array( getenv( 'DOM' ), array( 'licenses.cielocloud.org', 'cielocloud.org', 'www.cielocloud.org' ), true );
+		ob_start();
+		CLS_Self_License::notice();
+		$notice = ob_get_clean();
+		$what   = getenv( 'FEATURES' ) . ' on ' . getenv( 'DOM' );
+		if ( $locked ) {
+			ok( "self-lock: $what makes no new license", 0 === $id && CLS_Self_License::locked(), $id );
+			ok( "self-lock: $what tells the admin, with the License page", false !== strpos( $notice, 'needs a license' ) && false !== strpos( $notice, 'options.php?page=cielo-license-server-license' ), $notice );
+		} else {
+			ok( "self-lock: $what makes licenses as before", $id > 0 && ! CLS_Self_License::locked() && '' === $notice, $id );
+		}
+		if ( $id ) {
+			wp_delete_post( $id, true );
+		}
+		delete_option( 'cielo_license_server_license_offers' );
 		break;
 }
 PHP
@@ -216,6 +237,10 @@ OUT=$( {
   run STEP=uninstall
   run STEP=missing
   run STEP=self
+  run STEP=self-lock FEATURES=licensed DOM=other-store.example.net
+  run STEP=self-lock FEATURES=licensed DOM=licenses.cielocloud.org
+  run STEP=self-lock FEATURES=licensed DOM=www.cielocloud.org
+  run STEP=self-lock FEATURES=full DOM=other-store.example.net
 } 2>&1 )
 echo "$OUT"
 echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"

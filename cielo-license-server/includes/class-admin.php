@@ -38,7 +38,7 @@ class CLS_Admin {
 				'menu_icon'       => 'dashicons-admin-network',
 				'supports'        => array( 'title' ),
 				'capability_type' => 'post',
-				'capabilities'    => array( 'create_posts' => 'manage_options' ),
+				'capabilities'    => array( 'create_posts' => CLS_Self_License::locked() ? 'do_not_allow' : 'manage_options' ),
 				'map_meta_cap'    => true,
 			)
 		);
@@ -497,6 +497,9 @@ class CLS_Admin {
 					<?php endforeach; ?>
 					</tbody>
 				</table>
+				<h2 id="cls-allow"><?php esc_html_e( 'Full access (allow list)', 'cielo-license-server' ); ?></h2>
+				<p><?php esc_html_e( 'Sites listed here get a product in full without any license: it works fully and can update, whatever the product\'s settings say. One per line: a domain for every product, or a domain and a product slug. *.example.com covers example.com and every name under it.', 'cielo-license-server' ); ?></p>
+				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com professional-notebook\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
 				<h2><?php esc_html_e( 'Store', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>
@@ -642,6 +645,7 @@ class CLS_Admin {
 			);
 		}
 		update_option( 'cls_plans', $plans );
+		update_option( 'cls_allow_list', cls_parse_allow_list( isset( $_POST['allow_list'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_list'] ) ) : '' ) );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );

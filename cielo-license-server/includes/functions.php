@@ -144,6 +144,115 @@ function cls_product( $slug ) {
 	return isset( $products[ $slug ] ) ? $products[ $slug ] : null;
 }
 
+/* ---------- Full access (allow list) ---------- */
+
+/**
+ * The allow list (Licenses > Settings > Full access): domains that get a product
+ * in full without any license, as if its "Features without a license" were
+ * *Work fully* and "Sites without a license" *Can update*. Option cls_allow_list:
+ * rows { domain, product } where domain is "example.com" or "*.example.com" and
+ * product is a slug or "*" (every product).
+ *
+ * @return array[]
+ */
+function cls_allow_list() {
+	$rows = get_option( 'cls_allow_list', array() );
+	$rows = is_array( $rows ) ? $rows : array();
+	/**
+	 * Filters the allow list.
+	 *
+	 * @param array[] $rows Rows { domain, product }.
+	 */
+	return (array) apply_filters( 'cls_allow_list', $rows );
+}
+
+/**
+ * Reads the allow list from its text box: one line each, "domain" (every
+ * product) or "domain product-slug". Blank lines and lines starting with # are
+ * skipped, and so is anything that isn't a domain.
+ *
+ * @param string $text The box's text.
+ * @return array[] Rows { domain, product }.
+ */
+function cls_parse_allow_list( $text ) {
+	$rows = array();
+	foreach ( preg_split( '/\R/', (string) $text ) as $line ) {
+		$line = trim( $line );
+		if ( '' === $line || '#' === $line[0] ) {
+			continue;
+		}
+		$parts    = preg_split( '/[\s,]+/', $line );
+		$wildcard = 0 === strpos( $parts[0], '*.' );
+		$domain   = cls_normalize_domain( $wildcard ? substr( $parts[0], 2 ) : $parts[0] );
+		if ( '' === $domain || false === strpos( $domain, '.' ) && 'localhost' !== $domain ) {
+			continue;
+		}
+		$product = isset( $parts[1] ) && '' !== $parts[1] && '*' !== $parts[1] ? sanitize_key( $parts[1] ) : '*';
+		$row     = array(
+			'domain'  => ( $wildcard ? '*.' : '' ) . $domain,
+			'product' => '' === $product ? '*' : $product,
+		);
+		if ( ! in_array( $row, $rows, true ) ) {
+			$rows[] = $row;
+		}
+	}
+	return $rows;
+}
+
+/** The allow list as its text box shows it. */
+function cls_allow_list_text() {
+	$lines = array();
+	foreach ( cls_allow_list() as $row ) {
+		$lines[] = $row['domain'] . ( '*' === $row['product'] ? '' : ' ' . $row['product'] );
+	}
+	return implode( "\n", $lines );
+}
+
+/**
+ * Whether a site is on the allow list for a product. "*.example.com" covers
+ * example.com and every name under it.
+ *
+ * @param string $domain Site domain (any form; normalized here).
+ * @param string $slug   Product slug.
+ */
+function cls_has_full_access( $domain, $slug ) {
+	$domain = cls_normalize_domain( $domain );
+	if ( '' === $domain ) {
+		return false;
+	}
+	foreach ( cls_allow_list() as $row ) {
+		if ( '*' !== $row['product'] && $row['product'] !== $slug ) {
+			continue;
+		}
+		if ( 0 === strpos( $row['domain'], '*.' ) ) {
+			$base = substr( $row['domain'], 2 );
+			if ( $domain === $base || substr( $domain, -strlen( '.' . $base ) ) === '.' . $base ) {
+				return true;
+			}
+		} elseif ( $domain === $row['domain'] ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * A product as one site sees it: on the allow list, it works fully and can
+ * update without a license. Null for an unknown product.
+ *
+ * @param string $slug   Product slug.
+ * @param string $domain Site domain.
+ * @return array|null
+ */
+function cls_product_for_site( $slug, $domain ) {
+	$product = cls_product( $slug );
+	if ( $product && cls_has_full_access( $domain, $slug ) ) {
+		$product['features']   = 'full';
+		$product['unlicensed'] = 'update';
+	}
+	return $product;
+}
+
 /* ---------- Plans ---------- */
 
 /** What a plan can include. Filter `cls_include_types` to add more. */
@@ -378,8 +487,8 @@ add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
  * @param string $slug Product slug.
  * @return array|null
  */
-function cls_product_offers( $slug ) {
-	$product = '' === (string) $slug ? null : cls_product( $slug );
+function cls_product_offers( $slug, $domain = '' ) {
+	$product = '' === (string) $slug ? null : cls_product_for_site( $slug, $domain );
 	if ( ! $product ) {
 		return null;
 	}
@@ -404,10 +513,11 @@ function cls_product_offers( $slug ) {
 	/**
 	 * Filters what a product offers in signed answers.
 	 *
-	 * @param array  $out  offers, unlicensed, buy_url, features.
-	 * @param string $slug Product slug.
+	 * @param array  $out    offers, unlicensed, buy_url, features.
+	 * @param string $slug   Product slug.
+	 * @param string $domain The site asking ("" when not known).
 	 */
-	return (array) apply_filters( 'cls_product_offers', $out, $slug );
+	return (array) apply_filters( 'cls_product_offers', $out, $slug, $domain );
 }
 
 /** Whether free licenses for a product can be claimed today (UTC). */
@@ -566,6 +676,9 @@ function cls_create_license( $args ) {
 			'title'       => '',
 		)
 	);
+	if ( CLS_Self_License::locked() ) {
+		return 0; // This store needs its own license before it makes new ones.
+	}
 	$id = wp_insert_post(
 		array(
 			'post_type'   => 'cielo_license',
