@@ -799,6 +799,91 @@ function cls_mark_seen( $license_id, $domain ) {
 	}
 	$seen[ $domain ] = $entry;
 	update_post_meta( $license_id, '_license_seen', $seen );
+	cls_forget_unlicensed_site( $entry['plugin'], $domain ); // Now counted as licensed.
+}
+
+/** The table of sites that check in without a license: one row per plugin and site. */
+function cls_sites_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'cls_sites';
+}
+
+/** Creates or updates the table of sites without a license. */
+function cls_create_tables() {
+	global $wpdb;
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	$table   = cls_sites_table();
+	$charset = $wpdb->get_charset_collate();
+	dbDelta(
+		"CREATE TABLE {$table} (
+plugin varchar(64) NOT NULL,
+domain varchar(190) NOT NULL,
+seen bigint(20) unsigned NOT NULL DEFAULT 0,
+version varchar(40) NOT NULL DEFAULT '',
+host varchar(190) NOT NULL DEFAULT '',
+PRIMARY KEY  (plugin,domain),
+KEY seen (seen)
+) {$charset};"
+	);
+}
+
+/**
+ * Records that a site without a license checked in (the keyless update call the
+ * client makes every 12 hours): when, which plugin and version, and which server
+ * address it called. Only for products set up here. Written at most once an hour
+ * per site unless something changed. Only the site's address is kept: no key,
+ * email or IP address.
+ *
+ * @param string $plugin Product slug.
+ * @param string $domain Normalized site address.
+ */
+function cls_mark_unlicensed_seen( $plugin, $domain ) {
+	global $wpdb;
+	if ( '' === $domain || '' === $plugin || ! cls_product( $plugin ) ) {
+		return;
+	}
+	$context = cls_request_context();
+	$version = substr( (string) $context['version'], 0, 40 );
+	$host    = substr( cls_request_host(), 0, 190 );
+	$table   = cls_sites_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Own table; a check-in, nothing to cache.
+	$old = $wpdb->get_row( $wpdb->prepare( "SELECT seen, version, host FROM {$table} WHERE plugin = %s AND domain = %s", $plugin, $domain ), ARRAY_A );
+	if ( $old && (int) $old['seen'] > time() - HOUR_IN_SECONDS && $old['version'] === $version && $old['host'] === $host ) {
+		return;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Own table.
+	$wpdb->replace(
+		$table,
+		array(
+			'plugin'  => $plugin,
+			'domain'  => substr( $domain, 0, 190 ),
+			'seen'    => time(),
+			'version' => $version,
+			'host'    => $host,
+		),
+		array( '%s', '%s', '%d', '%s', '%s' )
+	);
+}
+
+/** Drops a site from the sites without a license (it has one now). */
+function cls_forget_unlicensed_site( $plugin, $domain ) {
+	global $wpdb;
+	if ( '' === $plugin || '' === $domain ) {
+		return;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Own table.
+	$wpdb->delete( cls_sites_table(), array( 'plugin' => $plugin, 'domain' => $domain ), array( '%s', '%s' ) );
+}
+
+/** Each site without a license seen in the last 30 days: rows of plugin, domain, seen, version, host. Older rows are removed. */
+function cls_unlicensed_sites() {
+	global $wpdb;
+	$table = cls_sites_table();
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Own table; a report.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE seen < %d", time() - 90 * DAY_IN_SECONDS ) );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT plugin, domain, seen, version, host FROM {$table} WHERE seen >= %d", time() - 30 * DAY_IN_SECONDS ), ARRAY_A );
+	// phpcs:enable
+	return is_array( $rows ) ? $rows : array();
 }
 
 /** Each active site's last check-in: domain => { t, plugin, version, host }. */
@@ -819,47 +904,73 @@ function cls_license_seen( $license_id ) {
 
 /**
  * Active installations per product: sites that checked in within the last 7 and
- * 30 days, by plugin version and by the server address they called. Counts only
- * licensed sites (unlicensed copies never contact the server). Local and test
- * sites are counted apart.
+ * 30 days, by plugin version and by the server address they called. Licensed
+ * sites and sites without a license (the client's keyless check every 12 hours)
+ * both count; free_d7 and free_d30 are the part without a license. Local and
+ * test sites are counted apart.
  *
- * @return array product slug => { d7, d30, dev, versions: [v => n], hosts: [h => n] } (versions and hosts over 30 days).
+ * @return array product slug => { d7, d30, free_d7, free_d30, dev, versions: [v => n], hosts: [h => n] } (versions and hosts over 30 days).
  */
 function cls_install_stats() {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A report over every license; nothing to cache.
 	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish'", '_license_seen', 'cielo_license' ) );
-	$stats = array();
-	$now   = time();
+	$stats    = array();
+	$now      = time();
+	$licensed = array(); // plugin|domain counted as licensed, so a site is never counted twice.
+	$count    = function ( $slug, $domain, $entry, $free ) use ( &$stats, $now ) {
+		if ( ! isset( $stats[ $slug ] ) ) {
+			$stats[ $slug ] = array(
+				'd7'       => 0,
+				'd30'      => 0,
+				'free_d7'  => 0,
+				'free_d30' => 0,
+				'dev'      => 0,
+				'versions' => array(),
+				'hosts'    => array(),
+			);
+		}
+		if ( cls_is_dev_domain( $domain ) ) {
+			++$stats[ $slug ]['dev'];
+			return;
+		}
+		$recent = $entry['t'] >= $now - 7 * DAY_IN_SECONDS;
+		++$stats[ $slug ]['d30'];
+		$stats[ $slug ]['d7'] += $recent ? 1 : 0;
+		if ( $free ) {
+			++$stats[ $slug ]['free_d30'];
+			$stats[ $slug ]['free_d7'] += $recent ? 1 : 0;
+		}
+		$version = '' !== $entry['version'] ? $entry['version'] : '?';
+		$host    = '' !== $entry['host'] ? $entry['host'] : '?';
+		$stats[ $slug ]['versions'][ $version ] = ( isset( $stats[ $slug ]['versions'][ $version ] ) ? $stats[ $slug ]['versions'][ $version ] : 0 ) + 1;
+		$stats[ $slug ]['hosts'][ $host ]       = ( isset( $stats[ $slug ]['hosts'][ $host ] ) ? $stats[ $slug ]['hosts'][ $host ] : 0 ) + 1;
+	};
 	foreach ( $rows as $row ) {
 		$license = cls_license( $row->post_id );
 		foreach ( cls_license_seen( $row->post_id ) as $domain => $entry ) {
 			if ( ! in_array( $domain, $license['domains'], true ) || $entry['t'] < $now - 30 * DAY_IN_SECONDS ) {
 				continue;
 			}
-			$slug = '' !== $entry['plugin'] ? $entry['plugin'] : $license['plugin'];
-			if ( ! isset( $stats[ $slug ] ) ) {
-				$stats[ $slug ] = array(
-					'd7'       => 0,
-					'd30'      => 0,
-					'dev'      => 0,
-					'versions' => array(),
-					'hosts'    => array(),
-				);
-			}
-			if ( cls_is_dev_domain( $domain ) ) {
-				++$stats[ $slug ]['dev'];
-				continue;
-			}
-			++$stats[ $slug ]['d30'];
-			if ( $entry['t'] >= $now - 7 * DAY_IN_SECONDS ) {
-				++$stats[ $slug ]['d7'];
-			}
-			$version = '' !== $entry['version'] ? $entry['version'] : '?';
-			$host    = '' !== $entry['host'] ? $entry['host'] : '?';
-			$stats[ $slug ]['versions'][ $version ] = ( isset( $stats[ $slug ]['versions'][ $version ] ) ? $stats[ $slug ]['versions'][ $version ] : 0 ) + 1;
-			$stats[ $slug ]['hosts'][ $host ]       = ( isset( $stats[ $slug ]['hosts'][ $host ] ) ? $stats[ $slug ]['hosts'][ $host ] : 0 ) + 1;
+			$slug                               = '' !== $entry['plugin'] ? $entry['plugin'] : $license['plugin'];
+			$licensed[ $slug . '|' . $domain ] = true;
+			$count( $slug, $domain, $entry, false );
 		}
+	}
+	foreach ( cls_unlicensed_sites() as $site ) {
+		if ( isset( $licensed[ $site['plugin'] . '|' . $site['domain'] ] ) ) {
+			continue;
+		}
+		$count(
+			$site['plugin'],
+			$site['domain'],
+			array(
+				't'       => (int) $site['seen'],
+				'version' => (string) $site['version'],
+				'host'    => (string) $site['host'],
+			),
+			true
+		);
 	}
 	foreach ( $stats as &$product ) {
 		uksort( $product['versions'], function ( $a, $b ) {
@@ -915,7 +1026,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 2 );
+define( 'CLS_DATA_VERSION', 3 );
 
 /** Runs once after an update (and on activation). */
 function cls_upgrade() {
@@ -937,6 +1048,9 @@ function cls_upgrade() {
 			)
 		);
 		update_option( 'cls_legacy_product', $found ? 'cielo-product-fields' : '' );
+	}
+	if ( $from < 3 ) {
+		cls_create_tables(); // 1.5.0: sites without a license are counted.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

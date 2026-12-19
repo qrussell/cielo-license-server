@@ -323,7 +323,7 @@ class CLS_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Active installations', 'cielo-license-server' ); ?></h1>
-			<p><?php esc_html_e( 'Licensed sites that checked in recently (clients check about twice a day). Sites without a license never contact this server, so they are not counted. Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
+			<p><?php esc_html_e( 'Sites that checked in recently, with or without a license: the plugin asks this server about twice a day either way (sites without a license send no key or email, only their address, plugin and version). Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
 			<?php if ( ! $stats ) : ?>
 				<p><em><?php esc_html_e( 'No site has checked in during the last 30 days.', 'cielo-license-server' ); ?></em></p>
 			<?php endif; ?>
@@ -333,6 +333,7 @@ class CLS_Admin {
 					<tbody>
 						<tr><th><?php esc_html_e( 'Active in the last 7 days', 'cielo-license-server' ); ?></th><td class="cls-d7"><?php echo esc_html( number_format_i18n( $row['d7'] ) ); ?></td></tr>
 						<tr><th><?php esc_html_e( 'Active in the last 30 days', 'cielo-license-server' ); ?></th><td class="cls-d30"><?php echo esc_html( number_format_i18n( $row['d30'] ) ); ?></td></tr>
+						<tr><th><?php esc_html_e( 'Of these, without a license (7 / 30 days)', 'cielo-license-server' ); ?></th><td class="cls-free"><?php echo esc_html( number_format_i18n( $row['free_d7'] ) . ' / ' . number_format_i18n( $row['free_d30'] ) ); ?></td></tr>
 						<tr><th><?php esc_html_e( 'Local and test sites (30 days)', 'cielo-license-server' ); ?></th><td><?php echo esc_html( number_format_i18n( $row['dev'] ) ); ?></td></tr>
 						<tr><th><?php esc_html_e( 'By version', 'cielo-license-server' ); ?></th><td>
 						<?php foreach ( $row['versions'] as $version => $n ) : ?>
