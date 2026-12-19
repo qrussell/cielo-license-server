@@ -199,17 +199,21 @@ A product that never receives a closing instruction follows the outage rules in 
 
 ### Moving to another license server
 
-A closing can name a **successor** instead of, or before, a final state. The signed closing then carries the new server's address, public key and key id, and the effective date, vouched for by the current key, so every product can trust the new server without a release.
+A closing can name a **successor** instead of, or before, a final state. Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved (Quentin, 2026-12-19).
 
-1. The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download all licenses*, already built); the new server imports them and keeps every key.
-2. From the notice onward, answers carry `successor` (address, public key, key id, effective date).
-3. On the effective date the SDK switches to the new address and adds the new key. The old key stays trusted only for answers dated before that day.
-4. The first signed answer from the new server confirms the move and clears the notice. Until it arrives, the product keeps its last state (and the closing's final state, if one was given) and tries the new address, then the old one, on the normal schedule.
-5. Before the effective date, a later signed answer from the old server can cancel or replace the successor.
+1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download all licenses*, already built); the new server imports them and keeps every key. It keeps the same signing key, or, if it gets a new one, the closing carries the new public key and key id, vouched for by the current key.
+2. **Register the new domain with active installations.** From the notice onward, the old server's signed answers carry `successor` (address, public key and key id when it changes, effective date). Each installation saves the new address and, from the effective date, asks it first, with the old address as its fallback. The old key stays trusted only for answers dated before that day.
+3. **Ship the new address in the next release of every product.** Download `cielo-license.json` again from the new server's Licenses > Integrate (new address first, plus the new key if there is one) and release every plugin and software product with it.
+4. **Watch Installations.** Licenses > Installations shows each site's version and the server address it called. The first signed answer from the new server confirms a site's move and clears its notice.
+5. **Turn the old server off** only once every active installation is on a release with the new address. Until then it keeps answering.
+6. Before the effective date, a later signed answer from the old server can cancel or replace the successor.
+
+A site still on an old release that never got the successor notice keeps its last state (section 8) and moves when it installs the release from step 3.
 
 Rules for products:
 
-- **Must not** override, shorten or work around a received `closing` or `successor`, and **must not** pin the server address or key in code (section 4), so a move needs no release. **Planned (phase C)**
+- **Must not** override, shorten or work around a received `closing` or `successor`, and **must not** pin the server address or key in code (section 4), so the SDK can follow a move.
+- **Must** ship the new `cielo-license.json` in its next release once a move is announced. **Now** (the file and Licenses > Integrate already exist) **Planned (phase C)**
 - **Must** declare what `unusable` means for it (`client.premium_off`, or `client.closed_off` for a product with no free use) before its first release with a premium feature. Even when the plugin stops, the site owner **should** still be able to export or delete their data. **Planned (phase C)**
 
 ## 9. Updates and releases
