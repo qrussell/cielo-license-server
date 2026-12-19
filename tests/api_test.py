@@ -360,6 +360,47 @@ set_product(unlicensed='nothing')
 php("$p = get_option('cls_products'); foreach (array('updates_from','updates_url','unlicensed','betas') as $f) unset($p['notebook'][$f]); update_option('cls_products', $p);")
 check('a product saved before these settings: GitHub, updates for sites without a license, betas for beta sites', php("$p = cls_product('notebook'); echo $p['updates_from'] . ',' . $p['unlicensed'] . ',' . $p['betas'];") == 'github,update,beta_sites', '')
 set_product(updates_from='server')
+# ---- Set up a product from its GitHub repo (cielo-license.json) ----
+SETTINGS = SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings'
+def import_link(link):
+    page = admin.get(SETTINGS).text
+    nonce = re.search(r'name="cls_import_nonce" value="([^"]+)"', page).group(1)
+    r = admin.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_import_product', 'cls_import_nonce': nonce, 'github_link': link}, allow_redirects=False)
+    return admin.get(r.headers.get('Location', SETTINGS)).text
+def submit_settings(page):
+    nonce = re.search(r'name="cls_nonce" value="([^"]+)"', page).group(1)
+    data = {'action': 'cls_settings', 'cls_nonce': nonce}
+    for n, v in re.findall(r'<input type="text" name="((?:products|plans)\[\d+\]\[\w+\])" value="([^"]*)"', page):
+        data[n] = html.unescape(v)
+    for n, v in re.findall(r'<select name="(products\[\d+\]\[\w+\])".*?<option value="(\w+)"\s+selected', page, re.S):
+        data[n] = v
+    for n in ['store_name', 'account_url', 'news_text', 'api_url']:
+        m = re.search(r'name="%s"[^>]*value="([^"]*)"' % n, page)
+        data[n] = html.unescape(m.group(1)) if m else ''
+    data['account_url'] = php("echo get_option('cls_account_url');")
+    data['legacy_product'] = php("echo get_option('cls_legacy_product');")
+    return admin.post(SITE + '/wp-admin/admin-post.php', data=data, allow_redirects=False)
+before = php("echo wp_json_encode(get_option('cls_products'));")
+page = import_link('https://github.com/acme/widgets')
+check('Fill in from GitHub reads cielo-license.json and fills in the product row, highlighted, unsaved', 'Filled in &quot;widgets&quot;' in page and 'value="widgets"' in page and 'cls-imported' in page and php("echo wp_json_encode(get_option('cls_products'));") == before, page[:300])
+check('the filled-in row has the file\'s values (name cleaned, the linked repo, sites, choices)', 'value="Acme Widgets Pro"' in page and 'value="acme/widgets"' in page and 'value="+1 year"' in page and re.search(r'name="products\[\d+\]\[betas\]".*?<option value="everyone"\s+selected', page, re.S) is not None, '')
+check('its plans are filled in too, unknown includes dropped', 'value="updates, support"' in page and 'bogus' not in page and 'value="yearly"' in page, '')
+r = submit_settings(page)
+W = json.loads(php("echo wp_json_encode(array('p'=>cls_product('widgets'),'y'=>cls_plan('widgets','yearly'),'f'=>cls_plan('widgets','free'),'n'=>cls_product('notebook')));"))
+check('after Save the product and its plans are stored, other products kept', W['p'] and W['p']['name'] == 'Acme Widgets Pro' and W['p']['repo'] == 'acme/widgets' and W['p']['max_domains'] == 2 and W['p']['unlicensed'] == 'notify' and W['p']['betas'] == 'everyone' and W['y'] and W['y']['includes'] == ['updates', 'support'] and W['y']['max_domains'] == 3 and W['f']['includes'] == ['templates'] and W['n'] and W['n']['repo'] == 'acme/notebook', W)
+check('"Support ends" is never taken from the file', W['p']['updates_end'] == '', W['p'])
+page = import_link('acme/private-widgets')
+check('a private repo without a GitHub token says to save one', 'save a GitHub token' in page and 'value="private-widgets"' not in page, page[:300])
+php("update_option('cls_github_token', 'test_token');")
+page = import_link('https://github.com/acme/private-widgets/tree/main')
+check('with the token, a private repo fills in, and the file\'s own release repo is used', 'value="private-widgets"' in page and 'value="acme/private-widgets-releases"' in page, '')
+php("delete_option('cls_github_token');")
+page = import_link('not a link')
+check('a bad link is refused with a hint', 'Paste a GitHub repo link' in page, '')
+php("$p = get_option('cls_products'); unset($p['widgets']); update_option('cls_products', $p); $q = get_option('cls_plans'); unset($q['widgets']); update_option('cls_plans', $q);")
+nb = admin.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_import_product', 'cls_import_nonce': 'x', 'github_link': 'acme/widgets'}, allow_redirects=False)
+check('Fill in from GitHub needs the form\'s nonce', nb.status_code in (403, 302) and 'imported' not in nb.headers.get('Location', ''), nb.status_code)
+
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings show the License API address and the public key to build into clients', 'name="api_url"' in p and pk['public_key'] in p and '308 redirect' in p, '')
 

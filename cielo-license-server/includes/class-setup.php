@@ -92,7 +92,7 @@ class CLS_Setup {
 			__( 'Give the license API its own address', 'cielo-license-server' ),
 			sprintf(
 				/* translators: %s: current address */
-				__( 'Point a subdomain such as <code>licenses.example.com</code> at this site (DNS, plus a site alias on the web server or host), enter <code>https://licenses.example.com/wp-json/cielo-licenses/v1/</code> as License API address in Settings, then press Check the address below. Now: <code>%s</code>.', 'cielo-license-server' ),
+				__( 'Optional but recommended. Add a DNS CNAME record such as <code>licenses</code> pointing at the domain of this site (host name only, no path), add <code>licenses.example.com</code> to this site on your host (cPanel: Domains &gt; Create a New Domain with Share document root; otherwise a domain alias) so it does not answer 404, make sure it has HTTPS, then enter <code>https://licenses.example.com/wp-json/cielo-licenses/v1/</code> as License API address in Settings, then press Check the address below. Now: <code>%s</code>.', 'cielo-license-server' ),
 				esc_html( cls_api_url() )
 			),
 		);

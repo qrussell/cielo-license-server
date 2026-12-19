@@ -1,0 +1,20 @@
+{
+  "slug": "acme-widgets",
+  "name": "Acme Widgets",
+  "repo": "",
+  "free_from": "2027-01-01",
+  "free_until": "2027-12-31",
+  "free_expires": "",
+  "paid_expires": "",
+  "sites": 1,
+  "buy_url": "https://store.example.com/acme-widgets/",
+  "woo_product_id": 0,
+  "updates_from": "github",
+  "updates_url": "",
+  "unlicensed": "notify",
+  "betas": "beta_sites",
+  "plans": {
+    "free": { "name": "Free", "includes": ["updates"] },
+    "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": ["updates", "support"], "woo_product_id": 0 }
+  }
+}
