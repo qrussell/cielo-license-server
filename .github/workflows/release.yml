@@ -1,0 +1,47 @@
+# Runs when a version tag arrives on GitHub (pushed by the GitLab mirror).
+# Builds the plugin and publishes the GitHub release with cielo-license-server.zip
+# as its only asset, which is what the plugin's auto-updater downloads.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check PHP
+        run: find cielo-license-server examples sdk -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Build plugin zip
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bin/build-zip.sh
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/cielo-license-server.zip --clobber
+          else
+            # A tag that says beta or rc (v1.3.0-beta.1, v1.3.0-rc.1) is published
+            # as a prerelease, so releases/latest and the updater skip it.
+            # Any other tag is a normal release.
+            PRERELEASE=""
+            case "$(printf '%s' "$TAG" | tr '[:upper:]' '[:lower:]')" in
+              *beta*|*rc*) PRERELEASE="--prerelease" ;;
+            esac
+            gh release create "$TAG" dist/cielo-license-server.zip \
+              --title "$TAG" \
+              --notes-file dist/release-notes.md \
+              --verify-tag $PRERELEASE
+          fi

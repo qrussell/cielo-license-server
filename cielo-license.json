@@ -1,0 +1,17 @@
+{
+  "slug": "cielo-license-server",
+  "name": "Cielo License Server",
+  "repo": "qrussell/cielo-license-server",
+  "free_from": "",
+  "free_until": "",
+  "free_expires": "",
+  "paid_expires": "",
+  "sites": 1,
+  "buy_url": "",
+  "woo_product_id": 0,
+  "updates_from": "github",
+  "updates_url": "",
+  "unlicensed": "update",
+  "features": "full",
+  "betas": "beta_sites"
+}

@@ -11,7 +11,7 @@
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       cielo-license-server
- * Update URI:        false
+ * Update URI:        https://cielocloud.org/cielo-license-server
  *
  * @package Cielo_License_Server
  */
@@ -46,6 +46,16 @@ CLS_Claims::init();
 CLS_Import::init();
 CLS_Integrate::init();
 CLS_Reminders::init();
+
+// Updates for this plugin itself: the release zip carries the SDK (sdk/), and
+// cielo-license.json next to this file points it at cielocloud.org's store, which
+// says where the update comes from (GitHub releases of qrussell/cielo-license-server).
+// No license is needed and no License page is added; a checkout of the repo has no
+// sdk/ folder and gets no updates.
+if ( is_readable( __DIR__ . '/sdk/cielo-license.php' ) ) {
+	require_once __DIR__ . '/sdk/cielo-license.php';
+	cielo_license_register( __FILE__, array( 'license_page' => false ) );
+}
 
 register_activation_hook(
 	__FILE__,

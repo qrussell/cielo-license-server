@@ -176,6 +176,16 @@ switch ( getenv( 'STEP' ) ) {
 		$r = Cielo_License_SDK::start( WP_PLUGIN_DIR . '/nothing-here/nothing.php' );
 		ok( 'sdk: missing settings give no client and no error', null === $r && null === cielo_license( 'nothing' ) );
 		break;
+	case 'self':
+		// The server updates itself through its own SDK copy, from cielocloud.org, with no License page.
+		$c    = cielo_license( 'cielo-license-server' );
+		$json = json_decode( file_get_contents( WP_PLUGIN_DIR . '/cielo-license-server/cielo-license.json' ), true );
+		ok( 'self: the server registers its own updates', $c instanceof Cielo_License_Client );
+		ok( 'self: asks cielocloud.org with its public key', 'https://cielocloud.org/wp-json/cielo-licenses/v1/' === $json['client']['servers'][0] && isset( $json['client']['public_keys']['ad7c779d16052891'] ), $json );
+		ok( 'self: no License page or Plugins link', ! has_filter( 'plugin_action_links_cielo-license-server/cielo_license_server.php' ) );
+		$data = get_plugin_data( WP_PLUGIN_DIR . '/cielo-license-server/cielo_license_server.php', false, false );
+		ok( 'self: Update URI names cielocloud.org', 'https://cielocloud.org/cielo-license-server' === $data['UpdateURI'], $data['UpdateURI'] );
+		break;
 }
 PHP
 run() { env ROOT="$ROOT" "$@" php "$T"; }
@@ -205,6 +215,7 @@ OUT=$( {
   run STEP=move-back
   run STEP=uninstall
   run STEP=missing
+  run STEP=self
 } 2>&1 )
 echo "$OUT"
 echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"

@@ -1,0 +1,35 @@
+# Manually run (Actions → Sync release notes → Run workflow) to set the notes
+# of existing GitHub releases to their CHANGELOG.md section, the same text the
+# GitLab releases use. Leave "tags" empty to update every release.
+name: Sync release notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Space-separated tags (e.g. v1.1.4 v1.1.3), or empty for all"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          if [ -z "$TAGS" ]; then
+            TAGS="$(gh release list --limit 100 --json tagName --jq '.[].tagName')"
+          fi
+          for tag in $TAGS; do
+            bin/release-notes.sh "$tag" > notes.md
+            gh release edit "$tag" --notes-file notes.md
+            echo "Updated $tag"
+          done

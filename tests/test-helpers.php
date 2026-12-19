@@ -77,3 +77,7 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 add_filter( 'cls_cloudflare_ranges', function ( $ranges ) {
 	return get_option( 'cls_test_cf_local' ) ? array_merge( $ranges, array( '127.0.0.0/8', '::1/128' ) ) : $ranges;
 } );
+
+// The server's own update check (its SDK copy, pointed at cielocloud.org) stays off
+// on the test site: no addresses, so it never calls out.
+add_filter( 'cielo_license_server_license_servers', '__return_empty_array' );

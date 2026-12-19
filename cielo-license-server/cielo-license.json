@@ -1,0 +1,15 @@
+{
+  "slug": "cielo-license-server",
+  "name": "Cielo License Server",
+  "client": {
+    "servers": [
+      "https://cielocloud.org/wp-json/cielo-licenses/v1/",
+      "https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/"
+    ],
+    "public_keys": {
+      "ad7c779d16052891": "kv+yfLcH4J87JrApT/Ste+F0Pm9VWXchmKSSoe7lWWM="
+    },
+    "free_button": false,
+    "buy_button": false
+  }
+}
