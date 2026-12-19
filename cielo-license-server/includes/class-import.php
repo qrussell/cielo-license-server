@@ -12,7 +12,7 @@
  *       "slug": "acme-widgets",
  *       "name": "Acme Widgets",
  *       "repo": "acme/acme-widgets-releases",   (default: the linked repo)
- *       "free_from": "2027-01-01", "free_until": "2027-12-31",
+ *       "free_from": "2030-01-01", "free_until": "2030-06-30",
  *       "free_expires": "", "paid_expires": "+1 year",
  *       "sites": 1,
  *       "buy_url": "https://store.example.com/acme-widgets/",

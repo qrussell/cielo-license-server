@@ -14,7 +14,7 @@ Licenses are optional by default: every site can update, and sites without a lic
 
 ### New
 - **The store decides what each plugin's License box offers:** every signed answer now carries the product's offers (Get license while the free window is open, Buy a license when a plan is sold through WooCommerce, the Buy page link) and its *Sites without a license* setting. The drop-in client shows its buttons and its no-license wording from them, so switching a product between free and paid, or making a license optional, needs no plugin release. A new product setting, **Features without a license** (*Work fully*, the default, or *Need a license*), travels the same way; the client's `features_unlocked()` follows it, and a plugin that has never heard from the store always works fully. Plugins already shipped keep working: the offers have their own second signature (`signature2`), and the first is unchanged. Details: https://gitlab.cielocloud.dev/lab/cielo-license-server/-/blob/main/docs/API.md
-- **Drop-in client:** with *Sites without a license: Can update*, the License box says "No license yet. The plugin works and gets updates without one; a license is optional." instead of "a license brings updates" (from CheckMate's MR !13, folded in).
+- **Drop-in client:** with *Sites without a license: Can update*, the License box says "No license yet. The plugin works and gets updates without one; a license is optional." instead of "a license brings updates".
 - **Add licensing to a plugin in two lines:** Licenses > Integrate gives you the SDK folder and the product's `cielo-license.json`, with this store's address, fallback and public key already in it. The plugin adds `require_once …/cielo-license/cielo-license.php;` and `cielo_license_register( __FILE__ );` and gets an "Add license" link on the Plugins screen, a License page and updates. Nothing to rename: when several plugins ship the SDK, the newest copy is loaded once. `cielo_license_uninstall( 'slug' )` frees the license on delete. Guide: https://gitlab.cielocloud.dev/lab/cielo-license-server/-/blob/main/sdk/README.md
 - **Staging copies and moving a license:** when a site is copied or moved, the plugin's License box offers **Move the license here** (frees the other site) and **This is a staging copy** (updates for 14 days without using a site; up to 3 at a time per license). Both need the saved email and key. The license screen lists staging copies.
 - **Renewal reminders:** the owner gets an email 30 days and 7 days before a license's updates end, with the product's Buy page (or My licenses). Licenses > Settings > Renewal reminders: paid licenses (default), every dated license, or off. Lifetime licenses never get one; a renewed license is reminded again before its new date.
@@ -61,7 +61,7 @@ Get license: plugins can get their license with one click.
 Ready for launch on cielocloud.org and for paid sales.
 
 ### Security
-- **Keys for one plugin no longer unlock another through older clients.** Calls without a product (1.0.x clients such as Cielo Product Fields) count as the product chosen in Settings > Product for older clients; upgrading sets it from your 1.0.2 licenses.
+- **Keys for one plugin no longer unlock another through older clients.** Calls without a product (1.0.x clients) count as the product chosen in Settings > Product for older clients; upgrading sets it from your 1.0.2 licenses.
 - **Guessing keys is really slowed now:** after 30 unknown keys in an hour, that address waits.
 - **Rate limits behind Cloudflare or a proxy:** Settings > Visitor address from takes the visitor's address from CF-Connecting-IP, trusted only on requests from Cloudflare's published addresses (refreshed weekly), or from your own proxy's header, trusted only from the addresses you list. Off by default.
 - **Limits per site and per license key** as well as per address, so one busy site or key never holds off others.
@@ -104,4 +104,4 @@ Ready for launch on cielocloud.org and for paid sales.
 
 ## 1.0.2
 
-Quentin's first version: license posts, `verify` endpoint, WooCommerce keys for product 123.
+Quentin's first version: license posts, `verify` endpoint, WooCommerce keys for one product.

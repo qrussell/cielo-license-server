@@ -20,7 +20,7 @@ Each rule is marked:
 
 1. **The server decides, the product follows.** Terms, plans, trials, where updates come from, betas, what sites without a license get and what is sold are settings on the store. They reach every installed copy in signed answers within about 12 hours, without a product release. A product never hard-codes a business rule the server can send.
 2. **One client.** Only the shared SDK talks to the license server. Product code asks the SDK; it never calls the API, reads the license option, or keeps its own copy of the license state.
-3. **A license brings updates and premium features; it never takes the product away.** Stopping the whole product is never a default. Until 2028 every product works fully without a license and the server just counts installations (Quentin, 2026-12-19).
+3. **A license brings updates and premium features; it never takes the product away.** Stopping the whole product is never a default. By default every product works fully without a license and the server just counts installations.
 4. **Never wait on the server.** No page a visitor or admin opens waits for the license server.
 5. **Signed or nothing.** Only an answer signed with the store's key, for this site, counts. An unsigned or wrongly signed answer is treated as an outage, never as a refusal.
 6. **An outage never takes away what a site already had.**
@@ -47,7 +47,7 @@ Rules:
 
 - **Must** ship the `cielo-license/` folder exactly as the store hands it out. No edits, no renames, no forks, no moving files out of it. **Now**
   - Why: every plugin on a site registers its copy and only the newest copy's code runs, so a changed copy would change every other plugin on that site too.
-- **Must not** ship its own license client, or a renamed copy of `class-cielo-license-client.php`, next to the SDK. (Plugins integrated before the SDK, such as Professional Notebook's `includes/license.php`, move to the SDK in phase B.) **Now**
+- **Must not** ship its own license client, or a renamed copy of `class-cielo-license-client.php`, next to the SDK. (Plugins integrated before the SDK, with their own copy of the client, move to the SDK in phase B.) **Now**
 - **Must** keep the SDK no older than the oldest version the store supports (stated on Licenses > Integrate). **Planned (phase B)**
 
 ## 3. `cielo-license.json`
@@ -74,7 +74,7 @@ Example of the planned `client` block:
 
 ```json
 "client": {
-  "servers": ["https://licenses.cielocloud.org/wp-json/cielo-licenses/v1/", "https://cielocloud.org/wp-json/cielo-licenses/v1/"],
+  "servers": ["https://licenses.example.com/wp-json/cielo-licenses/v1/", "https://shop.example.com/wp-json/cielo-licenses/v1/"],
   "public_keys": { "ad7c779d16052891": "…" },
   "premium_features": ["templates", "export-pdf"],
   "premium_off": "Premium screens are hidden; data made with them stays readable.",
@@ -93,7 +93,7 @@ In the main plugin file, at the top level (not inside a hook):
 /**
  * Plugin Name: Acme Widgets
  * Version:     1.0.0
- * Update URI:  https://cielocloud.org/acme-widgets
+ * Update URI:  https://shop.example.com/acme-widgets
  */
 
 require_once __DIR__ . '/cielo-license/cielo-license.php';
@@ -183,7 +183,7 @@ The SDK does all of this; a product **must not** work around it.
 
 ## 8a. Closing protocol
 
-Every product supports a closing instruction, so the store can put all its products into a known final state before it stops answering: the store closes, a product is retired, or the server moves (Quentin, 2026-12-19). The product stays locked in that state until the server answers again with a new configuration. **Planned (phase C)**; the SDK does all of it, a product only declares its final-state behaviour.
+Every product supports a closing instruction, so the store can put all its products into a known final state before it stops answering: the store closes, a product is retired, or the server moves. The product stays locked in that state until the server answers again with a new configuration. **Planned (phase C)**; the SDK does all of it, a product only declares its final-state behaviour.
 
 | Part | Requirement |
 | --- | --- |
@@ -199,7 +199,7 @@ A product that never receives a closing instruction follows the outage rules in 
 
 ### Moving to another license server
 
-A closing can name a **successor** instead of, or before, a final state. Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved (Quentin, 2026-12-19).
+A closing can name a **successor** instead of, or before, a final state. Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved.
 
 1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download all licenses*, already built); the new server imports them and keeps every key. It keeps the same signing key, or, if it gets a new one, the closing carries the new public key and key id, vouched for by the current key.
 2. **Register the new domain with active installations.** From the notice onward, the old server's signed answers carry `successor` (address, public key and key id when it changes, effective date). Each installation saves the new address and, from the effective date, asks it first, with the old address as its fallback. The old key stays trusted only for answers dated before that day.
