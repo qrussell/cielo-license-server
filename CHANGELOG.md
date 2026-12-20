@@ -5,6 +5,8 @@
 ### New
 - **A Claude skill for integrations:** the website's For developers section offers **cielo-license-integration**, a skill that teaches Claude to connect a WordPress plugin through the SDK, or other software through the API, with signature checkers in Python and Node. Source: https://github.com/qrussell/cielo-license-server/tree/main/skills/cielo-license-integration
 
+- **Local mode (drop-in client and SDK 1.1.2):** a site on a local address (such as `localhost` or `*.test` on a private or loopback IP) that has never reached the store, and whose last check failed, follows the plugin's own `local_mode` setting in `cielo-license.json`: `full` (the default) or `free` (licensed features off, as without a license). The License box says "Local mode" and shows no warnings. The first signed answer from the store ends it for good. Licenses > Integrate adds `"local_mode": "full"` to the file.
+
 ### Changes
 - **Free licenses no longer make an account.** The sign-up form and Get license keep only the email on the license (and the news choice, if ticked), send no "choose a password" email, and the form no longer asks for a name. The key email explains how to move a license (Deactivate on the old site, or choose Move when activating). Paid orders still use the buyer's account, ready for the planned customer portal. Free licenses made before this keep their accounts.
 

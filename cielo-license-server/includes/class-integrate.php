@@ -145,6 +145,8 @@ class CLS_Integrate {
 			'get_url'     => self::get_url( $slug, $p ),
 			'free_button' => '' !== $p['free_from'],
 			'buy_button'  => $sells && class_exists( 'WooCommerce' ),
+			// Local sites that never reached the store: "full", or "free" (licensed features off).
+			'local_mode'  => 'full',
 		);
 		return $config;
 	}

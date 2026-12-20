@@ -310,7 +310,7 @@ Writing your own client: the full API is in [API.md](API.md), including the exac
 
 ### Copies, staging sites and moves
 
-A copy of a licensed site on another domain is unlicensed until the owner chooses, in the License box: **Move the license here** (frees the old site; for a site that moved) or **This is a staging copy** (updates for 14 days without using a site, up to 3 copies at a time). Local and test domains (`localhost`, `.local`, `.test`) never need either.
+A copy of a licensed site on another domain is unlicensed until the owner chooses, in the License box: **Move the license here** (frees the old site; for a site that moved) or **This is a staging copy** (updates for 14 days without using a site, up to 3 copies at a time). Local and test domains (`localhost`, `.local`, `.test`) never need either. A local site that has never reached the store at all runs in **local mode**: the plugin's own `local_mode` setting in `cielo-license.json` decides (`full`, the default, or `free`), and the License box shows no warnings until the store answers.
 
 ### Renewal reminders
 
