@@ -211,6 +211,42 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'offers: offers whose second signature fails are not kept', get_option( 'notebook_license_offers' ) === $before, get_option( 'notebook_license_offers' ) );
 		update_option( 'cls_products', $saved_products ); update_option( 'notebook_license', $saved_license, false ); delete_option( 'notebook_license_offers' ); $no_cache();
 		break;
+	case 'local-mode':
+		// A local site (local.test on 127.0.0.1) that has never reached the store.
+		$_SERVER['SERVER_ADDR'] = '127.0.0.1';
+		$saved = get_option( 'notebook_license' ); $saved_offers = get_option( 'notebook_license_offers' );
+		delete_option( 'notebook_license' ); delete_option( 'notebook_license_offers' ); delete_option( 'notebook_license_reach' ); $no_cache();
+		$dead = function () { return array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/' ); };
+		ok( 'local: a local domain on a loopback address is a local site', $c->is_local_site() );
+		ok( 'local: not in local mode before any call has failed', '' === $c->local_mode() );
+		add_filter( 'notebook_license_servers', $dead );
+		ok( 'local: the store cannot be reached', null === $c->check( true ) );
+		ok( 'local: a local site that never reached the store is in local mode, "full" by default', 'full' === $c->local_mode() && $c->features_unlocked() && $c->features_unlocked( 'addons' ), $c->local_mode() );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'local: the box says Local mode, with no warning', false !== strpos( $box, 'Local mode: this site has a local address' ) && false === strpos( $box, 'notice-warning' ), $box );
+		$free = new Acme_License_Client( array( 'servers' => array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/' ), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'local_mode' => 'free' ) );
+		ok( 'local: a plugin set to local_mode "free" keeps licensed features off in local mode', 'free' === $free->local_mode() && ! $free->features_unlocked(), $free->local_mode() );
+		$home = function ( $url ) { return $GLOBALS['cls_test_home']; };
+		add_filter( 'home_url', $home, 20 );
+		$GLOBALS['cls_test_home'] = 'https://shop.example.net';
+		ok( 'local: a public domain is never local, even on a private address', ! $c->is_local_site() && '' === $c->local_mode() );
+		$GLOBALS['cls_test_home'] = 'http://192.168.1.20';
+		ok( 'local: a private IP address as the site address is local', $c->is_local_site() );
+		$GLOBALS['cls_test_home'] = 'http://8.8.8.8';
+		ok( 'local: a public IP address is not', ! $c->is_local_site() );
+		$_SERVER['SERVER_ADDR'] = '203.0.113.9'; $GLOBALS['cls_test_home'] = 'https://wp.local';
+		ok( 'local: a local name on a public address is not', ! $c->is_local_site() );
+		$_SERVER['SERVER_ADDR'] = '127.0.0.1';
+		remove_filter( 'home_url', $home, 20 );
+		remove_filter( 'notebook_license_servers', $dead );
+		$r = $c->check( true );
+		ok( 'local: the first signed answer ends local mode', is_array( $r ) && '' === $c->local_mode(), $r );
+		add_filter( 'notebook_license_servers', $dead ); $no_cache();
+		$c->check( true );
+		ok( 'local: once the store has answered, an outage never brings local mode back', '' === $c->local_mode() );
+		remove_filter( 'notebook_license_servers', $dead );
+		update_option( 'notebook_license', $saved, false ); $saved_offers ? update_option( 'notebook_license_offers', $saved_offers, false ) : delete_option( 'notebook_license_offers' ); delete_option( 'notebook_license_reach' ); $no_cache();
+		break;
 	case 'grace':
 		$l = $c->get(); $l['ok'] = time() - 31 * DAY_IN_SECONDS; update_option( 'notebook_license', $l, false );
 		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
@@ -274,6 +310,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=from-host BAD_SHA=1
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
+  run DOM=local.test STEP=local-mode
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked

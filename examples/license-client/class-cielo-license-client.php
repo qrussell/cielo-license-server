@@ -55,6 +55,11 @@
  *   Only the update download needs a valid license.
  * - Treats a copy of the site on another domain as unlicensed until it is
  *   activated there.
+ * - Local mode: on a local site (a local domain such as localhost or *.test, on
+ *   a private or loopback IP address) that has never reached the store and
+ *   whose last call failed, the plugin follows its own "local_mode" setting
+ *   ("full" by default, or "free") and the box shows no warnings. The first
+ *   signed answer ends it.
  * - The License box follows the store: which buttons it shows (Get license,
  *   Buy a license, or a link to the store's Buy page) and what it says to sites
  *   without a license come from the product's offers in the server's signed
@@ -118,6 +123,9 @@ class Cielo_License_Client {
 	 *                               (default false; needs WooCommerce on the store).
 	 *     @type string $buy_plan    The plan "Buy a license" sells (default "paid": the
 	 *                               product's first plan sold in WooCommerce).
+	 *     @type string $local_mode  "full" (default) or "free": how the plugin behaves in
+	 *                               local mode, on a local site that has never reached the
+	 *                               store ("free": licensed features off, as without a license).
 	 * }
 	 */
 	public function __construct( array $args ) {
@@ -135,8 +143,10 @@ class Cielo_License_Client {
 				'free_button' => true,
 				'buy_button'  => false,
 				'buy_plan'    => 'paid',
+				'local_mode'  => 'full',
 			)
 		);
+		$this->args['local_mode'] = 'free' === $this->args['local_mode'] ? 'free' : 'full';
 		$this->args['product'] = sanitize_key( $this->args['product'] );
 		if ( '' === $this->args['option'] ) {
 			$this->args['option'] = str_replace( '-', '_', $this->args['product'] ) . '_license';
@@ -272,12 +282,83 @@ class Cielo_License_Client {
 				continue; // Not an answer from our store: treat it like an unreachable server.
 			}
 			$this->keep_offers( $action, $data );
+			$this->reached( true );
 			if ( 'rate_limited' === $data['status'] ) {
 				return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
 			}
 			return $data;
 		}
+		$this->reached( false );
 		return $error;
+	}
+
+	/**
+	 * Remembers whether the store answered: the time of the first signed answer
+	 * ever (heard), and since when no address answers (failed, cleared by the
+	 * next signed answer). Written only when one of them changes. Local mode uses it.
+	 */
+	protected function reached( $ok ) {
+		$reach = $this->reach();
+		$new   = $reach;
+		if ( $ok ) {
+			$new['heard']  = $reach['heard'] ? $reach['heard'] : time();
+			$new['failed'] = 0;
+		} elseif ( ! $reach['failed'] ) {
+			$new['failed'] = time();
+		}
+		if ( $new !== $reach ) {
+			update_option( $this->args['option'] . '_reach', $new, false );
+		}
+	}
+
+	/** @return array { heard: int, failed: int } Times, 0 when not yet. */
+	protected function reach() {
+		$saved = get_option( $this->args['option'] . '_reach' );
+		return array(
+			'heard'  => is_array( $saved ) && ! empty( $saved['heard'] ) ? (int) $saved['heard'] : 0,
+			'failed' => is_array( $saved ) && ! empty( $saved['failed'] ) ? (int) $saved['failed'] : 0,
+		);
+	}
+
+	/**
+	 * Whether this site is a local site: a local domain (localhost, an IP address,
+	 * or a name ending in .localhost, .local, .test, .example, .invalid, .lan,
+	 * .internal or .home.arpa) on a private or loopback IP address. Filter:
+	 * "<option>_is_local".
+	 */
+	public function is_local_site() {
+		$host  = trim( preg_replace( '/:\d+$/', '', $this->site() ), '[]' );
+		$local = '' !== $host && ( 'localhost' === $host || filter_var( $host, FILTER_VALIDATE_IP ) || preg_match( '/\.(localhost|local|test|example|invalid|lan|internal|home\.arpa)$/', $host ) );
+		if ( $local ) {
+			$ip = filter_var( $host, FILTER_VALIDATE_IP ) ? $host : '';
+			if ( '' === $ip && isset( $_SERVER['SERVER_ADDR'] ) && filter_var( wp_unslash( $_SERVER['SERVER_ADDR'] ), FILTER_VALIDATE_IP ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked as an IP address.
+				$ip = (string) wp_unslash( $_SERVER['SERVER_ADDR'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked as an IP address.
+			}
+			if ( '' === $ip ) {
+				$found = gethostbyname( $host );
+				$ip    = filter_var( $found, FILTER_VALIDATE_IP ) ? $found : '';
+			}
+			// Private (10/8, 172.16/12, 192.168/16, fc00::/7) or reserved (127/8, ::1, 169.254/16…).
+			$local = '' !== $ip && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+		}
+		return (bool) apply_filters( $this->args['option'] . '_is_local', (bool) $local, $host );
+	}
+
+	/**
+	 * Local mode: a local site (is_local_site()) whose last call could not reach
+	 * the store, and that has never had a signed answer from it. The plugin then
+	 * follows its own local_mode setting ("full" or "free") and the License box
+	 * shows no warnings. Any signed answer ends local mode for good: from then on
+	 * the store's settings apply, as on any site.
+	 *
+	 * @return string "" when not in local mode, else "full" or "free".
+	 */
+	public function local_mode() {
+		$reach = $this->reach();
+		if ( $reach['heard'] || ! $reach['failed'] || $this->get()['ok'] || ! $this->is_local_site() ) {
+			return '';
+		}
+		return $this->args['local_mode'];
 	}
 
 	/**
@@ -373,12 +454,17 @@ class Cielo_License_Client {
 	 * license", they need a valid license here (and, with $type, one whose plan
 	 * includes it, such as "addons"). Reads saved answers only; no request.
 	 * Like the rest of the saved answer, the store's last word stays in force
-	 * while it can't be reached.
+	 * while it can't be reached. In local mode (see local_mode()) the plugin's own
+	 * local_mode setting decides instead: "full", or "free" (as without a license).
 	 *
 	 * @param string $type Optional: what the license's plan must include.
 	 */
 	public function features_unlocked( $type = '' ) {
-		if ( 'licensed' !== $this->offers()['features'] ) {
+		$local = $this->local_mode();
+		if ( 'full' === $local ) {
+			return true;
+		}
+		if ( 'licensed' !== $this->offers()['features'] && 'free' !== $local ) {
 			return true;
 		}
 		return '' === $type ? $this->is_active() : $this->includes( $type );
@@ -459,6 +545,7 @@ class Cielo_License_Client {
 		}
 		delete_option( $this->args['option'] );
 		delete_option( $this->args['option'] . '_offers' );
+		delete_option( $this->args['option'] . '_reach' );
 		delete_site_transient( 'update_plugins' );
 		if ( is_wp_error( $data ) ) {
 			return new WP_Error( 'license_server', __( 'The key was removed from this site, but the license server could not be reached to free it. Free the site on the store\'s My licenses page before activating elsewhere.', 'cielo-license-client' ) );
@@ -522,6 +609,10 @@ class Cielo_License_Client {
 	public function take_update( array $data, $check = true ) {
 		if ( $check && ( empty( $data['status'] ) || 'rate_limited' === $data['status'] || ! $this->signed( 'update', $data ) ) ) {
 			return null;
+		}
+		if ( $check ) { // A batch answer: what request() does for its own answers.
+			$this->keep_offers( 'update', $data );
+			$this->reached( true );
 		}
 		$license = $this->get();
 		if ( '' === $license['key'] || $this->site() !== $license['site'] ) {
@@ -1086,6 +1177,11 @@ class Cielo_License_Client {
 			<?php endif; ?>
 			<?php if ( '' !== $license['key'] && $license['ok'] && time() - (int) $license['ok'] > self::GRACE ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'The license server has not answered for more than 30 days. The plugin keeps working; updates resume once it answers again.', 'cielo-license-client' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( 'full' === $this->local_mode() ) : ?>
+				<div class="notice notice-info inline"><p><?php esc_html_e( 'Local mode: this site has a local address and has not reached the license server yet. The plugin works fully here.', 'cielo-license-client' ); ?></p></div>
+			<?php elseif ( 'free' === $this->local_mode() ) : ?>
+				<div class="notice notice-info inline"><p><?php esc_html_e( 'Local mode: this site has a local address and has not reached the license server yet. Licensed features stay off here until it reaches the license server.', 'cielo-license-client' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( '' !== $license['notice'] ) : ?>
 				<div class="notice notice-warning inline"><p><?php echo esc_html( $license['notice'] ); ?></p></div>

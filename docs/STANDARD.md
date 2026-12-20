@@ -66,7 +66,7 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.license_page` | yes | `false` when the plugin shows the License box on its own page (section 6). |
 | `client.premium_features` | **Planned (phase B)** | The feature keys the product gates (section 5). |
 | `client.premium_off` | **Planned (phase B)** | One sentence: what "premium features off" means for this product. |
-| `client.local_mode` | **Planned (phase B)** | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). |
+| `client.local_mode` | yes | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). **Now** (SDK 1.1.2) |
 | `client.closed_off` | **Planned (phase C)** | Only for a product with no free use: one sentence, what the final state *unusable* means under the closing protocol (section 8a). |
 | everything else (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
@@ -156,7 +156,7 @@ Every product **must** say, in its own docs before its first release with a prem
 | Free trial running | Store: *Free trial* | Full; the License box shows days left | **Planned (phase C)** |
 | Trial or license ended | Store: *Functionality after the end date* | Full; updates follow *Updates after the end date* | **Now**: full, no updates unless *Sites without a license* allows them (MR !19, open). Per-product choice: **Planned (phase C)** |
 | License revoked (refund, chargeback) | Store | Same as no license | **Now** |
-| Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Planned (phase B)** |
+| Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Now** (SDK 1.1.2) |
 | Closing announced and in effect | Store: `closing` instruction (section 8a) | `usable` until the store says otherwise | **Planned (phase C)** |
 | Public site that never reached the store, after 7 days | Store default carried in the SDK | No-license behaviour | **Planned (phase C)** |
 
@@ -178,8 +178,10 @@ The SDK does all of this; a product **must not** work around it.
 | Updates while unreachable | No new update is offered (nothing can be verified); the installed version keeps working | **Now** |
 | Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Planned (phase C)** |
 | Never reached, after 7 days, public site | No-license behaviour; applies the store's answer as soon as one arrives | **Planned (phase C)** |
-| Never reached, local mode | `client.local_mode`; no notices | **Planned (phase B)** |
+| Never reached, local mode | `client.local_mode`; no notices | **Now** (SDK 1.1.2) |
 | Store closes, a product is retired, or the server moves | The closing protocol (section 8a) | **Planned (phase C)** |
+
+Local mode, as the SDK applies it: the site's address is a local domain (`localhost`, an IP address, or a name ending in `.localhost`, `.local`, `.test`, `.example`, `.invalid`, `.lan`, `.internal` or `.home.arpa`), the site runs on a private or loopback IP address, its last call to the store failed, and it has never had a signed answer. The first signed answer ends local mode for good; after that the outage rules above apply. `cielo_license( 'slug' )->local_mode()` says `full`, `free` or `''` (not in local mode), and `features_unlocked()` already follows it.
 
 ## 8a. Closing protocol
 
