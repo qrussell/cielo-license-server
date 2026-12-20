@@ -24,7 +24,7 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 | `activate` | `valid` (+ `expires`: `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain`: where it is active) · refusals |
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
-| `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below) |
+| `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below). The body may carry `report`, the site's system report (below) |
 | `download` (GET) | for products whose updates come from this server only: the signed link from `update`, redirects to the release zip; 403 once expired, changed or no longer licensed; 404 `not_served` for other products |
 
 Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
@@ -57,7 +57,9 @@ The store decides, per product (Licenses > Settings > Products), never the plugi
 
 **Release info (1.4.1).** When `new_version` is given, `update` also returns `info` (not signed; for display): `requires`, `requires_php`, `tested` (from `readme.txt` at the release's tag on GitHub, or the same keys in latest.json), `changelog` (the GitHub release text or latest.json `changelog`, Markdown) and `date`. Clients use it for WordPress's "View details" and put the three versions on the update entry, so WordPress holds back an update the site can't run. It never decides whether or where to download.
 
-**Several plugins in one call (1.4.1).** `POST update-many` with `{"domain", "items": [{"plugin", "version", "license_key", "email"}, …]}` (up to 20; a plugin once) answers `{"status": "ok", "items": {"<plugin>": <the update answer>}}`: each item exactly as its own `update` call, signed for its plugin, with its own refusals and rate limits. An empty key gets the keyless answer. Servers without it answer 404; clients then call `update` per plugin.
+**Several plugins in one call (1.4.1).** `POST update-many` with `{"domain", "items": [{"plugin", "version", "license_key", "email"}, …]}` (up to 20; a plugin once) answers `{"status": "ok", "items": {"<plugin>": <the update answer>}}`: each item exactly as its own `update` call, signed for its plugin, with its own refusals and rate limits. An empty key gets the keyless answer. Servers without it answer 404; clients then call `update` per plugin. Since 1.4.2 an item may add `licensed` (bool) and the body one `report` for the site.
+
+**System report (1.4.2, SDK 1.1.2).** `update` (and `update-many`) may carry `report`: `{"level": "full"|"minimum", "wp", "php", "active", "licensed", "env"}`. `env` comes only with `full`: `{server, db, multisite, locale, php_memory, wp_memory, theme: {name, version}, parent_theme: {name, version}, plugins: {"folder/file.php": "version"}}` (up to 100 plugins). The site's administrator chooses `minimum` with *Send only the minimum* in the License box. The server keeps the last report per site (unknown fields dropped, values cut to size) for products it has, shows it under Licenses > Installations > Sites, and deletes it 90 days after the site's last check. It never changes an answer.
 
 **Staging copies and moving (1.4.1).** `activate` takes an optional `mode`:
 

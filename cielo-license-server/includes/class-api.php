@@ -119,6 +119,8 @@ class CLS_API {
 			'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
 			// activate only: "move" frees the license's other sites first; "staging" marks a test copy.
 			'mode'    => isset( $p['mode'] ) && in_array( $p['mode'], array( 'move', 'staging' ), true ) ? $p['mode'] : '',
+			// update only: the site's system report (SDK 1.1.2 and later), kept per site.
+			'report'  => isset( $p['report'] ) ? cls_clean_report( $p['report'] ) : null,
 		);
 		$route      = explode( '/', untrailingslashit( $request->get_route() ) );
 		self::$call = array(
@@ -322,6 +324,9 @@ class CLS_API {
 			return self::unlicensed( $p );
 		}
 		list( $license, $refusal ) = self::check( $p );
+		if ( ! $refusal || 'rate_limited' !== $refusal->get_data()['status'] ) {
+			cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
+		}
 		$product = cls_product( $p['plugin'] );
 		$release = $product ? self::release_for( $product ) : null;
 		$version = $release ? $release['version'] : '';
@@ -365,6 +370,7 @@ class CLS_API {
 		$body   = $request->get_json_params();
 		$domain = is_array( $body ) && isset( $body['domain'] ) ? (string) $body['domain'] : '';
 		$items  = is_array( $body ) && isset( $body['items'] ) && is_array( $body['items'] ) ? array_slice( $body['items'], 0, self::MANY_MAX ) : array();
+		$report = is_array( $body ) && isset( $body['report'] ) && is_array( $body['report'] ) ? $body['report'] : null; // One for the site.
 		$out    = array();
 		foreach ( $items as $item ) {
 			if ( ! is_array( $item ) || empty( $item['plugin'] ) || ! is_string( $item['plugin'] ) ) {
@@ -384,6 +390,7 @@ class CLS_API {
 						'domain'      => $domain,
 						'plugin'      => $slug,
 						'version'     => isset( $item['version'] ) && is_string( $item['version'] ) ? $item['version'] : '',
+						'report'      => null === $report ? null : array_merge( $report, array( 'licensed' => ! empty( $item['licensed'] ) ) ),
 					)
 				)
 			);
@@ -413,6 +420,7 @@ class CLS_API {
 			return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
 		}
 		cls_mark_unlicensed_seen( $p['plugin'], $p['domain'] ); // Counted under Licenses > Installations.
+		cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
 		$product = cls_product_for_site( $p['plugin'], $p['domain'] ); // Allow-listed sites can update.
 		$out     = array(
 			'status'      => 'no_license',

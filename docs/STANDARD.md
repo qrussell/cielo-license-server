@@ -236,9 +236,9 @@ Rules for products:
 
 ## 10. Privacy and disclosure
 
-- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain, the plugin's slug and version, nothing else; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
+- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain, the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
 - **Must not** send anything else to the store, or to any other service for licensing or analytics. **Now**
-- System report (plugin, WordPress, PHP, server, database, theme, other plugins) sent through the SDK at check-in, with a disclosure in the License box and the admin's *Send only the minimum* opt-out. The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. **Planned (phase D)**: a product **must not** collect any of this itself.
+- System report (WordPress, PHP, web server, database, memory limits, language, multisite, theme, parent theme, other active plugins) sent by the SDK with the update check, with a disclosure in the License box and the admin's *Send only the minimum* opt-out (one choice per site, for every plugin using the SDK). The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. No names, emails, users or content. **Now** (SDK 1.1.2): a product **must not** collect any of this itself.
 
 ## 11. WordPress.org builds
 

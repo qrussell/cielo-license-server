@@ -247,6 +247,26 @@ switch ( getenv( 'STEP' ) ) {
 		remove_filter( 'notebook_license_servers', $dead );
 		update_option( 'notebook_license', $saved, false ); $saved_offers ? update_option( 'notebook_license_offers', $saved_offers, false ) : delete_option( 'notebook_license_offers' ); delete_option( 'notebook_license_reach' ); $no_cache();
 		break;
+	case 'report':
+		delete_option( 'cielo_license_report' ); $no_cache();
+		$r = $c->report();
+		ok( 'report: the full report by default, with WordPress, PHP, theme and active plugins', 'full' === $r['level'] && get_bloginfo( 'version' ) === $r['wp'] && PHP_VERSION === $r['php'] && true === $r['active'] && isset( $r['env']['theme']['name'], $r['env']['plugins']['acme-widgets/acme-widgets.php'] ), $r );
+		ok( 'report: no names, emails, users or paths in it', false === strpos( wp_json_encode( $r ), get_option( 'admin_email' ) ) && false === strpos( wp_json_encode( $r ), ABSPATH ) && false === strpos( wp_json_encode( $r ), get_bloginfo( 'name' ) ), $r );
+		$c->check( true );
+		$rep = cls_reports( 1, 'report.example.net' );
+		ok( 'report: sent with the update check and kept by the store', $rep && 'full' === $rep[0]['level'] && isset( $rep[0]['products']['notebook'] ) && ! empty( $rep[0]['env']['plugins'] ), $rep );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'report: the box explains the report and offers "Send only the minimum", unticked', false !== strpos( $box, 'System report' ) && false !== strpos( $box, 'Send only the minimum' ) && false === strpos( $box, 'name="report_minimum" value="1"  checked' ) && false === strpos( $box, "checked='checked'" ), $box );
+		update_option( 'cielo_license_report', 'minimum' ); $no_cache();
+		$r = $c->report();
+		ok( 'report: "Send only the minimum" sends only the level, versions and the plugin\'s state', 'minimum' === $r['level'] && ! isset( $r['env'] ) && isset( $r['wp'], $r['php'], $r['active'], $r['licensed'] ), $r );
+		$c->check( true );
+		$rep = cls_reports( 1, 'report.example.net' );
+		ok( 'report: the store then keeps only the minimum for the site', $rep && 'minimum' === $rep[0]['level'] && ! $rep[0]['env'], $rep );
+		ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'report: the box shows the choice ticked', false !== strpos( $box, "checked='checked'" ), $box );
+		delete_option( 'cielo_license_report' );
+		break;
 	case 'grace':
 		$l = $c->get(); $l['ok'] = time() - 31 * DAY_IN_SECONDS; update_option( 'notebook_license', $l, false );
 		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
@@ -311,6 +331,7 @@ OUT=$( {
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode
+  run DOM=report.example.net STEP=report
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked

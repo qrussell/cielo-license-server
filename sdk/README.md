@@ -79,7 +79,7 @@ The filter `<product>_license_servers` (with `-` as `_`, such as `acme_widgets_l
 - **View details** shows the release notes from the store, and WordPress holds back an update whose *Requires PHP* or *Requires at least* the site doesn't meet.
 - A copy of the site offers **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
 - **Local mode:** on a local site (such as `localhost` or `*.test` on a private or loopback address) that has never reached the store, the plugin works as `local_mode` in `cielo-license.json` says: `full` (the default) or `free` (licensed features off, as without a license), with no warnings in the License box. The first signed answer from the store ends local mode for good.
-- It sends the license key and email (once saved), this site's domain, the plugin slug and version. Nothing else.
+- It sends the license key and email (once saved), this site's domain, the plugin slug and version. With the update check it adds a **system report**: always whether the plugin is active and licensed and the WordPress and PHP versions; unless the site's administrator ticks **Send only the minimum** in the License box (one choice for every plugin on the site), also the web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, emails, users or content. The store shows the last report per site under Licenses > Installations > Sites.
 
 ## Upgrading the SDK
 

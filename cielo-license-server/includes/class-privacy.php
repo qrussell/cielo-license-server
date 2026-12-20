@@ -88,6 +88,23 @@ class CLS_Privacy {
 				),
 			);
 		}
+		// The last system report of each site where one of these licenses is active.
+		foreach ( self::licenses_for( $email ) as $license ) {
+			foreach ( $license['domains'] as $domain ) {
+				foreach ( cls_reports( 1, $domain ) as $r ) {
+					$items[] = array(
+						'group_id'    => 'cielo-license-reports',
+						'group_label' => __( 'System reports', 'cielo-license-server' ),
+						'item_id'     => 'cielo-license-report-' . md5( $domain ),
+						'data'        => array(
+							array( 'name' => __( 'Site', 'cielo-license-server' ), 'value' => $domain ),
+							array( 'name' => __( 'When', 'cielo-license-server' ), 'value' => gmdate( 'Y-m-d H:i', $r['seen'] ) . ' UTC' ),
+							array( 'name' => __( 'Report', 'cielo-license-server' ), 'value' => wp_json_encode( array( 'level' => $r['level'], 'wp' => $r['wp'], 'php' => $r['php'], 'env' => $r['env'], 'products' => $r['products'] ) ) ),
+						),
+					);
+				}
+			}
+		}
 		// News consent: on the license since 1.4.2 (free licenses have no account), on the account before.
 		$user      = get_user_by( 'email', $email );
 		$consents  = array();
@@ -123,6 +140,7 @@ class CLS_Privacy {
 		foreach ( self::licenses_for( $email ) as $license ) {
 			foreach ( $license['domains'] as $domain ) {
 				cls_remove_domain( $license['id'], $domain, 'erased' );
+				cls_forget_report( $domain );
 			}
 			update_post_meta( $license['id'], '_license_email', '' );
 			delete_post_meta( $license['id'], '_license_log' );
@@ -159,7 +177,7 @@ class CLS_Privacy {
 		}
 		wp_add_privacy_policy_content(
 			__( 'Cielo License Server', 'cielo-license-server' ),
-			wp_kses_post( wpautop( sprintf( /* translators: %d: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin, and delete them %d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ) )
+			wp_kses_post( wpautop( sprintf( /* translators: %d: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site\'s administrator chose "Send only the minimum" in the plugin\'s License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ) )
 		);
 	}
 }

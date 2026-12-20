@@ -332,7 +332,7 @@ class CLS_Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Active installations', 'cielo-license-server' ); ?></h1>
-			<p><?php esc_html_e( 'Sites that checked in recently, with or without a license: the plugin asks this server about twice a day either way (sites without a license send no key or email, only their address, plugin and version). Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
+			<p><?php esc_html_e( 'Sites that checked in recently, with or without a license: the plugin asks this server about twice a day either way (sites without a license send no key or email). Local and test sites are shown apart. Versions and server addresses cover the last 30 days.', 'cielo-license-server' ); ?></p>
 			<p class="description"><?php echo esc_html( sprintf( /* translators: %d: days */ __( 'Sites without a license are forgotten %d days after their last check. Anyone can send such a check, so treat that count as an estimate.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ); ?></p>
 			<?php if ( ! $stats ) : ?>
 				<p><em><?php esc_html_e( 'No site has checked in during the last 30 days.', 'cielo-license-server' ); ?></em></p>
@@ -359,7 +359,78 @@ class CLS_Admin {
 					</tbody>
 				</table>
 			<?php endforeach; ?>
+			<?php self::reports_section(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Licenses > Installations, Sites: each site's last system report, newest
+	 * first, so a problem can be reproduced on the same WordPress, PHP, theme and
+	 * plugins. Sites that chose "Send only the minimum" show versions only.
+	 */
+	private static function reports_section() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A filter on a read-only report.
+		$find    = isset( $_GET['site'] ) ? cls_normalize_domain( sanitize_text_field( wp_unslash( $_GET['site'] ) ) ) : '';
+		$reports = cls_reports( 200, $find );
+		$names   = cls_products();
+		?>
+		<h2 id="cls-sites"><?php esc_html_e( 'Sites', 'cielo-license-server' ); ?></h2>
+		<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( 'The last system report from each site (plugins with the SDK 1.1.2 or later send one with their update check). Sites that chose "Send only the minimum" send only the WordPress and PHP versions and their plugins\' state. Reports are deleted %d days after a site\'s last check.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ); ?></p>
+		<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+			<input type="hidden" name="post_type" value="cielo_license"><input type="hidden" name="page" value="cls-installs">
+			<label><?php esc_html_e( 'Site', 'cielo-license-server' ); ?> <input type="search" name="site" value="<?php echo esc_attr( $find ); ?>" placeholder="shop.example.com"></label>
+			<button class="button"><?php esc_html_e( 'Find', 'cielo-license-server' ); ?></button>
+		</form>
+		<?php if ( ! $reports ) : ?>
+			<p><em><?php esc_html_e( 'No system report yet.', 'cielo-license-server' ); ?></em></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped cls-reports">
+			<thead><tr>
+				<th><?php esc_html_e( 'Site', 'cielo-license-server' ); ?></th>
+				<th><?php esc_html_e( 'Last report', 'cielo-license-server' ); ?></th>
+				<th><?php esc_html_e( 'WordPress', 'cielo-license-server' ); ?></th>
+				<th><?php esc_html_e( 'PHP', 'cielo-license-server' ); ?></th>
+				<th><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></th>
+				<th><?php esc_html_e( 'Details', 'cielo-license-server' ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $reports as $r ) : ?>
+				<tr>
+					<td><?php echo esc_html( $r['domain'] ); ?><?php echo cls_is_dev_domain( $r['domain'] ) ? ' <span class="description">' . esc_html__( '(local or test)', 'cielo-license-server' ) . '</span>' : ''; ?></td>
+					<td><?php echo esc_html( sprintf( /* translators: %s: time */ __( '%s ago', 'cielo-license-server' ), human_time_diff( $r['seen'] ) ) ); ?></td>
+					<td><?php echo esc_html( $r['wp'] ); ?></td>
+					<td><?php echo esc_html( $r['php'] ); ?></td>
+					<td>
+					<?php foreach ( $r['products'] as $slug => $p ) : ?>
+						<div><?php echo esc_html( ( isset( $names[ $slug ] ) ? $names[ $slug ]['name'] : $slug ) . ' ' . ( isset( $p['version'] ) ? $p['version'] : '' ) . ( empty( $p['licensed'] ) ? '' : ' · ' . __( 'licensed', 'cielo-license-server' ) ) . ( isset( $p['active'] ) && ! $p['active'] ? ' · ' . __( 'inactive', 'cielo-license-server' ) : '' ) ); ?></div>
+					<?php endforeach; ?>
+					</td>
+					<td>
+					<?php if ( 'minimum' === $r['level'] || ! $r['env'] ) : ?>
+						<span class="description"><?php esc_html_e( 'Minimum only (the site opted out)', 'cielo-license-server' ); ?></span>
+					<?php else : ?>
+						<?php $e = $r['env']; ?>
+						<details><summary><?php esc_html_e( 'System report', 'cielo-license-server' ); ?></summary>
+							<div><?php echo esc_html( __( 'Web server:', 'cielo-license-server' ) . ' ' . $e['server'] ); ?></div>
+							<div><?php echo esc_html( __( 'Database:', 'cielo-license-server' ) . ' ' . $e['db'] ); ?></div>
+							<div><?php echo esc_html( __( 'Memory (PHP / WordPress):', 'cielo-license-server' ) . ' ' . $e['php_memory'] . ' / ' . $e['wp_memory'] ); ?></div>
+							<div><?php echo esc_html( __( 'Language:', 'cielo-license-server' ) . ' ' . $e['locale'] . ( $e['multisite'] ? ' · ' . __( 'multisite', 'cielo-license-server' ) : '' ) ); ?></div>
+							<div><?php echo esc_html( __( 'Theme:', 'cielo-license-server' ) . ' ' . trim( $e['theme']['name'] . ' ' . $e['theme']['version'] ) . ( '' !== $e['parent_theme']['name'] ? ' (' . sprintf( /* translators: %s: theme */ __( 'child of %s', 'cielo-license-server' ), trim( $e['parent_theme']['name'] . ' ' . $e['parent_theme']['version'] ) ) . ')' : '' ) ); ?></div>
+							<div><?php echo esc_html( sprintf( /* translators: %d: count */ __( 'Active plugins (%d):', 'cielo-license-server' ), count( $e['plugins'] ) ) ); ?></div>
+							<ul style="margin:0 0 0 1.5em;list-style:disc">
+							<?php foreach ( $e['plugins'] as $file => $v ) : ?>
+								<li><code><?php echo esc_html( $file ); ?></code> <?php echo esc_html( $v ); ?></li>
+							<?php endforeach; ?>
+							</ul>
+						</details>
+					<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
 		<?php
 	}
 
