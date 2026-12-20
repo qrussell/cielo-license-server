@@ -1070,6 +1070,19 @@ PRIMARY KEY  (plugin,domain),
 KEY seen (seen)
 ) {$charset};"
 	);
+	$reports = cls_reports_table();
+	dbDelta(
+		"CREATE TABLE {$reports} (
+domain varchar(190) NOT NULL,
+seen bigint(20) unsigned NOT NULL DEFAULT 0,
+level varchar(10) NOT NULL DEFAULT '',
+wp varchar(40) NOT NULL DEFAULT '',
+php varchar(40) NOT NULL DEFAULT '',
+data longtext NOT NULL,
+PRIMARY KEY  (domain),
+KEY seen (seen)
+) {$charset};"
+	);
 }
 
 /**
@@ -1226,6 +1239,168 @@ function cls_install_stats() {
 	return $stats;
 }
 
+/* ---------- System reports ---------- */
+
+/** The table of the last system report per site: one row per domain. */
+function cls_reports_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'cls_reports';
+}
+
+/**
+ * Cleans a system report sent with an update call. The minimum (level, WordPress
+ * and PHP versions, whether the plugin is active and licensed) is always kept;
+ * the rest only when the site sends the full report ("level": "full"). Unknown
+ * fields are dropped and every value is cut to size.
+ *
+ * @param mixed $raw The "report" object of the call.
+ * @return array|null { level, wp, php, active, licensed, env } or null when there is none.
+ */
+function cls_clean_report( $raw ) {
+	if ( ! is_array( $raw ) ) {
+		return null;
+	}
+	$text = function ( $key, $max, $from = null ) use ( $raw ) {
+		$from = null === $from ? $raw : $from;
+		return isset( $from[ $key ] ) && is_scalar( $from[ $key ] ) ? substr( sanitize_text_field( (string) $from[ $key ] ), 0, $max ) : '';
+	};
+	$version = function ( $v ) {
+		return is_scalar( $v ) && preg_match( '/^[0-9A-Za-z.\-+~]{1,40}$/', (string) $v ) ? (string) $v : '';
+	};
+	$out = array(
+		'level'    => isset( $raw['level'] ) && 'minimum' === $raw['level'] ? 'minimum' : 'full',
+		'wp'       => $version( isset( $raw['wp'] ) ? $raw['wp'] : '' ),
+		'php'      => $version( isset( $raw['php'] ) ? $raw['php'] : '' ),
+		'active'   => ! isset( $raw['active'] ) || ! empty( $raw['active'] ),
+		'licensed' => ! empty( $raw['licensed'] ),
+		'env'      => array(),
+	);
+	$env = isset( $raw['env'] ) && is_array( $raw['env'] ) ? $raw['env'] : array();
+	if ( 'full' === $out['level'] && $env ) {
+		$theme = function ( $t ) use ( $text ) {
+			return is_array( $t ) ? array( 'name' => $text( 'name', 100, $t ), 'version' => $text( 'version', 40, $t ) ) : array( 'name' => '', 'version' => '' );
+		};
+		$plugins = array();
+		foreach ( isset( $env['plugins'] ) && is_array( $env['plugins'] ) ? array_slice( $env['plugins'], 0, CLS_REPORT_PLUGINS_MAX, true ) : array() as $file => $v ) {
+			$file = substr( preg_replace( '#[^A-Za-z0-9_./\-]#', '', (string) $file ), 0, 190 );
+			if ( '' !== $file ) {
+				$plugins[ $file ] = $version( $v );
+			}
+		}
+		$out['env'] = array(
+			'server'       => $text( 'server', 100, $env ),
+			'db'           => $text( 'db', 100, $env ),
+			'multisite'    => ! empty( $env['multisite'] ),
+			'locale'       => $text( 'locale', 20, $env ),
+			'php_memory'   => $text( 'php_memory', 20, $env ),
+			'wp_memory'    => $text( 'wp_memory', 20, $env ),
+			'theme'        => $theme( isset( $env['theme'] ) ? $env['theme'] : null ),
+			'parent_theme' => $theme( isset( $env['parent_theme'] ) ? $env['parent_theme'] : null ),
+			'plugins'      => $plugins,
+		);
+	}
+	return $out;
+}
+
+/** Most other plugins kept in one system report. */
+if ( ! defined( 'CLS_REPORT_PLUGINS_MAX' ) ) {
+	define( 'CLS_REPORT_PLUGINS_MAX', 100 );
+}
+
+/**
+ * Keeps a site's system report from an update call: the site's environment, and
+ * for each product of this store that reports from it, its version, whether it is
+ * active and licensed, and when. One row per domain, replaced by the next report;
+ * written at most once an hour per product unless something changed. Only for
+ * products set up here. No IP address, key or email is kept in it.
+ *
+ * @param string     $domain  Normalized site address.
+ * @param string     $plugin  Product slug.
+ * @param string     $version The product's installed version.
+ * @param array|null $report  From cls_clean_report().
+ */
+function cls_save_report( $domain, $plugin, $version, $report ) {
+	global $wpdb;
+	if ( ! $report || '' === $domain || '' === $plugin || ! cls_product( $plugin ) ) {
+		return;
+	}
+	$table = cls_reports_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Own table; a check-in, nothing to cache.
+	$old  = $wpdb->get_row( $wpdb->prepare( "SELECT seen, level, wp, php, data FROM {$table} WHERE domain = %s", $domain ), ARRAY_A );
+	$data = $old ? json_decode( (string) $old['data'], true ) : null;
+	$data = is_array( $data ) ? $data : array();
+	$data = array_merge( array( 'env' => array(), 'products' => array() ), $data );
+	$mine = array(
+		'version'  => substr( (string) $version, 0, 40 ),
+		'active'   => $report['active'],
+		'licensed' => $report['licensed'],
+	);
+	$was  = isset( $data['products'][ $plugin ] ) ? $data['products'][ $plugin ] : array();
+	$same = $old && $old['level'] === $report['level'] && $old['wp'] === $report['wp'] && $old['php'] === $report['php'] && $data['env'] === $report['env']
+		&& isset( $was['t'] ) && (int) $was['t'] > time() - HOUR_IN_SECONDS && array_intersect_key( $was, $mine ) === $mine;
+	if ( $same ) {
+		return;
+	}
+	$data['env']                 = $report['env'];
+	$data['products'][ $plugin ] = array_merge( $mine, array( 't' => time() ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Own table.
+	$wpdb->replace(
+		$table,
+		array(
+			'domain' => substr( $domain, 0, 190 ),
+			'seen'   => time(),
+			'level'  => $report['level'],
+			'wp'     => $report['wp'],
+			'php'    => $report['php'],
+			'data'   => wp_json_encode( $data ),
+		),
+		array( '%s', '%d', '%s', '%s', '%s', '%s' )
+	);
+}
+
+/** Drops a site's system report (privacy erase). */
+function cls_forget_report( $domain ) {
+	global $wpdb;
+	if ( '' !== $domain ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Own table.
+		$wpdb->delete( cls_reports_table(), array( 'domain' => $domain ), array( '%s' ) );
+	}
+}
+
+/**
+ * System reports, newest first: rows of domain, seen, level, wp, php, env,
+ * products. Reports older than CLS_UNLICENSED_KEEP_DAYS are removed.
+ *
+ * @param int    $limit  Most rows.
+ * @param string $domain Only this site, when given.
+ * @return array[]
+ */
+function cls_reports( $limit = 200, $domain = '' ) {
+	global $wpdb;
+	$table = cls_reports_table();
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Own table; a report.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE seen < %d", time() - CLS_UNLICENSED_KEEP_DAYS * DAY_IN_SECONDS ) );
+	$rows = '' !== $domain
+		? $wpdb->get_results( $wpdb->prepare( "SELECT domain, seen, level, wp, php, data FROM {$table} WHERE domain = %s", $domain ), ARRAY_A )
+		: $wpdb->get_results( $wpdb->prepare( "SELECT domain, seen, level, wp, php, data FROM {$table} ORDER BY seen DESC LIMIT %d", max( 1, (int) $limit ) ), ARRAY_A );
+	// phpcs:enable
+	$out = array();
+	foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+		$data  = json_decode( (string) $row['data'], true );
+		$data  = is_array( $data ) ? $data : array();
+		$out[] = array(
+			'domain'   => (string) $row['domain'],
+			'seen'     => (int) $row['seen'],
+			'level'    => (string) $row['level'],
+			'wp'       => (string) $row['wp'],
+			'php'      => (string) $row['php'],
+			'env'      => isset( $data['env'] ) && is_array( $data['env'] ) ? $data['env'] : array(),
+			'products' => isset( $data['products'] ) && is_array( $data['products'] ) ? $data['products'] : array(),
+		);
+	}
+	return $out;
+}
+
 /* ---------- Accounts ---------- */
 
 /**
@@ -1271,7 +1446,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 3 );
+define( 'CLS_DATA_VERSION', 4 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1312,6 +1487,9 @@ function cls_upgrade() {
 			}
 			update_option( 'cls_products', $saved );
 		}
+	}
+	if ( $from < 4 ) {
+		cls_create_tables(); // 1.4.2: system reports.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

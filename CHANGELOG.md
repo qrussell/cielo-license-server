@@ -6,6 +6,7 @@
 - **A Claude skill for integrations:** the website's For developers section offers **cielo-license-integration**, a skill that teaches Claude to connect a WordPress plugin through the SDK, or other software through the API, with signature checkers in Python and Node. Source: https://github.com/qrussell/cielo-license-server/tree/main/skills/cielo-license-integration
 
 - **Local mode (drop-in client and SDK 1.1.2):** a site on a local address (such as `localhost` or `*.test` on a private or loopback IP) that has never reached the store, and whose last check failed, follows the plugin's own `local_mode` setting in `cielo-license.json`: `full` (the default) or `free` (licensed features off, as without a license). The License box says "Local mode" and shows no warnings. The first signed answer from the store ends it for good. Licenses > Integrate adds `"local_mode": "full"` to the file.
+- **System report with an opt-out (drop-in client and SDK 1.1.2):** the update check now sends a system report so problems can be reproduced: always whether the plugin is active and licensed and the WordPress and PHP versions; unless the site's administrator ticks **Send only the minimum** in the License box (one choice for every plugin on the site), also the web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, emails, users or content. The License box explains what is sent. **Licenses > Installations > Sites** shows each site's last report (with a Find box); reports are deleted 90 days after a site's last check, and Tools > Export / Erase Personal Data include the reports of a license's sites. The Integrate page's External services text and the privacy policy text say so.
 
 ### Changes
 - **Free licenses no longer make an account.** The sign-up form and Get license keep only the email on the license (and the news choice, if ticked), send no "choose a password" email, and the form no longer asks for a name. The key email explains how to move a license (Deactivate on the old site, or choose Move when activating). Paid orders still use the buyer's account, ready for the planned customer portal. Free licenses made before this keep their accounts.
@@ -15,6 +16,9 @@
 - **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
 - **An ended license no longer loses updates that sites without a license get.** With *Sites without a license: Can update* (the default since 1.4.1), a site whose license had ended, been revoked, was not active on that site, or whose plan leaves out updates got no update at all, while a site with no license got it. Those sites now get the same update as a site without a license. With *See new versions* or *Nothing*, nothing changes.
 - **Drop-in client and SDK (1.1.1):** install any update the server's signed answer gives (it already decides which sites may update), and say "This license has ended. The plugin keeps working and still gets updates." when that is the case. Plugins should ship the new copy; older copies still get updates without a license, but not with an ended one.
+
+### Upgrading
+- Adds the table `{prefix}cls_reports` (data version 4), created on the first page load after the update.
 
 ## 1.4.1 (2026-12-19)
 

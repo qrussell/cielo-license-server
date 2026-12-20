@@ -239,7 +239,7 @@ cielo_license_register( __FILE__ );</textarea>
 		$host  = (string) wp_parse_url( cls_api_url(), PHP_URL_HOST );
 		$text  = sprintf(
 			/* translators: 1: store name, 2: host name */
-			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain, the plugin\'s slug and its version. Nothing else is sent.', 'cielo-license-server' ),
+			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain, the plugin\'s slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site\'s administrator chooses "Send only the minimum" in the plugin\'s License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-server' ),
 			cls_store_name(),
 			$host
 		);

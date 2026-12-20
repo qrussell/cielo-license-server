@@ -478,7 +478,9 @@ page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-ins
 check('Licenses > Installations shows the sites without a license', 'without a license (7 / 30 days)' in page and 'with or without a license' in page, '')
 check('Installations says the count without a license is an estimate', 'treat that count as an estimate' in page and '90 days after their last check' in page, '')
 n = php("global $wpdb; $wpdb->query(\"DROP TABLE {$wpdb->prefix}cls_sites\"); update_option('cls_data_version', 2); cls_upgrade(); echo get_option('cls_data_version') . ',' . (int) $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix}cls_sites\");")
-check('updating from 1.4.0 adds the table (data version 3)', n == '3,0', n)
+check('updating from 1.4.0 adds the table (now data version 4)', n == '4,0', n)
+n = php("global $wpdb; $wpdb->query(\"DROP TABLE {$wpdb->prefix}cls_reports\"); update_option('cls_data_version', 3); cls_upgrade(); echo get_option('cls_data_version') . ',' . (int) $wpdb->get_var(\"SELECT COUNT(*) FROM {$wpdb->prefix}cls_reports\");")
+check('updating from 1.4.1 adds the system reports table (data version 4)', n == '4,0', n)
 n = php("$p = get_option('cls_products'); $p['notebook']['unlicensed'] = 'nothing'; $p['later']['unlicensed'] = 'notify'; update_option('cls_products', $p); update_option('cls_data_version', 2); cls_upgrade(); $p = get_option('cls_products'); echo $p['notebook']['unlicensed'] . ',' . $p['later']['unlicensed'] . ',' . cls_clean_unlicensed('');")
 check('updating from 1.4.0: products set to Nothing now work without a license (others kept); the default is Can update', n == 'update,notify,update', n)
 set_product(unlicensed='nothing')
@@ -537,7 +539,7 @@ code, r = api('verify', license_key=SAM, email='sam@example.test', domain='c-sit
 check('an erased license can no longer be used', r.get('status') == 'email_mismatch', r)
 policy = admin.get(SITE + '/wp-admin/options-privacy.php?tab=policyguide').text
 check('the privacy policy guide mentions licenses', 'Cielo License Server' in policy, '')
-check('the privacy policy guide covers sites without a license', 'without a license send only' in policy and 'delete them 90 days after' in policy, '')
+check('the privacy policy guide covers sites without a license and system reports', 'without a license send only' in policy and 'delete these records 90 days after' in policy and 'Send only the minimum' in policy, '')
 
 # ---- Get license (one click from the plugin) ----
 php("global $wpdb; $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'\");")
@@ -604,6 +606,34 @@ page = requests.get(SITE + '/free/').text
 check('once free licenses end, the sign-up page links to the Buy page', 'no longer offered' in page and 'https://store.example.com/buy-notebook/' in page, '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('settings show the Buy page, older-client product, proxy and GitHub token fields', 'buy_url' in p and 'name="legacy_product"' in p and 'name="ip_header"' in p and 'name="github_token"' in p, '')
+
+# ---- 1.4.2: system reports ----
+clear_limits()
+FULL = {'level': 'full', 'wp': '6.8.3', 'php': '8.3.1', 'active': True, 'licensed': False,
+        'env': {'server': 'nginx/1.25', 'db': '10.6.12-MariaDB', 'multisite': False, 'locale': 'en_US', 'php_memory': '256M', 'wp_memory': '40M',
+                'theme': {'name': 'Child Theme', 'version': '1.0'}, 'parent_theme': {'name': 'Parent Theme', 'version': '2.1'},
+                'plugins': {'acme/acme.php': '1.2.3', 'bad<b>/x.php': '<b>1</b>'}, 'admin_email': 'owner@example.test'}}
+def report_of(domain):
+    rows = json.loads(php("echo wp_json_encode(cls_reports(1, '%s'));" % domain) or '[]')
+    return rows[0] if rows else None
+api('update', license_key='', email='', domain='report-site.com', plugin='notebook', version='1.0.0', report=FULL)
+rep = report_of('report-site.com')
+check('reports: a keyless update call keeps the site\'s full system report', rep and rep['level'] == 'full' and rep['wp'] == '6.8.3' and rep['php'] == '8.3.1' and rep['env']['theme']['name'] == 'Child Theme' and rep['env']['parent_theme']['name'] == 'Parent Theme' and rep['products']['notebook']['version'] == '1.0.0' and rep['products']['notebook']['licensed'] is False, rep)
+check('reports: values are cleaned and unknown fields dropped', rep and 'admin_email' not in rep['env'] and rep['env']['plugins'].get('acme/acme.php') == '1.2.3' and all('<' not in k and '<' not in v for k, v in rep['env']['plugins'].items()), rep)
+api('update', license_key='', email='', domain='report-site.com', plugin='notebook', version='1.0.1', report=dict(FULL, level='minimum'))
+rep = report_of('report-site.com')
+check('reports: "Send only the minimum" keeps only the versions and the plugin\'s state, and replaces the full report', rep and rep['level'] == 'minimum' and not rep['env'] and rep['wp'] == '6.8.3' and rep['products']['notebook']['version'] == '1.0.1', rep)
+api('update', license_key='', email='', domain='nope-report.com', plugin='not-a-product', version='1.0.0', report=FULL)
+check('reports: nothing is kept for a product this store does not have', report_of('nope-report.com') is None, '')
+api('update', license_key='', email='', domain='old-client.com', plugin='notebook', version='1.0.0')
+check('reports: an older client without a report is still answered and keeps no report', report_of('old-client.com') is None, '')
+code, r = api('update-many', domain='many-report.com', items=[{'plugin': 'notebook', 'version': '2.0.0', 'licensed': True}], report=dict(FULL, licensed=False))
+rep = report_of('many-report.com')
+check('reports: update-many keeps one report for the site, with each item\'s licensed state', code == 200 and rep and rep['env']['server'] == 'nginx/1.25' and rep['products']['notebook']['licensed'] is True and rep['products']['notebook']['version'] == '2.0.0', rep)
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs').text
+check('reports: Installations lists sites with their report, and says when a site sent only the minimum', 'id="cls-sites"' in p and 'many-report.com' in p and 'Child Theme' in p and 'Minimum only' in p, '')
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs&site=report-site.com').text
+check('reports: Find shows one site', 'report-site.com' in p.split('id="cls-sites"')[1] and 'many-report.com' not in p.split('id="cls-sites"')[1], '')
 
 log = ROOT + '/site/wp-content/debug.log'
 errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]

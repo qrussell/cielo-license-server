@@ -291,7 +291,7 @@ $acme_license->deactivate();
 
 #### Step 5: say what it sends
 
-In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
+In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme and other active plugins), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
 
 ### Client rules
 

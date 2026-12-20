@@ -46,9 +46,15 @@
  * - Without a saved license it asks the server with no key, at most every 12
  *   hours; the store decides whether such sites see new versions, may update,
  *   or get nothing.
- * - Sends only the key, the license email, this site's domain, the product
- *   slug and the installed version. GitHub and other update hosts get a plain
- *   GET with nothing about the site or the license.
+ * - Sends the key, the license email, this site's domain, the product slug
+ *   and the installed version, and with the update check a system report
+ *   (report()): always whether the plugin is active and licensed and the
+ *   WordPress and PHP versions; unless the site's administrator chose "Send
+ *   only the minimum" in the License box (one choice for every plugin on the
+ *   site that uses this client), also the web server, database, memory limits,
+ *   language, multisite, theme, parent theme and other active plugins with
+ *   their versions. No names, emails, users or content. GitHub and other
+ *   update hosts get a plain GET with nothing about the site or the license.
  * - Asks the server at most every 12 hours, when WordPress checks for updates.
  * - Keeps the last good answer when the server can't be reached, with a notice
  *   in the License box after 30 days; the plugin never switches anything off.
@@ -269,7 +275,8 @@ class Cielo_License_Client {
 								'domain'      => $this->site(),
 								'plugin'      => $this->args['product'],
 								'version'     => $this->version(),
-							)
+							),
+							'update' === $action ? array( 'report' => $this->report() ) : array()
 						)
 					),
 				)
@@ -470,6 +477,79 @@ class Cielo_License_Client {
 		return '' === $type ? $this->is_active() : $this->includes( $type );
 	}
 
+	/* ---------- System report ---------- */
+
+	/** Site-wide choice, shared by every plugin that uses this client: "full" (default) or "minimum". */
+	const REPORT_OPTION = 'cielo_license_report';
+
+	/**
+	 * What the update check sends about this site: "full" or "minimum". Filter
+	 * "cielo_license_report_level" lets a site owner fix it in code.
+	 */
+	public static function report_level() {
+		$level = (string) apply_filters( 'cielo_license_report_level', get_option( self::REPORT_OPTION, 'full' ) );
+		return 'minimum' === $level ? 'minimum' : 'full';
+	}
+
+	/**
+	 * The system report sent with the update check, so the store can reproduce
+	 * problems. Always: level, WordPress and PHP versions, whether this plugin is
+	 * active and licensed here. With the full report (unless the administrator
+	 * chose "Send only the minimum"): web server, database server, memory limits,
+	 * language, multisite, theme and parent theme, and the other active plugins
+	 * with their versions. Never names, emails, users, content or paths.
+	 *
+	 * @return array
+	 */
+	public function report() {
+		$out = array(
+			'level'    => self::report_level(),
+			'wp'       => (string) get_bloginfo( 'version' ),
+			'php'      => PHP_VERSION,
+			'active'   => true, // This code runs only while the plugin is active.
+			'licensed' => $this->is_active(),
+		);
+		if ( 'full' === $out['level'] ) {
+			$out['env'] = self::environment();
+		}
+		return $out;
+	}
+
+	/** The site's environment for the full report; read once per request. */
+	public static function environment() {
+		static $env = null;
+		if ( null !== $env ) {
+			return $env;
+		}
+		global $wpdb;
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$all     = get_plugins();
+		$active  = (array) get_option( 'active_plugins', array() );
+		if ( is_multisite() ) {
+			$active = array_merge( $active, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		$plugins = array();
+		foreach ( array_slice( array_unique( $active ), 0, 100 ) as $file ) {
+			$plugins[ (string) $file ] = isset( $all[ $file ]['Version'] ) ? (string) $all[ $file ]['Version'] : '';
+		}
+		$theme  = wp_get_theme();
+		$parent = $theme->parent();
+		$env    = array(
+			'server'       => isset( $_SERVER['SERVER_SOFTWARE'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ), 0, 100 ) : '',
+			'db'           => is_object( $wpdb ) && method_exists( $wpdb, 'db_server_info' ) ? substr( (string) $wpdb->db_server_info(), 0, 100 ) : '',
+			'multisite'    => is_multisite(),
+			'locale'       => get_locale(),
+			'php_memory'   => (string) ini_get( 'memory_limit' ),
+			'wp_memory'    => defined( 'WP_MEMORY_LIMIT' ) ? (string) WP_MEMORY_LIMIT : '',
+			'theme'        => array( 'name' => (string) $theme->get( 'Name' ), 'version' => (string) $theme->get( 'Version' ) ),
+			'parent_theme' => $parent ? array( 'name' => (string) $parent->get( 'Name' ), 'version' => (string) $parent->get( 'Version' ) ) : array( 'name' => '', 'version' => '' ),
+			'plugins'      => $plugins,
+		);
+		return $env;
+	}
+
 	/** The installed version, from the plugin header. */
 	protected function version() {
 		$header = get_file_data( $this->args['file'], array( 'Version' => 'Version' ) );
@@ -582,7 +662,7 @@ class Cielo_License_Client {
 	 * The update call this site would make now, for a batch of several plugins
 	 * (the SDK's update-many), or null when the last answer is still fresh.
 	 *
-	 * @return array|null { plugin, version, license_key, email }
+	 * @return array|null { plugin, version, license_key, email, licensed }
 	 */
 	public function update_item() {
 		$license  = $this->get();
@@ -595,6 +675,7 @@ class Cielo_License_Client {
 			'version'     => $this->version(),
 			'license_key' => $licensed ? $license['key'] : '',
 			'email'       => $licensed ? $license['email'] : '',
+			'licensed'    => $this->is_active(),
 		);
 	}
 
@@ -1292,6 +1373,20 @@ class Cielo_License_Client {
 					<button class="button" name="do" value="deactivate"><?php esc_html_e( 'Deactivate on this site', 'cielo-license-client' ); ?></button>
 				<?php endif; ?>
 			</form>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:1em;border-top:1px solid #dcdcde">
+				<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>">
+				<?php wp_nonce_field( $id, $id . '_nonce' ); ?>
+				<h3><?php esc_html_e( 'System report', 'cielo-license-client' ); ?></h3>
+				<p class="description">
+					<?php
+					/* translators: %s: plugin name */
+					echo esc_html( sprintf( __( 'About twice a day, with WordPress\'s update check, %s tells the license server this site\'s address, the plugin\'s version, whether it is active and licensed, and the WordPress and PHP versions. Unless you choose the minimum, it also sends a system report so problems can be reproduced: web server, database, memory limits, language, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-client' ), $this->args['name'] ) );
+					?>
+				</p>
+				<p><label><input type="checkbox" name="report_minimum" value="1" <?php checked( 'minimum', self::report_level() ); ?>> <?php esc_html_e( 'Send only the minimum', 'cielo-license-client' ); ?></label>
+					<button class="button" name="do" value="report"><?php esc_html_e( 'Save', 'cielo-license-client' ); ?></button></p>
+				<p class="description"><?php esc_html_e( 'This choice applies to every plugin on this site that uses the same license client.', 'cielo-license-client' ); ?></p>
+			</form>
 		</div>
 		<?php
 	}
@@ -1335,6 +1430,10 @@ class Cielo_License_Client {
 			$saved   = $this->get();
 			$result  = $this->activate( $saved['email'], $saved['key'], $do );
 			$message = is_wp_error( $result ) ? $result->get_error_message() : ( 'staging' === $do ? __( 'Staging copy: this site gets updates for 14 days without using a site.', 'cielo-license-client' ) : __( 'License moved here. This site now gets updates.', 'cielo-license-client' ) );
+		} elseif ( 'report' === $do ) {
+			$minimum = ! empty( $_POST['report_minimum'] );
+			update_option( self::REPORT_OPTION, $minimum ? 'minimum' : 'full' );
+			$message = $minimum ? __( 'Saved: only the minimum is sent from now on.', 'cielo-license-client' ) : __( 'Saved: the full system report is sent from now on.', 'cielo-license-client' );
 		} elseif ( 'deactivate' === $do ) {
 			$result  = $this->deactivate();
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'License deactivated on this site. You can now activate it on another site.', 'cielo-license-client' );

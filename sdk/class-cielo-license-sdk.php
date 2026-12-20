@@ -111,6 +111,9 @@ class Cielo_License_SDK {
 			$groups[ $group ]['servers']        = $servers;
 			$groups[ $group ]['site']           = $client->site();
 			$groups[ $group ]['items'][ $product ] = $item;
+			if ( ! isset( $groups[ $group ]['report'] ) && method_exists( $client, 'report' ) ) {
+				$groups[ $group ]['report'] = $client->report(); // One for the site; each item says if it is licensed.
+			}
 		}
 		foreach ( $groups as $group ) {
 			if ( count( $group['items'] ) < 2 ) {
@@ -129,6 +132,7 @@ class Cielo_License_SDK {
 							array(
 								'domain' => $group['site'],
 								'items'  => array_values( $group['items'] ),
+								'report' => isset( $group['report'] ) ? $group['report'] : null,
 							)
 						),
 					)

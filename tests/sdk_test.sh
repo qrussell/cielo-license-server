@@ -127,10 +127,15 @@ switch ( getenv( 'STEP' ) ) {
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_client_%'" );
 		wp_cache_flush();
 		$calls = array();
-		add_filter( 'http_request_args', function ( $a, $url ) use ( &$calls ) { $calls[] = preg_replace( '#^.*/cielo-licenses/v1/#', '', $url ); return $a; }, 10, 2 );
+		$bodies = array();
+		add_filter( 'http_request_args', function ( $a, $url ) use ( &$calls, &$bodies ) { $calls[] = preg_replace( '#^.*/cielo-licenses/v1/#', '', $url ); $bodies[ end( $calls ) ] = isset( $a['body'] ) ? $a['body'] : ''; return $a; }, 10, 2 );
 		$t = apply_filters( 'pre_set_site_transient_update_plugins', (object) array( 'checked' => array( 'acme-sdk/acme-sdk.php' => '1.0.0', 'beta-gadgets/beta-gadgets.php' => '2.0.0' ), 'response' => array(), 'no_update' => array() ) );
 		ok( 'batch: one update-many call for both plugins, no single update calls', 1 === count( array_keys( $calls, 'update-many', true ) ) && 0 === count( array_keys( $calls, 'update', true ) ), $calls );
 		ok( 'batch: both answers kept by their clients', is_array( get_transient( 'cls_client_' . md5( 'notebook_license' ) ) ) && is_array( get_transient( 'cls_client_anon_' . md5( 'later_license' ) ) ) );
+		$sent = isset( $bodies['update-many'] ) ? json_decode( $bodies['update-many'], true ) : array();
+		ok( 'batch: the call carries one system report for the site, and each item says whether it is licensed', isset( $sent['report']['env']['plugins'], $sent['items'][0]['licensed'] ) && 'full' === $sent['report']['level'] && $sent['report']['wp'] === get_bloginfo( 'version' ), $sent );
+		$rep = cls_reports( 1, Cielo_License_SDK::client( 'notebook' )->site() );
+		ok( 'batch: the store keeps the site\'s report with both products', $rep && isset( $rep[0]['products']['notebook'], $rep[0]['products']['later'] ) && ! empty( $rep[0]['env']['plugins'] ), $rep );
 		$item = isset( $t->response['acme-sdk/acme-sdk.php'] ) ? $t->response['acme-sdk/acme-sdk.php'] : null;
 		ok( 'requirements reach WordPress\'s update list (it holds back what the site can\'t run)', $item && '99.0' === $item->requires_php && '6.2' === $item->requires && '6.9' === $item->tested, $item );
 		$d = apply_filters( 'plugins_api', false, 'plugin_information', (object) array( 'slug' => 'acme-sdk' ) );
@@ -224,7 +229,7 @@ OUT=$( {
   CFG=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=config[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')
   curl -s -b "$J" -o "$D/sdk.zip" "$URL/wp-admin/$SDK"
   ( cd "$D" && unzip -q sdk.zip ) && [ -f "$D/cielo-license/cielo-license.php" ] && [ -f "$D/cielo-license/class-cielo-license-client.php" ] && [ -f "$D/cielo-license/class-cielo-license-sdk.php" ] && echo "PASS integrate: SDK zip unzips to cielo-license/ with the loader, SDK and client" || echo "FAIL integrate: SDK zip"
-  curl -s -b "$J" "$URL/wp-admin/$CFG" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS integrate: cielo-license.json download" if d["slug"]=="notebook" and d["client"]["public_keys"] else "FAIL integrate: json")' 2>/dev/null || echo "FAIL integrate: json download"
+  curl -s -b "$J" "$URL/wp-admin/$CFG" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS integrate: cielo-license.json download, with local_mode full" if d["slug"]=="notebook" and d["client"]["public_keys"] and d["client"]["local_mode"]=="full" else "FAIL integrate: json")' 2>/dev/null || echo "FAIL integrate: json download"
   curl -s -o /dev/null -w '%{http_code}' "$URL/wp-admin/$SDK" | grep -qv '^200$' && ! curl -s "$URL/wp-admin/$SDK" | grep -q '"slug"' && echo "PASS integrate: downloads refused when signed out" || echo "FAIL integrate: signed out"
   P=$(curl -s -b "$J" "$URL/wp-admin/options.php?page=notebook-license")
   grep -q '<h1>Notebook license</h1>' <<< "$P" && grep -q 'id="notebook_license"' <<< "$P" && echo "PASS sdk: License page opens from the Plugins link, titled with the plugin's name" || echo "FAIL sdk: License page over HTTP"
