@@ -39,6 +39,7 @@ require_once __DIR__ . '/includes/class-integrate.php';
 require_once __DIR__ . '/includes/class-reminders.php';
 require_once __DIR__ . '/includes/class-self-license.php';
 require_once __DIR__ . '/includes/class-help.php';
+require_once __DIR__ . '/includes/class-restore.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -54,6 +55,7 @@ CLS_Integrate::init();
 CLS_Reminders::init();
 CLS_Self_License::init();
 CLS_Help::init();
+CLS_Restore::init();
 CLS_Prices::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and

@@ -491,6 +491,12 @@ Change it if it may have leaked (or on a schedule). Licenses > Setup > **Change 
 
 The old key is kept: **Switch back to the previous key** undoes the change (key in the database; with wp-config.php, put the old line back). Sites whose plugin carries only the old key refuse the new answers like an unreachable store: they keep working on their last answer and show a notice after 30 days, until they update the plugin.
 
+### Back up and restore licenses
+
+Licenses > Setup > **Download a backup of all licenses** saves every license (also those in the trash) with its sites, staging copies, dates, plan, owner's email and log, and the store's settings, as JSON with a checksum. It has no signing key, but it is personal data: store it safely.
+
+**Restore licenses** (same page) reads such a file. First it shows what would happen, and nothing changes yet: how many licenses are **new** (their key is not on this site), **already here and the same**, **already here but different** (named, so you can look at them), and **unreadable**. **Restore** then adds only the new ones, with their keys, sites and dates as they were, owners found again by email, and a "restored" entry in each log. A license that is already here is never changed, so restoring the same file twice is safe. A file that was edited or cut short (checksum mismatch) is refused. Settings are shown in the file but not restored. If the backup came from a server with another signing key, Setup says so: restore that key too (`CLS_SIGNING_SECRET`), or plugins will refuse this server's answers.
+
 ## 9. Test before you ship
 
 - **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.
@@ -523,6 +529,7 @@ What the License box shows, why, and what to do:
 | Subdomain: certificate warning | The certificate doesn't cover the new name. | Issue one on the host (Let's Encrypt), or keep the record proxied on Cloudflare with SSL mode *Full*. |
 | Setup says the address check failed | The address doesn't answer, or answers with another key (another site or an old copy). | Open `<address>public-key` in a browser and compare `kid` with Licenses > Setup. |
 | No emails arrive | The store's mail isn't delivered. | Set up SMTP on the store and test with a password reset. |
+| Restore says the backup was changed or cut short | The file's checksum doesn't match its licenses: edited by hand, or not fully downloaded. | Download the backup again from the old site. Backups from before 1.4.3 have no checksum and are read as they are. |
 
 ## 11. Reference
 
