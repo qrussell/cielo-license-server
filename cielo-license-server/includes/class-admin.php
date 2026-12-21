@@ -72,6 +72,32 @@ class CLS_Admin {
 		return $allcaps;
 	}
 
+	/** Settings: the terms versions kept so far. */
+	private static function terms_versions_list() {
+		$list    = cls_terms_versions();
+		$current = end( $list );
+		?>
+		<p class="description">
+		<?php
+		/* translators: 1: version number, 2: date */
+		echo esc_html( sprintf( __( 'In force: version %1$d (%2$s). Changing the text and saving adds a version; each license keeps the version its holder accepted.', 'cielo-license-server' ), $current['version'], '' === $current['date'] ? __( 'the text before versions were kept', 'cielo-license-server' ) : $current['date'] . ' UTC' ) );
+		?>
+		</p>
+		<?php if ( count( $list ) > 1 ) : ?>
+			<details><summary><?php esc_html_e( 'Earlier versions', 'cielo-license-server' ); ?></summary>
+			<?php foreach ( array_reverse( array_slice( $list, 0, -1 ) ) as $item ) : ?>
+				<p><strong>
+				<?php
+				/* translators: %d: version number */
+				echo esc_html( sprintf( __( 'Version %d', 'cielo-license-server' ), $item['version'] ) );
+				?>
+				</strong> <?php echo esc_html( '' === $item['date'] ? '' : $item['date'] . ' UTC' ); ?><br><?php echo esc_html( $item['text'] ); ?></p>
+			<?php endforeach; ?>
+			</details>
+		<?php endif; ?>
+		<?php
+	}
+
 	public static function add_meta_boxes() {
 		add_meta_box( 'cielo_license_details', __( 'License', 'cielo-license-server' ), array( __CLASS__, 'render' ), 'cielo_license', 'normal', 'high' );
 	}
@@ -142,6 +168,20 @@ class CLS_Admin {
 					<option value="<?php echo esc_attr( $kind ); ?>" <?php selected( $license['kind'], $kind ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 				</select></td></tr>
+			<?php $terms = $new ? null : cls_license_terms( $post->ID ); ?>
+			<?php if ( $terms ) : ?>
+				<?php $version = cls_terms_version( $terms['v'] ); ?>
+			<tr><th><?php esc_html_e( 'Terms', 'cielo-license-server' ); ?></th>
+				<td>
+				<?php
+				/* translators: 1: version number, 2: date */
+				echo esc_html( sprintf( __( 'Version %1$d, accepted %2$s', 'cielo-license-server' ), $terms['v'], $terms['at'] ? wp_date( get_option( 'date_format' ), $terms['at'] ) : '?' ) );
+				?>
+				<?php if ( $version ) : ?>
+					<details><summary><?php esc_html_e( 'Show the text', 'cielo-license-server' ); ?></summary><p><?php echo esc_html( $version['text'] ); ?></p></details>
+				<?php endif; ?>
+				</td></tr>
+			<?php endif; ?>
 			<tr><th><label for="cielo_license_status"><?php esc_html_e( 'Status', 'cielo-license-server' ); ?></label></th>
 				<td><select id="cielo_license_status" name="cielo_license_status">
 					<option value="active" <?php selected( $license['status'], 'active' ); ?>><?php esc_html_e( 'Active', 'cielo-license-server' ); ?></option>
@@ -223,6 +263,7 @@ class CLS_Admin {
 			$other = cls_find_license( $key );
 			update_post_meta( $post_id, '_license_key', ( $key && ( ! $other || $other === $post_id ) ) ? $key : cls_new_key() );
 			update_post_meta( $post_id, '_license_domains', array() );
+			cls_terms_accept( $post_id ); // Given by hand: the terms in force when it was made.
 		}
 		if ( isset( $_POST['cielo_license_email'] ) ) {
 			$email = strtolower( sanitize_email( wp_unslash( $_POST['cielo_license_email'] ) ) );
@@ -578,7 +619,8 @@ class CLS_Admin {
 						<p class="description"><?php esc_html_e( 'The unticked box on the sign-up form. The text someone agreed to is saved with their consent.', 'cielo-license-server' ); ?></p></td></tr>
 					<tr><th><label for="cls-terms"><?php esc_html_e( 'License terms', 'cielo-license-server' ); ?></label></th>
 						<td><textarea id="cls-terms" name="terms_text" class="large-text" rows="3" placeholder="<?php echo esc_attr( cls_terms_text() ); ?>"><?php echo esc_textarea( get_option( 'cls_terms_text', '' ) ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown.', 'cielo-license-server' ); ?></p></td></tr>
+						<p class="description"><?php esc_html_e( 'Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown.', 'cielo-license-server' ); ?></p>
+						<?php self::terms_versions_list(); ?></td></tr>
 					<tr><th><label for="cls-reminders"><?php esc_html_e( 'Renewal reminders', 'cielo-license-server' ); ?></label></th>
 						<td><select id="cls-reminders" name="reminders">
 							<?php foreach ( CLS_Reminders::choices() as $value => $label ) : ?>
@@ -1233,6 +1275,7 @@ class CLS_Admin {
 			flush_rewrite_rules( false );
 		}
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
+		cls_terms_record(); // A changed text becomes a new version; licenses keep the version they accepted.
 		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
 		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
 		update_option( 'cls_look', CLS_Theme::clean( isset( $_POST['look'] ) ? map_deep( wp_unslash( $_POST['look'] ), 'sanitize_text_field' ) : array() ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep and clean().

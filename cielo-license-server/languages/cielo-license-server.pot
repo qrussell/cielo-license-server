@@ -44,6 +44,23 @@ msgstr ""
 msgid "Edit license"
 msgstr ""
 
+#. translators: 1: version number, 2: date
+#, php-format
+msgid "In force: version %1$d (%2$s). Changing the text and saving adds a version; each license keeps the version its holder accepted."
+msgstr ""
+
+#. translators: 1: version number, 2: date
+msgid "the text before versions were kept"
+msgstr ""
+
+msgid "Earlier versions"
+msgstr ""
+
+#. translators: %d: version number
+#, php-format
+msgid "Version %d"
+msgstr ""
+
 msgid "All plugins (all-access)"
 msgstr ""
 
@@ -95,6 +112,17 @@ msgid "Paid"
 msgstr ""
 
 msgid "Given by hand"
+msgstr ""
+
+msgid "Terms"
+msgstr ""
+
+#. translators: 1: version number, 2: date
+#, php-format
+msgid "Version %1$d, accepted %2$s"
+msgstr ""
+
+msgid "Show the text"
 msgstr ""
 
 msgid "Status"

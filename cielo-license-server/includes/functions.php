@@ -764,6 +764,7 @@ function cls_create_license( $args ) {
 	if ( '' !== $args['expires'] ) {
 		update_post_meta( $id, '_license_expires', $args['expires'] );
 	}
+	cls_terms_accept( $id );
 	return (int) $id;
 }
 
@@ -1562,7 +1563,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 4 );
+define( 'CLS_DATA_VERSION', 5 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1606,6 +1607,9 @@ function cls_upgrade() {
 	}
 	if ( $from < 4 ) {
 		cls_create_tables(); // 1.4.2: system reports.
+	}
+	if ( $from < 5 ) {
+		cls_terms_upgrade(); // 1.4.3: terms versions.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }
@@ -1663,6 +1667,144 @@ function cls_terms_text() {
 		__( '"Lifetime updates" means updates for as long as %1$s offers them for that plugin. %1$s may stop support or updates for a plugin at its sole discretion, after giving license holders at least one year\'s notice by email and on their My licenses page. The plugin keeps working on your site either way.', 'cielo-license-server' ),
 		cls_store_name()
 	);
+}
+
+/* ---------- Terms versions ---------- */
+
+/**
+ * Every version of the license terms, oldest first: { version, date (UTC,
+ * "Y-m-d H:i:s", "" for the text in use before versions were kept), text }.
+ * A change of the terms text adds a version; old versions are never rewritten.
+ *
+ * @return array<int, array{version: int, date: string, text: string}>
+ */
+function cls_terms_versions() {
+	$saved = get_option( 'cls_terms', array() );
+	$list  = array();
+	foreach ( is_array( $saved ) ? $saved : array() as $item ) {
+		if ( is_array( $item ) && isset( $item['version'], $item['text'] ) ) {
+			$list[] = array(
+				'version' => (int) $item['version'],
+				'date'    => isset( $item['date'] ) ? (string) $item['date'] : '',
+				'text'    => (string) $item['text'],
+			);
+		}
+	}
+	if ( ! $list ) {
+		$list[] = array(
+			'version' => 0,
+			'date'    => '',
+			'text'    => cls_terms_text(),
+		);
+	}
+	return $list;
+}
+
+/** The terms in force now: the newest version. */
+function cls_terms_current() {
+	$list = cls_terms_versions();
+	return end( $list );
+}
+
+/** One version of the terms, or null. */
+function cls_terms_version( $version ) {
+	foreach ( cls_terms_versions() as $item ) {
+		if ( (int) $version === $item['version'] ) {
+			return $item;
+		}
+	}
+	return null;
+}
+
+/**
+ * Records the terms text in force now as a new version when it differs from
+ * the newest one. Called when Licenses > Settings is saved.
+ *
+ * @return int The current version.
+ */
+function cls_terms_record() {
+	$list = cls_terms_versions();
+	$last = end( $list );
+	$text = cls_terms_text();
+	if ( $last['text'] === $text ) {
+		if ( ! get_option( 'cls_terms' ) ) {
+			update_option( 'cls_terms', $list, false );
+		}
+		return $last['version'];
+	}
+	$list[] = array(
+		'version' => $last['version'] + 1,
+		'date'    => gmdate( 'Y-m-d H:i:s' ),
+		'text'    => $text,
+	);
+	update_option( 'cls_terms', $list, false );
+	/**
+	 * Fires when the license terms get a new version.
+	 *
+	 * @param array $version { version, date, text }.
+	 */
+	do_action( 'cls_terms_changed', end( $list ) );
+	return $last['version'] + 1;
+}
+
+/**
+ * Notes that a license's holder accepted the current terms now (a new license,
+ * a claim, an order or a renewal).
+ */
+function cls_terms_accept( $license_id, $version = null ) {
+	$version = null === $version ? cls_terms_current()['version'] : (int) $version;
+	update_post_meta(
+		$license_id,
+		'_license_terms',
+		array(
+			'v'  => $version,
+			'at' => time(),
+		)
+	);
+}
+
+/** The terms a license holds: { v, at } (at = Unix time), or null. */
+function cls_license_terms( $license_id ) {
+	$terms = get_post_meta( $license_id, '_license_terms', true );
+	return is_array( $terms ) && isset( $terms['v'] ) ? array(
+		'v'  => (int) $terms['v'],
+		'at' => isset( $terms['at'] ) ? (int) $terms['at'] : 0,
+	) : null;
+}
+
+/**
+ * Data version 5: keeps the terms text in use as version 0, and gives every
+ * license made before terms versions were kept version 0 at its creation date.
+ */
+function cls_terms_upgrade() {
+	if ( ! get_option( 'cls_terms' ) ) {
+		update_option( 'cls_terms', cls_terms_versions(), false );
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'cielo_license',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'trash' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Once, on upgrade.
+				array(
+					'key'     => '_license_terms',
+					'compare' => 'NOT EXISTS',
+				),
+			),
+		)
+	);
+	foreach ( $ids as $id ) {
+		$at = strtotime( get_post_field( 'post_date_gmt', $id ) . ' UTC' );
+		update_post_meta(
+			$id,
+			'_license_terms',
+			array(
+				'v'  => 0,
+				'at' => $at ? $at : 0,
+			)
+		);
+	}
 }
 
 /** Words for an end date. */
