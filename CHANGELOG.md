@@ -20,6 +20,7 @@
 - **Free licenses no longer make an account.** The sign-up form and Get license keep only the email on the license (and the news choice, if ticked), send no "choose a password" email, and the form no longer asks for a name. The key email explains how to move a license (Deactivate on the old site, or choose Move when activating). Paid orders still use the buyer's account, ready for the planned customer portal. Free licenses made before this keep their accounts.
 
 ### Fixes
+- **Security: only administrators see licenses.** Licenses used the same permissions as posts, so authors and contributors could see the Licenses list (with each owner's email) and editors could open any license, see its key, and trash it, which stopped it working. Licenses now have capabilities of their own (`edit_cielo_licenses` and the rest), given only to users who can manage options. A store that wants a support role to manage licenses can name another capability with the new filter `cls_license_capability`. Settings, Setup, Installations and Integrate still need an administrator. Nothing is saved in user roles.
 - **Rate limits reset on time, and busy hosts are no longer held off.** A limit's 10 minutes restarted with every call, so an address that kept calling stayed counted until it went quiet. Each window now starts with the first call and ends 10 minutes later. Managed hosts send many sites from one address, so calls with a known key or no key may now make 600 calls per 10 minutes from one address (was 120); each site and each key keep their limit of 60, and unknown keys keep 120 per address and 30 an hour before that address waits. The new filter `cls_rate_limits` changes the numbers.
 - **Privacy policy text:** the text suggested in Settings > Privacy now says what is kept for sites without a license (domain, plugin, version, time of the last check) and that it is deleted 90 days after a site's last check.
 - **Installations:** says that the count of sites without a license is an estimate, since anyone can send such a check, and when those sites are forgotten.
@@ -27,6 +28,7 @@
 - **Drop-in client and SDK (1.1.1):** install any update the server's signed answer gives (it already decides which sites may update), and say "This license has ended. The plugin keeps working and still gets updates." when that is the case. Plugins should ship the new copy; older copies still get updates without a license, but not with an ended one.
 
 ### Upgrading
+- Authors, contributors and editors no longer see the Licenses menu. To let another role manage licenses, use the filter `cls_license_capability` (for example, return `edit_others_posts` for editors).
 - Adds the table `{prefix}cls_reports` (data version 4), created on the first page load after the update.
 
 ## 1.4.1 (2026-12-19)

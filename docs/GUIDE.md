@@ -227,6 +227,8 @@ Set each plan's price here, on the license server, and the server keeps its WooC
 
 ## 5. Give out licenses
 
+**Who can see licenses.** Only administrators see the Licenses menu, license keys and owners' emails. To let a support role manage licenses, add a filter that names a capability that role has, for example `add_filter( 'cls_license_capability', fn() => 'edit_others_posts' );` for editors. Settings, Setup, Installations and Integrate always need an administrator.
+
 ### Free sign-up
 
 A sign-up page shows a form: email, the unticked news box, the terms. There are two ways to make sign-up pages.
