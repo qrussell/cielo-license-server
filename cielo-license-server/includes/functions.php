@@ -801,19 +801,74 @@ function cls_license_covers( $license, $plugin ) {
 }
 
 /**
+ * The API's rate limits: calls allowed per window (10 minutes) unless named
+ * otherwise. Known keys and calls without a key get a higher per-address limit
+ * than unknown keys, because managed hosts send many sites from one address;
+ * the per-site and per-key limits keep any one site or key in check.
+ *
+ * @return array{window: int, ip: int, ip_known: int, site: int, key: int, miss: int}
+ */
+function cls_rate_limits() {
+	$limits = array(
+		'window'   => 10 * MINUTE_IN_SECONDS,
+		'ip'       => 120, // Per address, calls with a key the store doesn't know.
+		'ip_known' => 600, // Per address, calls with a known key or without a key.
+		'site'     => 60,  // Per site.
+		'key'      => 60,  // Per license key.
+		'miss'     => 30,  // Unknown keys per address in an hour, then that address waits.
+	);
+	/**
+	 * Filters the API's rate limits.
+	 *
+	 * @param array $limits window (seconds), ip, ip_known, site, key, miss.
+	 */
+	$filtered = apply_filters( 'cls_rate_limits', $limits );
+	return is_array( $filtered ) ? array_map( 'absint', array_merge( $limits, $filtered ) ) : $limits;
+}
+
+/**
+ * A bucket's hits in its current window: { n, until }. A window that has ended
+ * reads as empty.
+ *
+ * @param string $bucket Name, as given to cls_rate_limit().
+ */
+function cls_rate_window( $bucket ) {
+	$saved = get_transient( 'cls_rl_' . md5( $bucket ) );
+	if ( ! is_array( $saved ) || ! isset( $saved['n'], $saved['until'] ) || (int) $saved['until'] <= time() ) {
+		return array(
+			'n'     => 0,
+			'until' => 0,
+		);
+	}
+	return array(
+		'n'     => (int) $saved['n'],
+		'until' => (int) $saved['until'],
+	);
+}
+
+/**
  * Counts a hit against a limit. True while under it.
+ *
+ * The window is fixed: it starts with the first hit and ends $window seconds
+ * later, however many hits come in between, so a busy address is counted
+ * afresh every window instead of waiting for a quiet spell.
  *
  * @param string $bucket Name, such as "api-<ip>".
  * @param int    $max    Hits allowed in the window.
  * @param int    $window Seconds.
  */
 function cls_rate_limit( $bucket, $max, $window ) {
-	$key   = 'cls_rl_' . md5( $bucket );
-	$count = (int) get_transient( $key );
-	if ( $count >= $max ) {
+	$hits = cls_rate_window( $bucket );
+	if ( $hits['n'] >= $max ) {
 		return false;
 	}
-	set_transient( $key, $count + 1, $window );
+	if ( 0 === $hits['until'] ) {
+		$hits['until'] = time() + max( 1, (int) $window );
+	}
+	++$hits['n'];
+	// The window's end is in the value; the transient lives a second longer so
+	// rounding never drops it early.
+	set_transient( 'cls_rl_' . md5( $bucket ), $hits, max( 1, $hits['until'] - time() ) + 1 );
 	return true;
 }
 
@@ -824,7 +879,7 @@ function cls_rate_limit( $bucket, $max, $window ) {
  * @param int    $max    Hits allowed in the window.
  */
 function cls_rate_limited( $bucket, $max ) {
-	return (int) get_transient( 'cls_rl_' . md5( $bucket ) ) >= $max;
+	return cls_rate_window( $bucket )['n'] >= $max;
 }
 
 /** Headers a proxy in front of the store may set (Licenses > Settings > Visitor address from). */
