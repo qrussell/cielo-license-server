@@ -165,7 +165,7 @@ class CLS_Setup {
 		} ) );
 		?>
 		<div class="wrap cls-setup">
-			<h1><?php esc_html_e( 'Set up the license server', 'cielo-license-server' ); ?></h1>
+			<h1><?php esc_html_e( 'Set up the license server', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
 			<?php if ( isset( $notes[ $done ] ) ) : ?>
 				<div class="notice notice-<?php echo esc_attr( $notes[ $done ][0] ); ?>"><p><?php echo esc_html( $notes[ $done ][1] ); ?></p></div>
 			<?php endif; ?>
@@ -191,7 +191,7 @@ class CLS_Setup {
 			<?php endforeach; ?>
 			</ol>
 
-			<h2><?php esc_html_e( 'Public key for client plugins', 'cielo-license-server' ); ?></h2>
+			<h2><?php esc_html_e( 'Public key for client plugins', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
 			<?php if ( '' === $public ) : ?>
 				<p><strong><?php esc_html_e( 'Answers cannot be signed: this server\'s PHP has no sodium extension.', 'cielo-license-server' ); ?></strong></p>
 			<?php else : ?>
@@ -213,7 +213,7 @@ class CLS_Setup {
 				</script>
 			<?php endif; ?>
 
-			<h2><?php esc_html_e( 'Checks and backups', 'cielo-license-server' ); ?></h2>
+			<h2><?php esc_html_e( 'Checks and backups', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '10-troubleshooting', __( 'Help: Troubleshooting', 'cielo-license-server' ) ); ?></h2>
 			<p>
 			<?php
 			self::button( 'cls_check_address', __( 'Check the address', 'cielo-license-server' ) );

@@ -90,61 +90,123 @@ If the subdomain doesn't answer yet, leave *License API address* empty: everythi
 
 ## 4. Add a product for each plugin
 
-Licenses > Settings > Products has one row per plugin. The empty last row adds one; clearing a slug removes a row.
+Licenses > Settings > **Products** has one card per plugin. A closed card shows the plugin's name, slug and a line of its main settings (free window, WooCommerce product, where updates come from, what sites without a license get). Click a card to open it; **Open all** and **Close all** sit above the list. Inside, the fields are in groups: [Basics](#product-basics), [Free licenses](#free-licenses), [Paid licenses and sites](#paid-licenses), [Updates](#where-updates-come-from), [Sites without a license](#sites-without-a-license) and [Ending support](#ending-support). Each field has its explanation under it, and each group has a **Help** link to its part of this guide.
 
-**Two ways to add a plugin:** type it into the empty last row by hand, or let the plugin's repo describe itself. For the second, the plugin's repo has a `cielo-license.json` at its root ([example](../examples/cielo-license.json)); paste the repo's GitHub link (`https://github.com/owner/plugin`, `owner/plugin`, or a `/tree/<branch>` link) into **Set up a product from GitHub** and click **Fill in from GitHub**. The server reads the file and fills in the product row and its plans (highlighted) without saving; check them, change anything, then **Save Changes**. Running it again for an existing slug refills that row and replaces its plan rows on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file.
+- **Add a plugin:** open **+ Add a product** at the end of the list, fill it in, and click **Save Changes** at the bottom of the page. Or let the plugin's repo describe itself (next section).
+- **Change a plugin:** open its card, change the fields, Save Changes. Every installed copy follows at its next check (about every 12 hours), with no plugin release: the server decides, never the plugin.
+- **Remove a plugin:** clear its *Slug* and save. Its licenses stay in the list but no longer work with any product.
+- **Nothing is saved** until you click Save Changes. If a field in a closed card needs fixing, the browser opens that card and points at it.
 
-`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+### Set up a product from GitHub
+
+Instead of typing a product in, let the plugin's repo describe it. The repo has a `cielo-license.json` at its root ([example](../examples/cielo-license.json)).
+
+1. Paste the repo's GitHub link into **Set up a product from GitHub** at the top of Settings: `https://github.com/owner/plugin`, `owner/plugin`, or a `/tree/<branch>` link to read another branch.
+2. Click **Fill in from GitHub**. The server reads the file and fills in the product card and its plan cards, open and highlighted. Nothing is saved yet.
+3. Check the highlighted cards, change anything, then **Save Changes**.
+
+Running it again for an existing slug fills that card in again and replaces its plans on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file.
+
+`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), `features` (`full`, `licensed`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+
+### Product basics
 
 | Field | What to enter |
 | --- | --- |
-| **Slug** | Lower case letters, digits, `-` or `_`, such as `acme-widgets`. Your plugin sends it as `plugin`. Pick it once: changing it later orphans existing licenses. `all-access` is reserved. |
-| **Name** | Shown in emails, forms and My licenses. |
-| **GitHub repo** | `owner/name`. The server reads its latest release for update downloads (section 7). |
-| **WooCommerce product id** | The id of the product that sells this license. 0 or blank = no paid licenses. |
-| **Free from / Free until** | `YYYY-MM-DD` (UTC). The sign-up form takes sign-ups only between these days. Blank *Free from* = no free licenses. Blank *Free until* = open-ended. |
-| **Free updates end** | For free licenses: a date, a time such as `+1 year` (counted from sign-up), or blank for lifetime. |
-| **Paid updates end** | The same, for paid licenses (counted from the order). |
-| **Sites** | Sites at a time for new licenses. Default 1. 0 = no limit. |
-| **Support ends** | Leave blank while you support the plugin. See [Ending support](#ending-support). |
-| **Buy page** | Where to buy. The sign-up page links to it once free licenses are no longer offered. |
-| **Updates from** | *GitHub releases* (default): the plugin finds the newest release of *GitHub repo* and downloads it from GitHub. *Another host*: the same from the *latest.json address*. *This server*: a one-hour link on this server (for zips that must stay private). See section 7. |
-| **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
-| **Sites without a license** | *Can update* (default: like a free plugin; the sites are still counted under Installations), *See new versions* (they see the update but can't install it; good for paid-only updates), or *Nothing*. |
-| **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): *Sites running a beta* (default), *Every site*, *No one*. |
+| **Slug** | The plugin's short id: lower case letters, digits, `-` or `_`, such as `acme-widgets`. Your plugin sends it as `plugin`, so it must match the plugin's `cielo-license.json` or client settings. Pick it once: changing it later cuts off existing licenses. `all-access` is reserved. Clear it to remove the product. |
+| **Name** | What customers see: in license emails, on the sign-up form and on My licenses. Defaults to the slug. |
+| **GitHub repo** | `owner/name` (not the full link) of the repo whose releases sites update to. For a private plugin, point it at a public releases-only repo, or use *Updates from: This server*. See [Publish releases](#7-publish-releases). |
+| **Buy page** | The full address where customers buy a license. The sign-up page links to it once free licenses close, the License box's **Buy a license** opens it when no plan is sold through WooCommerce, and renewal reminders point to it. |
 
-Common set-ups:
+### Free licenses
+
+Free keys come from the sign-up form (`[cielo_license_signup product="slug"]`) and from the **Get license** button in the plugin. They need no account on the store: only an email.
+
+| Field | What to enter |
+| --- | --- |
+| **Free from** | The first day (UTC) free licenses are given. Empty: no free licenses at all, and Get license is not offered. |
+| **Free until** | The last day (UTC) free licenses are given. Empty: no end. After it, the sign-up page links to the *Buy page*. |
+| **Free updates end** | How long a free license gets updates: a date (`2030-12-31`), a length of time counted from the sign-up (`+1 year`, `+6 months`), or empty for lifetime. The plugin keeps working after it either way. |
+
+### Paid licenses
+
+| Field | What to enter |
+| --- | --- |
+| **WooCommerce product id** | The WooCommerce product that sells this license. Find the id under Products > All Products (point at a product; the id shows under its name). 0 or empty: no paid licenses through this card; [plans](#plans-several-license-types-per-plugin) can still sell some. |
+| **Paid updates end** | How long a paid license gets updates, counted from the order: a date, a length of time (`+1 year`), or empty for lifetime. |
+| **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local and test sites (`localhost`, `.local`, `.test`, IP addresses) never count. Changing it affects new licenses only; change an existing license on its own screen. |
+
+### Where updates come from
+
+The server tells each plugin where to download new versions, in its signed answer. Only sites whose license includes updates are told where to download, unless *Sites without a license* is *Can update*.
+
+| Field | Choices |
+| --- | --- |
+| **Updates from** | **GitHub releases** (default): the plugin finds the newest release of *GitHub repo* and downloads its zip from GitHub, so the release files must be public. **Another host (latest.json)**: the same from the *latest.json address*. **This server**: a one-hour link on this server that works only for that site; it redirects to the GitHub zip, or serves a private zip through the `cls_download_url` filter. Use it for zips that must stay private. |
+| **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
+| **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): **Sites running a beta** (default: a site already on a beta gets the next one), **Every site**, or **No one**. |
+
+### Sites without a license
+
+What the plugin does on a site with no license. These sites are counted under Licenses > Installations either way.
+
+| Field | Choices |
+| --- | --- |
+| **Updates without a license** | **Can update** (default): one-click updates like a free plugin. **See new versions**: the site sees that a new version exists but can't install it; good for paid-only updates. **Nothing**: no update is shown. |
+| **Features without a license** | **Work fully** (default): every feature works and a license is optional. **Need a license**: the plugin turns off its licensed (premium) features until it has a valid license; the plugin itself keeps working. The plugin checks this with `features_unlocked()` (section 6). |
+
+A copy that has never heard from the store always works fully. A site on the [Full access list](#full-access-allow-list) always gets *Work fully* and *Can update*.
+
+### Full access (allow list)
+
+Licenses > Settings > *Full access* lists sites that get a product in full without any license: their answers say *Work fully* and *Can update*, whatever the product says. One line each:
+
+- `partner.example.com`: that domain, every product.
+- `staging.example.com acme-widgets`: that domain, one product.
+- `*.agency.example`: that domain and every name under it.
+- Lines starting with `#` are notes.
+
+A site using a license still gets that license's answers.
+
+### Common set-ups
 
 | You want | Settings |
 | --- | --- |
-| Free during a launch window, then paid with lifetime updates | Free from `2030-01-01`, Free until `2030-06-30`, both *updates end* blank, WooCommerce product id of the paid product, Buy page set |
-| Paid only, one year of updates, renew to continue | Free from blank, Paid updates end `+1 year`, WooCommerce product id |
-| Free forever, but you want to know who uses it | Free from today, Free until blank, Free updates end blank |
+| Free during a launch window, then paid with lifetime updates | Free from `2030-01-01`, Free until `2030-06-30`, both *updates end* empty, WooCommerce product id of the paid product, Buy page set |
+| Paid only, one year of updates, renew to continue | Free from empty, Paid updates end `+1 year`, WooCommerce product id |
+| Free forever, but you want to know who uses it | Free from today, Free until empty, Free updates end empty |
+| Free core, premium features later | *Features without a license: Work fully* now; switch to *Need a license* when you start selling, with a plan sold through WooCommerce |
 | Agency licence for 5 sites | A plan with Sites 5 and its own WooCommerce product, or give it by hand with *Sites at a time* 5 |
 
 ### Plans: several license types per plugin
 
-Licenses > Settings > **Plans** sells more than one kind of license for the same plugin, each with its own WooCommerce product. One row per plan:
+Licenses > Settings > **Plans** sells more than one kind of license for the same plugin, such as Lifetime, Yearly, Monthly or a Templates pack, each with its own WooCommerce product. Plans are shown as cards grouped by plugin; a closed card shows the plan's name, slug, term, sites, what it includes and its WooCommerce product.
+
+- **Add a plan:** open **+ Add a plan** at the end, pick the plugin, fill it in, and Save Changes. A new plugin must be saved before it can get plans.
+- **Remove a plan:** clear its *Plan slug* and save.
+- **Built-in plans:** every plugin already has two plans without a card: **free** (its free sign-up, with *Free updates end*) and **paid** (its product card's WooCommerce product id and *Paid updates end*), both including updates only. Add a plan with slug `free` or `paid` to change one.
+
+#### Plan fields
 
 | Field | What to enter |
 | --- | --- |
-| **Plugin slug** | The product row's slug. |
-| **Plan slug** | Such as `lifetime`, `yearly`, `templates`. Sent to plugins as `plan`. |
-| **Name** | Shown to customers on My licenses. |
-| **WooCommerce product id** | The product that sells this plan. |
-| **Term** | Blank for lifetime, a time such as `+1 year`, or a date. |
-| **Sites** | Sites at a time. |
-| **Includes** | `updates`, `templates`, `addons`, comma-separated (the filter `cls_include_types` adds more). |
+| **Plugin** | The product this plan belongs to (a list of your products). |
+| **Plan slug** | A short id such as `lifetime`, `yearly`, `monthly`, `templates`: lower case letters, digits, `-` or `_`. Sent to plugins as `plan`. |
+| **Name** | What customers see on My licenses and in emails. |
+| **WooCommerce product id** | The product that sells this plan. Each plan needs its own WooCommerce product. |
+| **Term** | How long its updates last: empty for lifetime, a length of time counted from the order (`+1 year`, `+1 month`), or a date. |
+| **Sites** | Sites a license on this plan can be active on at a time. 0 = no limit. |
+| **Includes** | Tick what a license on this plan unlocks: **Updates** (new versions), **Templates and content**, **Add-ons**, **Support** (tells the plugin the customer may ask for help). The filter `cls_include_types` adds more. |
 
-Every plugin already has two plans without a row: **free** (its free sign-up, with *Free updates end*) and **paid** (its product row's WooCommerce product id and *Paid updates end*), both including updates only. Add a row with slug `free` or `paid` to change one.
+Buying a dated plan again within 30 days of its end, or after it ended, renews the same key from its end date.
 
 Example: a plugin sold as lifetime for $59 or yearly for $19, with a templates pack for $29:
 
-| Plugin slug | Plan slug | Name | WooCommerce product id | Term | Sites | Includes |
+| Plugin | Plan slug | Name | WooCommerce product id | Term | Sites | Includes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `acme-widgets` | `lifetime` | Lifetime | 101 | | 1 | updates |
-| `acme-widgets` | `yearly` | Yearly | 102 | +1 year | 1 | updates |
-| `acme-widgets` | `templates` | Templates pack | 103 | | 1 | templates |
+| `acme-widgets` | `lifetime` | Lifetime | 101 | | 1 | Updates |
+| `acme-widgets` | `yearly` | Yearly | 102 | +1 year | 1 | Updates |
+| `acme-widgets` | `templates` | Templates pack | 103 | | 1 | Templates and content |
 
 A license follows its plan: change a plan's *Includes* and every license on it changes. The license screen can give one license its own list instead. All-access licenses include everything. Licensed templates and add-ons are planned (see [API.md](API.md), "Planned"); today *includes* already reaches your plugin, so it can unlock what you ship.
 
@@ -175,7 +237,7 @@ Rules: the free window must be open; the sign-up form's limits apply (5 an hour 
 
 ### WooCommerce
 
-Create a simple WooCommerce product, then put its id in the product row (the **paid** plan) or in a plan row. When an order is paid:
+Create a simple WooCommerce product, then put its id on the product card (the **paid** plan) or on a plan card. When an order is paid:
 
 - each unit bought gives one license (quantity 3 = three keys),
 - a buyer whose license for that plugin has **ended**, or whose license on the same dated plan (such as yearly) ends **within 30 days**, keeps the same key: a renewal, counted from the old end date. Anyone else gets a new license (for example for a second site),
@@ -277,7 +339,7 @@ It shows the status, **Get license** and **Buy a license** as the store offers t
 
 **The store decides what the box offers.** Every signed answer, including the keyless update check from sites without a license, says what the product offers right now: **Get license** while its free window (Free from / Free until) is open, **Buy a license** when one of its plans is sold through WooCommerce (or a link to its *Buy page* otherwise), and what sites without a license get (*Sites without a license*; with *Can update* the box says a license is optional). **Features without a license** decides what the plugin itself does: *Work fully* (the default; licenses are optional) or *Need a license* (the plugin's licensed features, checked with `$acme_license->features_unlocked()`, or `features_unlocked( 'addons' )` for what a plan must include, need a valid license). A copy that has never heard from the store always works fully. Change those in Licenses > Settings and every installed copy follows at its next check (about every 12 hours), with no plugin release. `free_button` and `buy_button` are only used until the plugin has heard from a store that sends offers.
 
-**Full access (allow list).** Licenses > Settings > *Full access* lists sites that get a product in full without any license: their answers say *Work fully* and *Can update*, whatever the product row says. One line each: `partner.example.com` (every product), `staging.example.com acme-widgets` (one product), or `*.agency.example` (that domain and every name under it). Lines starting with `#` are notes. A site using a license still gets that license's answers.
+**Full access (allow list).** Sites on the Full access list get a product in full without any license; see [Full access (allow list)](#full-access-allow-list).
 
 To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates". For features that should need a license, gate them with `$acme_license->features_unlocked()`: true until the store's product is set to *Features without a license: Need a license*, so a plugin can ship free now and turn paid later from the store alone.
 
@@ -347,9 +409,23 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | A second site | Sell or give a second license, or raise *Sites at a time* on the license. |
 | How many sites use version X | Licenses > Installations: sites active in the last 7 and 30 days per plugin, with and without a license (the part without one on its own line), by version and by the server address they called. Sites without a license are counted from the plugin's keyless check every 12 hours, so they need the 1.4.0 drop-in client or newer. |
 
+### Active installations
+
+Licenses > Installations shows, per plugin, how many sites checked in during the last 7 and 30 days, with and without a license (the part without one on its own line), by plugin version and by the server address they called. Local and test sites are shown apart.
+
+- Sites with a license are counted from their license checks; sites without one from the plugin's keyless update check (about every 12 hours, drop-in client 1.4.0 or newer). Anyone can send such a check, so treat the count without a license as an estimate.
+- Sites without a license are forgotten 90 days after their last check.
+- **By server address:** when an old License API address has no sites left, it can be retired.
+
+### System report
+
+The **Sites** list under Installations holds the last system report from each site (plugins with SDK 1.1.2 or later send one with their update check): WordPress and PHP versions, web server, database, theme and parent theme, and the other active plugins, so you can reproduce a customer's problem. Search it by site address.
+
+A site whose admin chose **Send only the minimum** sends only the WordPress and PHP versions and the state of your plugins (domain, slug, version, licensed or not). Reports are deleted 90 days after a site's last check.
+
 ### Ending support
 
-To stop supporting a plugin, set *Support ends* on its product row. It must be **at least 365 days away** (moving it later or clearing it is always allowed). Saving it:
+To stop supporting a plugin, open its card under Licenses > Settings > Products and set *Support ends* (in the Ending support group). It must be **at least 365 days away** (moving it later or clearing it is always allowed). Saving it:
 
 - emails every license holder for that plugin once (in batches of 50 through WP-Cron),
 - shows the notice on My licenses and in license emails,
@@ -366,7 +442,7 @@ After that day licenses still verify, but no downloads are given. The plugin kee
 
 - **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.
 - Give yourself a license by hand (section 5) and activate it on a local site.
-- Publish a normal (not pre-release) release on a test repo, point a test product row at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
+- Publish a normal (not pre-release) release on a test repo, point a test product at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
 - Remove the license and check the update still shows, with your "add your license" note and no download.
 - The server's own tests: `tests/setup-site.sh`, then `python3 tests/api_test.py`, `python3 tests/woo_test.py` and `tests/client_test.sh` (see the README).
 

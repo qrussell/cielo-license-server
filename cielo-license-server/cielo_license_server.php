@@ -36,6 +36,7 @@ require_once __DIR__ . '/includes/class-import.php';
 require_once __DIR__ . '/includes/class-integrate.php';
 require_once __DIR__ . '/includes/class-reminders.php';
 require_once __DIR__ . '/includes/class-self-license.php';
+require_once __DIR__ . '/includes/class-help.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -48,6 +49,7 @@ CLS_Import::init();
 CLS_Integrate::init();
 CLS_Reminders::init();
 CLS_Self_License::init();
+CLS_Help::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which
