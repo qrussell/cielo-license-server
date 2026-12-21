@@ -6,7 +6,7 @@ Base: the store's **License API address** (Licenses > Settings), such as `https:
 { "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "acme-widgets", "version": "1.0.0" }
 ```
 
-`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 120 calls in 10 minutes from one address, 60 in 10 minutes for one site or one key, or 30 unknown keys in an hour from one address). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
+`domain` may be a URL; the server keeps the host only, lower case, without `www.`. Every answer is HTTP 200 with a `status` (HTTP 429 with `rate_limited` after 60 calls in 10 minutes for one site or one key; from one address, 600 calls in 10 minutes with a known key or no key, 120 with unknown keys, and after 30 unknown keys in an hour that address waits. Each window is fixed: it starts with the first call and ends 10 minutes later. The filter `cls_rate_limits` changes the numbers). Behind Cloudflare, choose CF-Connecting-IP in Licenses > Settings > Visitor address from: the header is trusted only on requests from Cloudflare's published addresses (refreshed weekly from `api.cloudflare.com`). Behind another proxy, choose its header and list the proxy's addresses. Settings also explains an optional Cloudflare rate limiting rule.
 
 Example:
 

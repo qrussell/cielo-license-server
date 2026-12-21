@@ -97,6 +97,11 @@ class CLS_API {
 		return new WP_REST_Response( $data, $code );
 	}
 
+	/** The answer when a limit is reached (HTTP 429). */
+	private static function rate_limited() {
+		return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
+	}
+
 	/** Request fields, cleaned. Accepts JSON or form bodies. */
 	private static function params( WP_REST_Request $request ) {
 		$p = $request->get_json_params();
@@ -138,25 +143,29 @@ class CLS_API {
 	 * @param bool  $strict Email required (all new clients).
 	 */
 	private static function check( $p, $strict = true ) {
-		if ( ! cls_rate_limit( 'api-' . cls_client_ip(), 120, 10 * MINUTE_IN_SECONDS ) ) {
-			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
-		}
+		$limits = cls_rate_limits();
+		$ip     = cls_client_ip();
 		// Unknown keys are counted apart: 30 an hour from one address, then wait.
-		if ( cls_rate_limited( 'miss-' . cls_client_ip(), 30 ) ) {
-			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
+		if ( cls_rate_limited( 'miss-' . $ip, $limits['miss'] ) ) {
+			return array( null, self::rate_limited() );
 		}
 		// Limits per site and per key as well as per address, so one busy or
 		// misbehaving site or key never holds off anyone else.
-		if ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], 60, 10 * MINUTE_IN_SECONDS ) ) {
-			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
+		if ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], $limits['site'], $limits['window'] ) ) {
+			return array( null, self::rate_limited() );
 		}
 		$id = cls_find_license( $p['key'] );
-		if ( $id && ! cls_rate_limit( 'key-' . $id, 60, 10 * MINUTE_IN_SECONDS ) ) {
-			return array( null, self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 ) );
-		}
 		if ( ! $id ) {
-			cls_rate_limit( 'miss-' . cls_client_ip(), 30, HOUR_IN_SECONDS );
+			if ( ! cls_rate_limit( 'api-' . $ip, $limits['ip'], $limits['window'] ) ) {
+				return array( null, self::rate_limited() );
+			}
+			cls_rate_limit( 'miss-' . $ip, $limits['miss'], HOUR_IN_SECONDS );
 			return array( null, self::answer( array( 'status' => 'invalid', 'error' => __( 'License key not found.', 'cielo-license-server' ) ) ) );
+		}
+		// A known key: managed hosts send many sites from one address, so the
+		// per-address limit is higher here and the per-key limit does the work.
+		if ( ! cls_rate_limit( 'api-known-' . $ip, $limits['ip_known'], $limits['window'] ) || ! cls_rate_limit( 'key-' . $id, $limits['key'], $limits['window'] ) ) {
+			return array( null, self::rate_limited() );
 		}
 		$license = cls_license( $id );
 		if ( ( $strict || null !== $p['email'] ) && ( null === $p['email'] || '' === $license['email'] || $license['email'] !== $p['email'] ) ) {
@@ -416,8 +425,9 @@ class CLS_API {
 	 * the new version number, or the download as well. Signed like any answer.
 	 */
 	private static function unlicensed( $p ) {
-		if ( ! cls_rate_limit( 'api-' . cls_client_ip(), 120, 10 * MINUTE_IN_SECONDS ) || ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], 60, 10 * MINUTE_IN_SECONDS ) ) ) {
-			return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'Too many requests. Try again in a few minutes.', 'cielo-license-server' ) ), 429 );
+		$limits = cls_rate_limits();
+		if ( ! cls_rate_limit( 'api-known-' . cls_client_ip(), $limits['ip_known'], $limits['window'] ) || ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], $limits['site'], $limits['window'] ) ) ) {
+			return self::rate_limited();
 		}
 		cls_mark_unlicensed_seen( $p['plugin'], $p['domain'] ); // Counted under Licenses > Installations.
 		cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
