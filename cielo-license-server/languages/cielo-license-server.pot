@@ -369,6 +369,11 @@ msgstr ""
 msgid "Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept."
 msgstr ""
 
+#. translators: %s: products and plans
+#, php-format
+msgid "Price not saved for %s: type a number such as 49 or 9.99. The earlier price was kept."
+msgstr ""
+
 #. translators: 1: product slug, 2: file name, 3: owner/name
 #, php-format
 msgid "Filled in \"%1$s\" and its plans from %2$s in github.com/%3$s (highlighted). Nothing is saved yet: check the rows, then click Save Changes."
@@ -657,7 +662,16 @@ msgstr ""
 msgid "WooCommerce product id"
 msgstr ""
 
-msgid "The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses."
+msgid "The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses, unless a price is set below."
+msgstr ""
+
+#. translators: %s: currency code
+#, php-format
+msgid "Price (%s)"
+msgstr ""
+
+#. translators: %s: currency code
+msgid "What a paid license costs, such as 49 or 9.99. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead."
 msgstr ""
 
 msgid "Paid updates end"
@@ -833,6 +847,11 @@ msgstr ""
 msgid "Sold as product #%d"
 msgstr ""
 
+#. translators: %s: price
+#, php-format
+msgid "Price %s"
+msgstr ""
+
 #. translators: %s: where updates come from
 #, php-format
 msgid "Updates: %s"
@@ -875,6 +894,12 @@ msgstr ""
 msgid "clear its Plan slug and save."
 msgstr ""
 
+msgid "Prices are set here:"
+msgstr ""
+
+msgid "give a plan a Price and saving puts it on its WooCommerce product (a plan without one gets a draft product). Price changes made in WooCommerce are put back. Leave Price empty to set it in WooCommerce instead."
+msgstr ""
+
 msgid "Renewals:"
 msgstr ""
 
@@ -907,7 +932,11 @@ msgstr ""
 msgid "What customers see on My licenses and in emails."
 msgstr ""
 
-msgid "The WooCommerce product that sells this plan. Each plan needs its own product."
+msgid "The WooCommerce product that sells this plan. Each plan needs its own product. 0 with a price below: one is made for you."
+msgstr ""
+
+#. translators: %s: currency code
+msgid "What this plan costs, such as 49 or 9.99, billed each term for a subscription product. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead."
 msgstr ""
 
 msgid "Term"
@@ -1441,6 +1470,45 @@ msgid "Unknown product."
 msgstr ""
 
 msgid "The SDK zip can't be made here."
+msgstr ""
+
+#. translators: 1: price, 2: product name, 3: plan name
+#, php-format
+msgid "The price, %1$s, is set on the license server for %2$s, plan %3$s. A price typed here is replaced with it when you save."
+msgstr ""
+
+msgid "Change it in Licenses > Settings"
+msgstr ""
+
+msgid "Set on Licenses > Settings"
+msgstr ""
+
+msgid "WooCommerce is not running, so the plan prices are kept here and put on WooCommerce products the next time you save these settings with WooCommerce on."
+msgstr ""
+
+#. translators: %s: plan
+#, php-format
+msgid "Could not make a WooCommerce product for %s."
+msgstr ""
+
+#. translators: 1: plan, 2: product id, 3: price
+#, php-format
+msgid "Made WooCommerce product #%2$d for %1$s at %3$s, as a draft: publish it in WooCommerce when you want to sell it."
+msgstr ""
+
+#. translators: 1: plan, 2: product id
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d was not found, so its price was not set. Fix the product id, or set it to 0 to have a new product made."
+msgstr ""
+
+#. translators: 1: plan, 2: product id
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d has variations, which each have their own price. Link the plan to a simple product, or clear the plan's price and set it in WooCommerce."
+msgstr ""
+
+#. translators: 1: plan, 2: product id, 3: price
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d now costs %3$s."
 msgstr ""
 
 msgid "Last check per site"
