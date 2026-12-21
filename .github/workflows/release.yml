@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   release:
+    # Once GitLab CI publishes the release itself (signed zip), this job stands down.
+    if: ${{ vars.RELEASES_FROM_GITLAB != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

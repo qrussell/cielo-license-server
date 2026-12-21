@@ -121,6 +121,7 @@ class CLS_Integrate {
 			'unlicensed'     => $p['unlicensed'],
 			'betas'          => $p['betas'],
 			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
+			'signed'         => isset( $p['signed'] ) ? $p['signed'] : 'off',
 		);
 		$saved = get_option( 'cls_plans', array() );
 		if ( is_array( $saved ) && ! empty( $saved[ $slug ] ) ) {

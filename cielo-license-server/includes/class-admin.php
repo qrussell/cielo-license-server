@@ -688,6 +688,7 @@ class CLS_Admin {
 		$unlicensed   = cls_unlicensed_choices();
 		$betas        = cls_betas_choices();
 		$features     = cls_features_choices();
+		$signed       = cls_signed_choices();
 		return array(
 			'basics'     => array(
 				__( 'Basics', 'cielo-license-server' ),
@@ -737,6 +738,10 @@ class CLS_Admin {
 						'beta_sites' => array( $betas['beta_sites'], __( 'the default. Only sites already running a beta get the next one.', 'cielo-license-server' ) ),
 						'everyone'   => array( $betas['everyone'], __( 'every site is offered betas.', 'cielo-license-server' ) ),
 						'off'        => array( $betas['off'], __( 'only normal releases.', 'cielo-license-server' ) ),
+					) ),
+					'signed'       => array( __( 'Release signatures', 'cielo-license-server' ), 'select', __( 'Only for GitHub releases and Another host. Turn on once every release has a .sig file and the plugin carries your release key.', 'cielo-license-server' ), array(
+						'off'     => array( $signed['off'], __( 'the default. The plugin checks the zip against the SHA-256 this server pinned.', 'cielo-license-server' ) ),
+						'require' => array( $signed['require'], __( 'the plugin also checks the release signature with its built-in release key, and refuses a zip without one. Plugin versions from before signatures are offered no updates.', 'cielo-license-server' ) ),
 					) ),
 				),
 			),
@@ -1182,6 +1187,7 @@ class CLS_Admin {
 				'unlicensed'     => cls_clean_unlicensed( isset( $row['unlicensed'] ) ? sanitize_key( $row['unlicensed'] ) : '' ),
 				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
+				'signed'         => cls_clean_signed( isset( $row['signed'] ) ? sanitize_key( $row['signed'] ) : '' ),
 			);
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.

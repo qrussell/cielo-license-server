@@ -132,6 +132,12 @@ class Cielo_License_Client {
 	 *     @type string $local_mode  "full" (default) or "free": how the plugin behaves in
 	 *                               local mode, on a local site that has never reached the
 	 *                               store ("free": licensed features off, as without a license).
+	 *     @type array  $release_keys Key id => base64 Ed25519 public key of the plugin's
+	 *                               release key: a zip with a release signature (a
+	 *                               "<zip>.sig" GitHub asset, or "signature" in latest.json)
+	 *                               installs only if the signature checks out. When the
+	 *                               store requires signed releases ("#signed" in its
+	 *                               signed package pointer), an unsigned zip is refused.
 	 * }
 	 */
 	public function __construct( array $args ) {
@@ -141,6 +147,7 @@ class Cielo_License_Client {
 				'servers'     => array(),
 				'server'      => '',
 				'public_keys' => array(),
+				'release_keys' => array(),
 				'product'     => '',
 				'file'    => '',
 				'name'    => '',
@@ -945,8 +952,12 @@ class Cielo_License_Client {
 	 * @return array|null { version, package, sha256 }
 	 */
 	protected function source_release( $pointer, $fresh = false ) {
-		$betas = '#betas' === substr( $pointer, -6 );
-		$where = $betas ? substr( $pointer, 0, -6 ) : $pointer;
+		// "github:owner/name" or "url:https://…", then flags: "#betas" (betas too),
+		// "#signed" (the store requires a release signature).
+		$flags  = explode( '#', $pointer );
+		$where  = (string) array_shift( $flags );
+		$betas  = in_array( 'betas', $flags, true );
+		$signed = in_array( 'signed', $flags, true );
 		$cache = 'cls_client_rel_' . md5( $this->args['option'] . '|' . $pointer );
 		$saved = get_transient( $cache );
 		if ( ! $fresh && is_array( $saved ) && isset( $saved['at'] ) && time() - $saved['at'] < ( empty( $saved['release'] ) ? HOUR_IN_SECONDS : self::TTL ) ) {
@@ -972,6 +983,13 @@ class Cielo_License_Client {
 					'package' => (string) $item['assets'][0]['browser_download_url'],
 					'sha256'  => preg_match( '/^sha256:([0-9a-f]{64})$/', $digest, $d ) ? $d[1] : '',
 				);
+				// The release signature, if published: an asset named "<zip name>.sig".
+				$zip_name = isset( $item['assets'][0]['name'] ) ? (string) $item['assets'][0]['name'] : basename( (string) wp_parse_url( $found['package'], PHP_URL_PATH ) );
+				foreach ( $item['assets'] as $asset ) {
+					if ( is_array( $asset ) && isset( $asset['name'], $asset['browser_download_url'] ) && $zip_name . '.sig' === $asset['name'] && 0 === strpos( (string) $asset['browser_download_url'], 'https://' ) ) {
+						$found['sig_url'] = (string) $asset['browser_download_url'];
+					}
+				}
 				if ( ! $release || version_compare( $found['version'], $release['version'], '>' ) ) {
 					$release = $found;
 				}
@@ -990,12 +1008,16 @@ class Cielo_License_Client {
 					'package' => is_string( $package ) ? $package : '',
 					'sha256'  => preg_match( '/^[0-9a-f]{64}$/', $sha256 ) ? $sha256 : '',
 				);
+				if ( isset( $entry['signature'] ) && is_array( $entry['signature'] ) ) {
+					$found['sig'] = $entry['signature'];
+				}
 				if ( ! $release || version_compare( $found['version'], $release['version'], '>' ) ) {
 					$release = $found;
 				}
 			}
 		}
 		if ( $release ) {
+			$release['signed']  = $signed;
 			$release['version'] = sanitize_text_field( $release['version'] );
 			$release['package'] = 0 === strpos( $release['package'], 'https://' ) ? esc_url_raw( $release['package'], array( 'https' ) ) : '';
 			if ( '' === $release['version'] || '' === $release['package'] ) {
@@ -1086,11 +1108,60 @@ class Cielo_License_Client {
 			wp_delete_file( $file );
 			return new WP_Error( 'license_package_unchecked', __( 'The update has no checksum from the license server or its host, so it was not installed.', 'cielo-license-client' ) );
 		}
-		if ( ! hash_equals( $release['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
+		$sha256 = (string) hash_file( 'sha256', $file );
+		$signed = $this->release_signature( $release, $sha256 );
+		if ( false === $signed || ( null === $signed && ! empty( $release['signed'] ) ) ) {
+			wp_delete_file( $file );
+			return new WP_Error( 'license_package_signature', false === $signed ? __( 'The update\'s release signature does not check out, so it was not installed.', 'cielo-license-client' ) : __( 'The update has no release signature this plugin can check, and the license server requires one, so it was not installed.', 'cielo-license-client' ) );
+		}
+		if ( ! hash_equals( $release['sha256'], $sha256 ) ) {
 			wp_delete_file( $file );
 			return new WP_Error( 'license_package_mismatch', __( 'The downloaded update does not match the one the license server announced, so it was not installed.', 'cielo-license-client' ) );
 		}
 		return $file;
+	}
+
+	/**
+	 * Checks a release's signature, made with the plugin's release key over
+	 * "cls-release-v1", the product slug, the version and the zip's SHA-256 (one
+	 * per line). The signature is a "<zip>.sig" GitHub asset or "signature" in
+	 * latest.json: {v, alg, kid, sig}.
+	 *
+	 * @param array  $release From latest(): version, and sig_url or sig.
+	 * @param string $sha256  The downloaded zip's SHA-256.
+	 * @return bool|null True when it checks out, false when it does not, null when
+	 *                   there is none (or no release key to check it with).
+	 */
+	public function release_signature( array $release, $sha256 ) {
+		if ( ! $this->args['release_keys'] || ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
+			return null;
+		}
+		$sig = isset( $release['sig'] ) && is_array( $release['sig'] ) ? $release['sig'] : null;
+		if ( ! $sig && ! empty( $release['sig_url'] ) ) {
+			$response = wp_remote_get( $release['sig_url'], array( 'timeout' => 10, 'limit_response_size' => 4096 ) );
+			$sig      = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+			if ( ! is_array( $sig ) ) {
+				return false; // A signature was published but can't be read.
+			}
+		}
+		if ( ! $sig ) {
+			return null;
+		}
+		$kid = isset( $sig['kid'] ) ? (string) $sig['kid'] : '';
+		if ( '' === $kid || empty( $this->args['release_keys'][ $kid ] ) || empty( $sig['sig'] ) ) {
+			return false;
+		}
+		$message   = implode( "\n", array( 'cls-release-v1', $this->args['product'], (string) $release['version'], strtolower( (string) $sha256 ) ) );
+		$signature = base64_decode( (string) $sig['sig'], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A signature, not code.
+		$public    = base64_decode( (string) $this->args['release_keys'][ $kid ], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A key, not code.
+		if ( false === $signature || false === $public || 64 !== strlen( $signature ) || 32 !== strlen( $public ) ) {
+			return false;
+		}
+		try {
+			return sodium_crypto_sign_verify_detached( $signature, $message, $public );
+		} catch ( Throwable $e ) {
+			return false;
+		}
 	}
 
 	/**

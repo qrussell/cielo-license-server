@@ -95,12 +95,26 @@ build:
     - apt-get update -qq && apt-get install -y -qq zip curl ca-certificates > /dev/null
   script:
     - RELEASE_TAG="${CI_COMMIT_TAG:-}" bin/build-zip.sh
+    # Release signature: only on tags, and only when the release key is set up
+    # (protected, masked CI variable CLS_RELEASE_SECRET; see docs/RELEASING.md).
+    # The secret is read from the environment and never printed.
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ] && [ -n "${CLS_RELEASE_SECRET:-}" ]; then
+        apt-get install -y -qq php-cli > /dev/null
+        php bin/release-sign.php sign dist/cielo-license-server.zip cielo-license-server "${CI_COMMIT_TAG}"
+      fi
     - |
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         curl --fail --show-error --silent \
           --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
           --upload-file dist/cielo-license-server.zip \
           "${PACKAGE_URL}"
+        if [ -f dist/cielo-license-server.zip.sig ]; then
+          curl --fail --show-error --silent \
+            --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+            --upload-file dist/cielo-license-server.zip.sig \
+            "${PACKAGE_URL}.sig"
+        fi
       fi
   artifacts:
     paths:
@@ -126,3 +140,22 @@ release:
         - name: cielo-license-server.zip
           url: $PACKAGE_URL
           link_type: package
+
+# Publishes the GitHub release from here, with the same zip GitLab built and its
+# .sig, so the bytes sites install are the bytes that were signed. Runs only when
+# GITHUB_RELEASE_TOKEN is set (protected, masked CI variable: a fine-grained
+# GitHub token with Contents read/write on qrussell/cielo-license-server). Set the
+# GitHub repository variable RELEASES_FROM_GITLAB=true at the same time, so
+# .github/workflows/release.yml stops building a second zip.
+github-release:
+  stage: release
+  image: debian:bookworm-slim
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/ && $GITHUB_RELEASE_TOKEN
+  needs:
+    - job: build
+      artifacts: true
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl jq ca-certificates > /dev/null
+  script:
+    - bin/github-release.sh qrussell/cielo-license-server "${CI_COMMIT_TAG}" dist/release-notes.md dist/cielo-license-server.zip dist/cielo-license-server.zip.sig

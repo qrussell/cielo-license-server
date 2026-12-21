@@ -74,10 +74,12 @@ function cls_products() {
 				'unlicensed'     => 'update',
 				'betas'          => 'beta_sites',
 				'features'       => 'full',
+				'signed'         => 'off',
 			)
 		);
 		$products[ $slug ]['features'] = cls_clean_features( $products[ $slug ]['features'] );
 		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
+		$products[ $slug ]['signed'] = cls_clean_signed( $products[ $slug ]['signed'] );
 		$products[ $slug ]['updates_from'] = cls_clean_updates_from( $products[ $slug ]['updates_from'] );
 		$products[ $slug ]['unlicensed']   = cls_clean_unlicensed( $products[ $slug ]['unlicensed'] );
 	}
@@ -130,6 +132,24 @@ function cls_betas_choices() {
 		'beta_sites' => __( 'Sites running a beta', 'cielo-license-server' ),
 		'everyone'   => __( 'Every site', 'cielo-license-server' ),
 	);
+}
+
+/**
+ * Release signatures: "off" (default) or "require". With "require" the
+ * update pointer gets "#signed" and client plugins install a release only
+ * when its .sig file verifies against a release key built into the plugin
+ * ("release_keys" in its cielo-license.json). Clients too old to know
+ * "#signed" read it as an unknown pointer and install nothing.
+ */
+function cls_signed_choices() {
+	return array(
+		'off'     => __( 'Not required', 'cielo-license-server' ),
+		'require' => __( 'Required', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_signed( $value ) {
+	return isset( cls_signed_choices()[ $value ] ) ? $value : 'off';
 }
 
 function cls_clean_betas( $value ) {
