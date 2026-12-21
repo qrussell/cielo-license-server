@@ -146,7 +146,7 @@ cls-sig-v2
 
 `signature` (v1) is unchanged and still covers only its own fields, so clients already shipped keep working and ignore the new fields. A client uses the offers only when `signature2` checks out; without it (servers up to 1.4.0) it keeps its own settings. Filter `cls_product_offers` changes the offers sent.
 
-`GET public-key` gives `{ alg, kid, public_key }` (base64). Build the public key into the client; never fetch it at run time. `update` adds `package_sha256` (the zip's SHA-256, from GitHub's asset digest) when it is known.
+`GET public-key` gives `{ alg, kid, public_key, keys }` (base64): `kid`/`public_key` are the key answers are signed with now, and `keys` maps every key id to build into clients, including the next key while a key change is prepared (1.4.3). Build the public keys into the client; never fetch them at run time. `update` adds `package_sha256` (the zip's SHA-256, from GitHub's asset digest) when it is known.
 
 ## Rules for client plugins
 

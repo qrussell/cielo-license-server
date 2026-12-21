@@ -107,6 +107,22 @@ switch ( getenv( 'STEP' ) ) {
 		$before = $c->get();
 		ok( 'client: answers signed by another key are refused like an unreachable server', null === $c->check( true ) && $before['status'] === $c->get()['status'] );
 		break;
+	case 'key-change':
+		// A plugin released with both public keys keeps trusting the store across a
+		// key change; one with only the old key refuses the new key's answers.
+		$args = function ( $keys, $option ) { return array( 'servers' => array( 'http://localhost:8098/wp-json/cielo-licenses/v1/' ), 'public_keys' => $keys, 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'name' => 'Acme Widgets', 'option' => $option ); };
+		$old_only = array( CLS_Signing::key_id() => CLS_Signing::public_key() );
+		CLS_Signing::prepare_next();
+		$both = new Acme_License_Client( $args( CLS_Signing::keys(), 'kc_both' ) );
+		$old  = new Acme_License_Client( $args( $old_only, 'kc_old' ) );
+		ok( 'key change: before the switch, both plugins trust the store', is_array( $both->check( true ) ) && is_array( $old->check( true ) ) );
+		CLS_Signing::switch_to_next();
+		ok( 'key change: after the switch, a plugin with both keys still trusts the store', is_array( $both->check( true ) ) );
+		ok( 'key change: a plugin with only the old key refuses the new key\'s answers', null === $old->check( true ) );
+		CLS_Signing::switch_back();
+		CLS_Signing::discard_next();
+		ok( 'key change: switched back, the old-key plugin trusts the store again', is_array( $old->check( true ) ) );
+		break;
 	case 'tampered':
 		update_post_meta( $id, '_license_expires', '2020-01-01' );
 		ok( 'client: a changed answer fails its signature', null === $c->check( true ) && 'valid' === $c->get()['status'], $c->get() );
@@ -327,6 +343,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=wrong-sha WRONG_SHA=1
   run DOM=shop.example.net STEP=bad-key BAD_KEY=1
   run DOM=shop.example.net STEP=tampered TAMPER=1
+  run DOM=shop.example.net STEP=key-change
   run DOM=shop.example.net STEP=no-updates
   run DOM=shop.example.net STEP=from-github
   run DOM=shop.example.net STEP=from-host

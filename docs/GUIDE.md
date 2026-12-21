@@ -469,6 +469,16 @@ After that day licenses still verify, but no downloads are given. The plugin kee
 - **Updates only with a paid license:** give the `free` plan no `updates` (Plans: plugin slug, plan `free`, includes e.g. `templates`), and set *Sites without a license* to *See new versions* so free and unlicensed sites still see that an update exists.
 - **Subscriptions for updates and support:** add a plan with a term (`+1 year` or `+1 month`) and includes `updates, support`, and sell its WooCommerce product as a WooCommerce Subscriptions product. Each renewal order renews the same key from its end date (even when paid early). When the subscription stops, the license runs to its end date; after it, no more updates, and `support` is no longer in the plugin's signed `includes`.
 
+### Change the signing key
+
+Change it if it may have leaked (or on a schedule). Licenses > Setup > **Change the signing key** does it in two steps, so no plugin is cut off:
+
+1. **Prepare the next signing key**, then **Download the next key backup** and keep it with the current one. Licenses > Integrate now puts both public keys in `cielo-license.json` (`public_keys`), and answers are still signed with the current key.
+2. Release your plugins with both keys and wait until Licenses > Installations shows that most sites run those releases.
+3. Switch. With the key in the database: tick the box and press **Switch to the next key**. With the key in `wp-config.php`: replace the `CLS_SIGNING_SECRET` line with the one in the next key backup; the next admin page finishes the change.
+
+The old key is kept: **Switch back to the previous key** undoes the change (key in the database; with wp-config.php, put the old line back). Sites whose plugin carries only the old key refuse the new answers like an unreachable store: they keep working on their last answer and show a notice after 30 days, until they update the plugin.
+
 ## 9. Test before you ship
 
 - **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.

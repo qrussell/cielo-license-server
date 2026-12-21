@@ -121,6 +121,149 @@ class CLS_Signing {
 		return delete_option( 'cls_signing_secret' );
 	}
 
+	/**
+	 * The next signing key, prepared for a key change: CLS_SIGNING_SECRET_NEXT in
+	 * wp-config.php, or the option cls_signing_next. '' when none, or when it is
+	 * already the current key.
+	 */
+	private static function next_secret() {
+		if ( ! function_exists( 'sodium_crypto_sign_detached' ) ) {
+			return '';
+		}
+		$next = defined( 'CLS_SIGNING_SECRET_NEXT' ) && CLS_SIGNING_SECRET_NEXT ? self::decode( CLS_SIGNING_SECRET_NEXT ) : self::decode( get_option( 'cls_signing_next', '' ) );
+		$now  = self::secret();
+		return ( '' === $next || ( '' !== $now && hash_equals( $now, $next ) ) ) ? '' : $next;
+	}
+
+	/** The next key as {kid, public_key}, or null when none is prepared. */
+	public static function next_key() {
+		$next = self::next_secret();
+		if ( '' === $next ) {
+			return null;
+		}
+		$public = sodium_crypto_sign_publickey_from_secretkey( $next );
+		return array(
+			'kid'        => self::id_of( $next ),
+			'public_key' => base64_encode( $public ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		);
+	}
+
+	/** The next key's secret, base64, for its backup; '' when none. */
+	public static function next_secret_b64() {
+		$next = self::next_secret();
+		return '' === $next ? '' : base64_encode( $next ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+	}
+
+	/**
+	 * Every public key client plugins should carry: key id => base64 public key,
+	 * the current key first, then the next one when prepared. Answers are signed
+	 * with the current key only.
+	 */
+	public static function keys() {
+		$keys = array();
+		if ( '' !== self::public_key() ) {
+			$keys[ self::key_id() ] = self::public_key();
+		}
+		$next = self::next_key();
+		if ( $next ) {
+			$keys[ $next['kid'] ] = $next['public_key'];
+		}
+		return $keys;
+	}
+
+	/**
+	 * Makes the next signing key (kept in the option cls_signing_next until the
+	 * change) unless one is prepared already. Returns its key id, or ''.
+	 */
+	public static function prepare_next() {
+		if ( '' === self::secret() ) {
+			return '';
+		}
+		if ( '' === self::next_secret() ) {
+			delete_option( 'cls_signing_next' );
+			add_option( 'cls_signing_next', base64_encode( sodium_crypto_sign_secretkey( sodium_crypto_sign_keypair() ) ), '', false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		}
+		$next = self::next_key();
+		return $next ? $next['kid'] : '';
+	}
+
+	/** Forgets a prepared next key that was never switched to. */
+	public static function discard_next() {
+		return delete_option( 'cls_signing_next' );
+	}
+
+	/**
+	 * Switches to the next key when the key lives in the database (no
+	 * CLS_SIGNING_SECRET): answers are signed with it from now on, and the old
+	 * key is kept as cls_signing_previous so the change can be undone. With the
+	 * constant, the change is made in wp-config.php instead (see settle()).
+	 */
+	public static function switch_to_next() {
+		if ( defined( 'CLS_SIGNING_SECRET' ) && CLS_SIGNING_SECRET ) {
+			return false;
+		}
+		$next = self::next_secret();
+		$now  = self::secret();
+		if ( '' === $next || '' === $now ) {
+			return false;
+		}
+		update_option( 'cls_signing_previous', base64_encode( $now ), false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		update_option( 'cls_signing_secret', base64_encode( $next ), false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		delete_option( 'cls_signing_next' );
+		update_option( 'cls_signing_switched_at', time(), false );
+		return true;
+	}
+
+	/** The key id of the key used before the last change, or ''. */
+	public static function previous_id() {
+		$previous = self::decode( get_option( 'cls_signing_previous', '' ) );
+		return '' === $previous ? '' : self::id_of( $previous );
+	}
+
+	/**
+	 * Undoes the last key change (database key only): the previous key signs
+	 * again, and the key switched away from becomes the prepared next key.
+	 */
+	public static function switch_back() {
+		if ( defined( 'CLS_SIGNING_SECRET' ) && CLS_SIGNING_SECRET ) {
+			return false;
+		}
+		$previous = self::decode( get_option( 'cls_signing_previous', '' ) );
+		$now      = self::secret();
+		if ( '' === $previous || '' === $now ) {
+			return false;
+		}
+		update_option( 'cls_signing_next', base64_encode( $now ), false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		update_option( 'cls_signing_secret', base64_encode( $previous ), false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		delete_option( 'cls_signing_previous' );
+		return true;
+	}
+
+	/**
+	 * Finishes a key change made in wp-config.php: when CLS_SIGNING_SECRET now
+	 * holds the prepared next key, the old key's database copy (if any) is kept
+	 * as cls_signing_previous instead, and the prepared key is no longer "next".
+	 * Without this, Setup would warn that the constant is not the key used before.
+	 */
+	public static function settle() {
+		if ( ! function_exists( 'sodium_crypto_sign_detached' ) || ! defined( 'CLS_SIGNING_SECRET' ) || ! CLS_SIGNING_SECRET ) {
+			return false;
+		}
+		$constant = self::decode( CLS_SIGNING_SECRET );
+		$next     = defined( 'CLS_SIGNING_SECRET_NEXT' ) && CLS_SIGNING_SECRET_NEXT ? self::decode( CLS_SIGNING_SECRET_NEXT ) : self::decode( get_option( 'cls_signing_next', '' ) );
+		if ( '' === $constant || '' === $next || ! hash_equals( $constant, $next ) ) {
+			return false;
+		}
+		$old = self::decode( get_option( 'cls_signing_secret', '' ) );
+		if ( '' !== $old && ! hash_equals( $old, $constant ) ) {
+			update_option( 'cls_signing_previous', base64_encode( $old ), false ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.
+		}
+		delete_option( 'cls_signing_secret' );
+		delete_option( 'cls_signing_next' );
+		update_option( 'cls_signing_switched_at', time(), false );
+		return true;
+	}
+
 	public static function public_key() {
 		$secret = self::secret();
 		return '' === $secret ? '' : base64_encode( sodium_crypto_sign_publickey_from_secretkey( $secret ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.

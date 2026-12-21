@@ -143,7 +143,7 @@ class CLS_Integrate {
 		}
 		$config['client'] = array(
 			'servers'     => self::servers(),
-			'public_keys' => array( CLS_Signing::key_id() => CLS_Signing::public_key() ),
+			'public_keys' => CLS_Signing::keys(),
 			'get_url'     => self::get_url( $slug, $p ),
 			'free_button' => '' !== $p['free_from'],
 			'buy_button'  => $sells && class_exists( 'WooCommerce' ),
