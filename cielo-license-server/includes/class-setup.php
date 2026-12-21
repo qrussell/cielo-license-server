@@ -20,6 +20,13 @@ class CLS_Setup {
 		add_action( 'admin_post_cls_check_address', array( __CLASS__, 'check_address' ) );
 		add_action( 'admin_post_cls_test_email', array( __CLASS__, 'test_email' ) );
 		add_action( 'admin_post_cls_drop_db_key', array( __CLASS__, 'drop_db_key' ) );
+		add_action( 'admin_post_cls_key_prepare', array( __CLASS__, 'key_prepare' ) );
+		add_action( 'admin_post_cls_key_switch', array( __CLASS__, 'key_switch' ) );
+		add_action( 'admin_post_cls_key_back', array( __CLASS__, 'key_back' ) );
+		add_action( 'admin_post_cls_key_discard', array( __CLASS__, 'key_discard' ) );
+		add_action( 'admin_post_cls_backup_next_key', array( __CLASS__, 'backup_next_key' ) );
+		// A key change made in wp-config.php is finished on the next admin page.
+		add_action( 'admin_init', array( 'CLS_Signing', 'settle' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'key_notice' ) );
 		add_filter( 'site_status_tests', array( __CLASS__, 'site_health_tests' ) );
 	}
@@ -241,6 +248,11 @@ class CLS_Setup {
 			'address_ok'  => array( 'success', __( 'The License API address answers with this server\'s public key.', 'cielo-license-server' ) ),
 			'address_bad' => array( 'error', __( 'The License API address did not answer with this server\'s public key. Check the DNS and the web server\'s site alias, and that the address ends in /wp-json/cielo-licenses/v1/.', 'cielo-license-server' ) ),
 			'email'       => array( 'success', __( 'Test email sent to your address. Check that it arrived.', 'cielo-license-server' ) ),
+			'key_prepared'  => array( 'success', __( 'The next signing key is ready. Download its backup, then release your client plugins with both public keys (Licenses > Integrate already adds both).', 'cielo-license-server' ) ),
+			'key_switched'  => array( 'success', __( 'Answers are now signed with the new key. Client plugins that carry only the old key keep working on their last answer, then show a notice after 30 days.', 'cielo-license-server' ) ),
+			'key_not_switched' => array( 'error', __( 'The key was not changed: tick the box first.', 'cielo-license-server' ) ),
+			'key_back'      => array( 'success', __( 'Answers are signed with the previous key again. The newer key is kept as the next key.', 'cielo-license-server' ) ),
+			'key_discarded' => array( 'success', __( 'The prepared next key is forgotten.', 'cielo-license-server' ) ),
 			'key_dropped' => array( 'success', __( 'The copy of the signing key in the database is removed. The key now lives only in wp-config.php and your key backup.', 'cielo-license-server' ) ),
 			'key_not_dropped' => array( 'error', __( 'The database copy was kept: tick the box, and make sure CLS_SIGNING_SECRET in wp-config.php holds the same key.', 'cielo-license-server' ) ),
 		);
@@ -332,6 +344,7 @@ class CLS_Setup {
 			esc_html_e( 'The key backup is a secret: anyone with it can sign answers as this server. The licenses backup (JSON) holds every license, its sites and history, and these settings, without the signing key; it is personal data, so store it safely. Full database backups are still needed (your host or a backup plugin).', 'cielo-license-server' );
 			?>
 			</p>
+			<?php self::rotation_section(); ?>
 		</div>
 		<?php
 	}
@@ -346,6 +359,111 @@ class CLS_Setup {
 	private static function back( $done ) {
 		wp_safe_redirect( add_query_arg( 'cls_done', $done, admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) ) );
 		exit;
+	}
+
+	public static function key_prepare() {
+		self::guard( 'cls_key_prepare' );
+		CLS_Signing::prepare_next();
+		self::back( 'key_prepared' );
+	}
+
+	public static function key_switch() {
+		self::guard( 'cls_key_switch' );
+		$confirmed = ! empty( $_POST['cls_confirm'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in guard().
+		self::back( $confirmed && CLS_Signing::switch_to_next() ? 'key_switched' : 'key_not_switched' );
+	}
+
+	public static function key_back() {
+		self::guard( 'cls_key_back' );
+		self::back( CLS_Signing::switch_back() ? 'key_back' : 'key_not_switched' );
+	}
+
+	public static function key_discard() {
+		self::guard( 'cls_key_discard' );
+		CLS_Signing::discard_next();
+		self::back( 'key_discarded' );
+	}
+
+	/** Downloads the next key's backup: the wp-config.php line that makes it the key. */
+	public static function backup_next_key() {
+		self::guard( 'cls_backup_next_key' );
+		$next   = CLS_Signing::next_key();
+		$secret = CLS_Signing::next_secret_b64();
+		if ( ! $next || '' === $secret ) {
+			wp_die( esc_html__( 'There is no next signing key to back up.', 'cielo-license-server' ) );
+		}
+		update_option( 'cls_next_key_backup_at', time(), false );
+		$lines = array(
+			'Cielo License Server NEXT signing key backup',
+			'Site: ' . home_url( '/' ),
+			'Made: ' . gmdate( 'Y-m-d H:i' ) . ' UTC',
+			'Key id: ' . $next['kid'],
+			'Public key: ' . $next['public_key'],
+			'',
+			'SECRET. Anyone with this file can sign answers as this server once it is the key. Keep it in a password manager.',
+			'',
+			'This key is not in use yet. To switch to it when the key is kept in wp-config.php, replace the',
+			'CLS_SIGNING_SECRET line with this one; the next admin page finishes the change:',
+			'',
+			"define( 'CLS_SIGNING_SECRET', '" . $secret . "' );",
+			'',
+		);
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="cielo-license-next-signing-key-' . gmdate( 'Y-m-d' ) . '.txt"' );
+		echo implode( "\n", $lines ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A plain text download.
+		exit;
+	}
+
+	/** Setup's "Change the signing key" section. */
+	private static function rotation_section() {
+		if ( '' === CLS_Signing::public_key() ) {
+			return;
+		}
+		$next     = CLS_Signing::next_key();
+		$previous = CLS_Signing::previous_id();
+		$constant = defined( 'CLS_SIGNING_SECRET' ) && CLS_SIGNING_SECRET;
+		?>
+		<h2 id="cls-key-change"><?php esc_html_e( 'Change the signing key', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'change-the-signing-key' ); ?></h2>
+		<?php if ( ! $next ) : ?>
+			<p><?php esc_html_e( 'Change the key if it may have leaked, or on a schedule. It takes two steps so no plugin is cut off: first prepare the next key and release your plugins with both public keys; switch only once most sites run those releases.', 'cielo-license-server' ); ?></p>
+			<p><?php self::button( 'cls_key_prepare', __( 'Prepare the next signing key', 'cielo-license-server' ) ); ?></p>
+		<?php else : ?>
+			<p>
+			<?php
+			/* translators: 1: next key id, 2: current key id */
+			echo esc_html( sprintf( __( 'Next key prepared: key id %1$s (current: %2$s). Licenses > Integrate and the public-key address now give both public keys. Release your client plugins with both, then check Licenses > Installations for how many sites run those releases.', 'cielo-license-server' ), $next['kid'], CLS_Signing::key_id() ) );
+			?>
+			</p>
+			<p><input type="text" readonly class="large-text code" value="<?php echo esc_attr( wp_json_encode( array( $next['kid'] => $next['public_key'] ) ) ); ?>"></p>
+			<p>
+			<?php
+			self::button( 'cls_backup_next_key', __( 'Download the next key backup', 'cielo-license-server' ), true );
+			self::button( 'cls_key_discard', __( 'Forget the next key', 'cielo-license-server' ) );
+			?>
+			</p>
+			<?php if ( $constant ) : ?>
+				<p><?php echo wp_kses( __( 'The key is kept in wp-config.php: to switch, replace the <code>CLS_SIGNING_SECRET</code> line with the one in the next key backup. The next admin page finishes the change.', 'cielo-license-server' ), array( 'code' => array() ) ); ?></p>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="cls_key_switch">
+					<?php wp_nonce_field( 'cls_key_switch', 'cls_nonce' ); ?>
+					<label><input type="checkbox" name="cls_confirm" value="1" required> <?php esc_html_e( 'Most sites run plugin releases that carry the next key, and I have its backup.', 'cielo-license-server' ); ?></label>
+					<button type="submit" class="button"><?php esc_html_e( 'Switch to the next key', 'cielo-license-server' ); ?></button>
+				</form>
+			<?php endif; ?>
+		<?php endif; ?>
+		<?php if ( '' !== $previous && ! $constant ) : ?>
+			<p>
+			<?php
+			/* translators: %s: key id */
+			echo esc_html( sprintf( __( 'Previous key %s is kept, so the change can be undone.', 'cielo-license-server' ), $previous ) );
+			echo ' ';
+			self::button( 'cls_key_back', __( 'Switch back to the previous key', 'cielo-license-server' ) );
+			?>
+			</p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/** Downloads the signing key as a text file, with how to restore it. */

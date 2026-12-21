@@ -146,6 +146,55 @@ check('a broken key in wp-config.php is flagged too', state() == 'invalid,db,NUL
 php("delete_option('cls_test_secret'); update_option('cls_signing_secret', '%s');" % original)
 check('back to the database key, answers carry the original key id again', kid_of_answer() == kid, '')
 
+# ---- Changing the signing key ----
+import json
+def act(action, **extra):
+    data = dict(action=action, cls_nonce=nonce_for('admin', admin_s, action)); data.update(extra)
+    return admin_s.post(SITE + '/wp-admin/admin-post.php', data=data, allow_redirects=False)
+def published():
+    return requests.get(API + 'public-key').json()
+def integrate_keys():
+    return json.loads(php("echo wp_json_encode(CLS_Signing::keys());"))
+check('before a change, the public-key address lists one key', list(published().get('keys', {}).keys()) == [kid], published())
+act('cls_key_prepare')
+nxt = php("$n = CLS_Signing::next_key(); echo $n ? $n['kid'] : '';")
+pub = published()
+check('"Prepare the next signing key" makes a second key, listed next to the current one', nxt and nxt != kid and list(pub['keys'].keys()) == [kid, nxt] and pub['kid'] == kid, pub)
+check('Licenses > Integrate gives client plugins both public keys', list(integrate_keys().keys()) == [kid, nxt], integrate_keys())
+check('answers are still signed with the current key while the next one waits', kid_of_answer() == kid, kid_of_answer())
+act('cls_key_prepare')
+check('preparing again keeps the same next key', php("echo CLS_Signing::next_key()['kid'];") == nxt, '')
+r = act('cls_backup_next_key')
+next_secret = php("echo get_option('cls_signing_next');")
+check('the next key backup holds the next key\'s wp-config.php line, not the current key', ("define( 'CLS_SIGNING_SECRET', '%s' );" % next_secret) in r.text and original not in r.text and nxt in r.text, r.status_code)
+r = act('cls_key_switch')
+check('switching needs the box ticked', 'key_not_switched' in r.headers.get('Location', '') and kid_of_answer() == kid, r.headers.get('Location'))
+r = act('cls_key_switch', cls_confirm='1')
+check('after "Switch to the next key", answers are signed with the new key', 'key_switched' in r.headers.get('Location', '') and kid_of_answer() == nxt and published()['kid'] == nxt, r.headers.get('Location'))
+check('the old key is kept as the previous key, and no next key is left', php("echo CLS_Signing::previous_id();") == kid and php("echo CLS_Signing::next_key() ? 'next' : 'none';") == 'none' and list(published()['keys'].keys()) == [nxt], published())
+check('Setup offers to switch back', 'cls_key_back' in setup_page(), '')
+r = act('cls_key_back')
+check('"Switch back" signs with the previous key again and keeps the newer one as next', 'key_back' in r.headers.get('Location', '') and kid_of_answer() == kid and php("echo CLS_Signing::next_key()['kid'];") == nxt, r.headers.get('Location'))
+# With the key in wp-config.php: the change is the line in wp-config.php.
+php("update_option('cls_test_secret', get_option('cls_signing_secret'));")
+check('with the key in wp-config.php, Setup explains the switch instead of a button', 'replace the <code>CLS_SIGNING_SECRET</code> line' in setup_page() and php("echo CLS_Signing::switch_to_next() ? 'switched' : 'refused';") == 'refused', '')
+php("update_option('cls_test_secret', get_option('cls_signing_next'));")
+dash = admin_s.get(SITE + '/wp-admin/').text
+check('putting the next key in wp-config.php finishes the change on the next admin page, with no warning', kid_of_answer() == nxt and 'is not the key this store used before' not in dash and state() == 'ok,nodb,NULL' and php("echo CLS_Signing::previous_id();") == kid and php("echo get_option('cls_signing_next', 'gone');") == 'gone', (state(), kid_of_answer()))
+act('cls_key_prepare')
+act('cls_key_discard')
+check('"Forget the next key" removes a prepared key', php("echo CLS_Signing::next_key() ? 'next' : 'none';") == 'none', '')
+# Put the original key back for the suites that run after this one.
+php("delete_option('cls_test_secret'); update_option('cls_signing_secret', '%s'); delete_option('cls_signing_previous'); delete_option('cls_signing_next');" % original)
+check('back to the original key', kid_of_answer() == kid, '')
+for role in ('editor',):
+    login, s = user_session(role)
+    refused = []
+    for action in ('cls_key_prepare', 'cls_key_switch', 'cls_key_back', 'cls_key_discard', 'cls_backup_next_key'):
+        r = s.post(SITE + '/wp-admin/admin-post.php', data={'action': action, 'cls_confirm': '1', 'cls_nonce': nonce_for(login, s, action)}, allow_redirects=False)
+        refused.append(r.status_code == 403)
+    check('editors cannot prepare, switch, undo, forget or download signing keys', all(refused) and php("echo CLS_Signing::next_key() ? 'next' : 'none';") == 'none' and kid_of_answer() == kid, refused)
+
 ok = sum(1 for _, c in results if c)
 print(f'{ok}/{len(results)} passed')
 sys.exit(0 if ok == len(results) else 1)

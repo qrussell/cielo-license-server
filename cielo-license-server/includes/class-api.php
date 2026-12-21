@@ -530,6 +530,9 @@ class CLS_API {
 				'alg'        => 'ed25519',
 				'kid'        => CLS_Signing::key_id(),
 				'public_key' => CLS_Signing::public_key(),
+				// Every key to build into client plugins: the current one, and the next
+				// one while a key change is prepared.
+				'keys'       => (object) CLS_Signing::keys(),
 			)
 		);
 	}
