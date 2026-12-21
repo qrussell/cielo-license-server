@@ -866,7 +866,9 @@ function cls_rate_limit( $bucket, $max, $window ) {
 		$hits['until'] = time() + max( 1, (int) $window );
 	}
 	++$hits['n'];
-	set_transient( 'cls_rl_' . md5( $bucket ), $hits, max( 1, $hits['until'] - time() ) );
+	// The window's end is in the value; the transient lives a second longer so
+	// rounding never drops it early.
+	set_transient( 'cls_rl_' . md5( $bucket ), $hits, max( 1, $hits['until'] - time() ) + 1 );
 	return true;
 }
 
