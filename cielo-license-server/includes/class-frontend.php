@@ -3,7 +3,7 @@
  * Pages on the store's site:
  *   [cielo_license_signup product="slug"]  free license by email (no account needed)
  *   [cielo_license_signup]                 one shared sign-up page: the product comes from the
- *                                          address (/sign-up/acme-widgets/ or ?product=acme-widgets)
+ *                                          address (/sign-up/acme-widgets/ or ?cls_product=acme-widgets)
  *   [cielo_my_licenses]                    the signed-in subscriber's licenses
  *
  * @package Cielo_License_Server
@@ -43,13 +43,12 @@ class CLS_Frontend {
 		return $vars;
 	}
 
-	/** The product a shared sign-up page was opened for: from /sign-up/<id>/ or ?product=<id>. */
+	/**
+	 * The product a shared sign-up page was opened for: from /sign-up/<id>/ or, with plain
+	 * permalinks, ?cls_product=<id> (not ?product=, which WooCommerce takes for its own products).
+	 */
 	private static function product_from_address() {
-		$slug = (string) get_query_var( 'cls_product' );
-		if ( '' === $slug && isset( $_GET['product'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which product's form to show.
-			$slug = sanitize_text_field( wp_unslash( $_GET['product'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- As above.
-		}
-		return sanitize_key( $slug );
+		return sanitize_key( (string) get_query_var( 'cls_product' ) );
 	}
 
 	/** The shared sign-up page with no product in its address: every product that gives free licenses now. */

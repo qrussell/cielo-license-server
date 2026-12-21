@@ -1522,7 +1522,7 @@ function cls_signup_url( $slug ) {
 	if ( get_option( 'permalink_structure' ) ) {
 		return trailingslashit( $url ) . rawurlencode( $slug ) . '/';
 	}
-	return add_query_arg( 'product', rawurlencode( $slug ), $url );
+	return add_query_arg( 'cls_product', rawurlencode( $slug ), $url );
 }
 
 function cls_account_url() {

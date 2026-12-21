@@ -222,7 +222,7 @@ A sign-up page shows a form: email, the unticked news box, the terms. There are 
 
 1. Make a page, for example *Sign up* at `/sign-up/`, with only the shortcode `[cielo_license_signup]` (no product).
 2. Pick it under Licenses > Settings > Store > **Sign-up page** and save.
-3. Each product's form is now at the page's address followed by its Product ID: `/sign-up/acme-widgets/`, `/sign-up/recipe-box/`. Every product's page looks the same, and a new product gets its page as soon as it is saved. With plain permalinks the address is `?product=acme-widgets` instead. The page alone (`/sign-up/`) lists every product that gives free licenses now.
+3. Each product's form is now at the page's address followed by its Product ID: `/sign-up/acme-widgets/`, `/sign-up/recipe-box/`. Every product's page looks the same, and a new product gets its page as soon as it is saved. With plain permalinks the address is `?cls_product=acme-widgets` instead. The page alone (`/sign-up/`) lists every product that gives free licenses now.
 
 Each product card shows its address on the shared page, under Free licenses.
 

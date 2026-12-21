@@ -515,8 +515,8 @@ shared = php('echo wp_insert_post(array("post_type"=>"page","post_status"=>"publ
 php("update_option('cls_signup_page', %s); CLS_Frontend::add_rewrite(); flush_rewrite_rules(false);" % shared)
 t = requests.get(SITE + '/sign-up/notebook/').text
 check('the shared sign-up page shows a product\'s form at /sign-up/<product id>/', 'name="product" value="notebook"' in t, t[:200])
-t = requests.get(SITE + '/sign-up/?product=notebook').text
-check('and at ?product=<product id>', 'name="product" value="notebook"' in t, '')
+t = requests.get(SITE + '/sign-up/?cls_product=notebook').text
+check('and at ?cls_product=<product id> (?product= belongs to WooCommerce)', 'name="product" value="notebook"' in t, '')
 t = requests.get(SITE + '/sign-up/').text
 check('the shared page alone lists the products that give free licenses now', '/sign-up/notebook/' in t and 'name="product"' not in t and '/sign-up/later/' not in t, t[:300])
 t = requests.get(SITE + '/sign-up/nope/').text
