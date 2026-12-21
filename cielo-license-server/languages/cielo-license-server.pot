@@ -1,0 +1,1977 @@
+# Copyright (C) 2026 Cielo Cloud Plugins
+# This file is distributed under the GPLv2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Cielo License Server 1.4.1\n"
+"Report-Msgid-Bugs-To: https://github.com/qrussell/cielo-license-server/issues\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: cielo-license-server\n"
+
+#. Plugin Name of the plugin
+msgid "Cielo License Server"
+msgstr ""
+
+#. Plugin URI of the plugin
+#. Author URI of the plugin
+msgid "https://cielocloud.org/"
+msgstr ""
+
+#. Description of the plugin
+msgid "License keys for your own WordPress plugins: free keys by email, paid keys from WooCommerce, one site at a time, a My licenses page for customers, and update downloads for licensed sites."
+msgstr ""
+
+#. Author of the plugin
+msgid "Cielo Cloud Plugins"
+msgstr ""
+
+msgid "Licenses"
+msgstr ""
+
+msgid "License"
+msgid_plural "Licenses"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Add license"
+msgstr ""
+
+msgid "Edit license"
+msgstr ""
+
+msgid "All plugins (all-access)"
+msgstr ""
+
+msgid "Help: every field on this screen"
+msgstr ""
+
+msgid "Help: moves, lost keys, renewals"
+msgstr ""
+
+msgid "License key"
+msgstr ""
+
+msgid "Made automatically. It never changes, also when the license is renewed or upgraded."
+msgstr ""
+
+msgid "Owner email"
+msgstr ""
+
+msgid "Sites activate with this email and the key. The account with this email sees the license under My licenses."
+msgstr ""
+
+#. translators: %s: user name
+#, php-format
+msgid "Account: %s."
+msgstr ""
+
+msgid "Plugin"
+msgstr ""
+
+msgid "Plan"
+msgstr ""
+
+msgid "This license includes, instead of its plan:"
+msgstr ""
+
+msgid "Plans come from Licenses > Settings. Save after changing the plugin to see its plans."
+msgstr ""
+
+msgid "Help: Plans"
+msgstr ""
+
+msgid "Kind"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "Paid"
+msgstr ""
+
+msgid "Given by hand"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Revoked (turned off)"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Updates through"
+msgstr ""
+
+msgid "Leave blank for a lifetime license. Updates stop after this day (UTC); the plugin keeps working."
+msgstr ""
+
+msgid "Sites at a time"
+msgstr ""
+
+msgid "0 = no limit."
+msgstr ""
+
+msgid "Active on"
+msgstr ""
+
+msgid "Not active on any site."
+msgstr ""
+
+msgid "(local or test site, not counted)"
+msgstr ""
+
+#. translators: %s: time ago, such as "3 hours"
+#, php-format
+msgid "Last check: %s ago"
+msgstr ""
+
+#. translators: %s: plugin version
+#, php-format
+msgid "version %s"
+msgstr ""
+
+#. translators: %s: server address, such as licenses.example.com
+#, php-format
+msgid "via %s"
+msgstr ""
+
+msgid "Tick a site and update to free it."
+msgstr ""
+
+msgid "Staging copies"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "updates until %s"
+msgstr ""
+
+#. translators: %s: date
+msgid "ended"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Activations and freed sites, newest first. No IP addresses are kept."
+msgstr ""
+
+msgid "Email the key to the owner when I update"
+msgstr ""
+
+msgid "After install: a Cloudflare rate limiting rule (optional)"
+msgstr ""
+
+msgid "If this site is behind Cloudflare, a rule there stops floods before they reach WordPress. It is a coarse outer guard; the plugin's own limits per address, site and key stay the main protection."
+msgstr ""
+
+msgid "Choose CF-Connecting-IP above under Visitor address from, and save."
+msgstr ""
+
+msgid "In the Cloudflare dashboard, open this site, then Security > WAF > Rate limiting rules, and create a rule."
+msgstr ""
+
+#. translators: %s: the license API path, such as /wp-json/cielo-licenses/v1
+#, php-format
+msgid "If incoming requests match: URI Path starts with <code>%s</code>"
+msgstr ""
+
+msgid "With the same characteristics: IP. When rate exceeds: 30 requests per 1 minute (a licensed site checks in about twice a day, so this is far above normal use)."
+msgstr ""
+
+msgid "Then take action: Block, for 10 minutes. Not a challenge: plugins on other sites cannot solve one."
+msgstr ""
+
+msgid "Deploy. Cloudflare's free plan includes one rate limiting rule, which is enough for this."
+msgstr ""
+
+msgid "Activated"
+msgstr ""
+
+msgid "Deactivated by the plugin"
+msgstr ""
+
+msgid "Freed on My licenses"
+msgstr ""
+
+msgid "Freed by an administrator"
+msgstr ""
+
+msgid "Order paid"
+msgstr ""
+
+msgid "Order refunded or cancelled"
+msgstr ""
+
+msgid "Personal data erased"
+msgstr ""
+
+msgid "Freed: the license moved to another site"
+msgstr ""
+
+msgid "Staging copy started (14 days, no site used)"
+msgstr ""
+
+msgid "Renewal reminder emailed"
+msgstr ""
+
+msgid "Updates"
+msgstr ""
+
+msgid "Revoked"
+msgstr ""
+
+msgid "Ended"
+msgstr ""
+
+msgid "Active installations"
+msgstr ""
+
+msgid "Installations"
+msgstr ""
+
+msgid "License settings"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Help guide"
+msgstr ""
+
+msgid "Sites that checked in recently, with or without a license: the plugin asks this server about twice a day either way (sites without a license send no key or email). Local and test sites are shown apart. Versions and server addresses cover the last 30 days."
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "Sites without a license are forgotten %d days after their last check. Anyone can send such a check, so treat that count as an estimate."
+msgstr ""
+
+msgid "No site has checked in during the last 30 days."
+msgstr ""
+
+msgid "Active in the last 7 days"
+msgstr ""
+
+msgid "Active in the last 30 days"
+msgstr ""
+
+msgid "Of these, without a license (7 / 30 days)"
+msgstr ""
+
+msgid "Local and test sites (30 days)"
+msgstr ""
+
+msgid "By version"
+msgstr ""
+
+msgid "By server address"
+msgstr ""
+
+msgid "The address each site called. When an old address has no sites left, it can be retired."
+msgstr ""
+
+msgid "Sites"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "The last system report from each site (plugins with the SDK 1.1.2 or later send one with their update check). Sites that chose \"Send only the minimum\" send only the WordPress and PHP versions and their plugins' state. Reports are deleted %d days after a site's last check."
+msgstr ""
+
+msgid "Site"
+msgstr ""
+
+msgid "Find"
+msgstr ""
+
+msgid "No system report yet."
+msgstr ""
+
+msgid "Last report"
+msgstr ""
+
+msgid "WordPress"
+msgstr ""
+
+msgid "PHP"
+msgstr ""
+
+msgid "Products"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "(local or test)"
+msgstr ""
+
+#. translators: %s: time
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+msgid "licensed"
+msgstr ""
+
+msgid "inactive"
+msgstr ""
+
+msgid "Minimum only (the site opted out)"
+msgstr ""
+
+msgid "System report"
+msgstr ""
+
+msgid "Web server:"
+msgstr ""
+
+msgid "Database:"
+msgstr ""
+
+msgid "Memory (PHP / WordPress):"
+msgstr ""
+
+msgid "Language:"
+msgstr ""
+
+msgid "multisite"
+msgstr ""
+
+msgid "Theme:"
+msgstr ""
+
+#. translators: %s: theme
+#, php-format
+msgid "child of %s"
+msgstr ""
+
+#. translators: %d: count
+#, php-format
+msgid "Active plugins (%d):"
+msgstr ""
+
+msgid "Settings saved."
+msgstr ""
+
+#. translators: 1: product slugs, 2: days
+#, php-format
+msgid "Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept."
+msgstr ""
+
+#. translators: %s: products and plans
+#, php-format
+msgid "Price not saved for %s: type a number such as 49 or 9.99. The earlier price was kept."
+msgstr ""
+
+#. translators: 1: product slug, 2: file name, 3: owner/name
+#, php-format
+msgid "Filled in \"%1$s\" and its plans from %2$s in github.com/%3$s (highlighted). Nothing is saved yet: check the rows, then click Save Changes."
+msgstr ""
+
+msgid "Set up a product from GitHub"
+msgstr ""
+
+msgid "What it does:"
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "reads %s from the root of the plugin's GitHub repo and fills in a product card and its plans below, highlighted."
+msgstr ""
+
+#. translators: %s: file name
+msgid "Link:"
+msgstr ""
+
+#. translators: %s: file name
+msgid "https://github.com/owner/plugin or owner/plugin. A link ending in /tree/<branch> reads that branch."
+msgstr ""
+
+msgid "Nothing is saved yet:"
+msgstr ""
+
+msgid "check the highlighted cards, change anything, then click Save Changes. Running it again for the same slug fills that product in again and replaces its plans on the form."
+msgstr ""
+
+msgid "Private repos"
+msgstr ""
+
+msgid "need the GitHub token under Client plugins, with read access to the repo's contents."
+msgstr ""
+
+#. translators: %d: days
+msgid "Support ends"
+msgstr ""
+
+msgid "is never read from the file."
+msgstr ""
+
+msgid "GitHub repo link"
+msgstr ""
+
+msgid "Fill in from GitHub"
+msgstr ""
+
+msgid "Help: Products"
+msgstr ""
+
+msgid "One card per plugin."
+msgstr ""
+
+msgid "Click a card to open it. The line on the card sums up its settings."
+msgstr ""
+
+msgid "Add a plugin:"
+msgstr ""
+
+msgid "open \"Add a product\" at the end of the list and fill it in, or let \"Set up a product from GitHub\" above fill it in for you."
+msgstr ""
+
+msgid "Remove a plugin:"
+msgstr ""
+
+msgid "clear its Slug and save. Its licenses stay, but stop working with it."
+msgstr ""
+
+msgid "Dates"
+msgstr ""
+
+msgid "are days in UTC. \"Updates end\" and plan terms also take a length of time such as +1 year or +1 month, or nothing for lifetime."
+msgstr ""
+
+msgid "The server decides,"
+msgstr ""
+
+msgid "never the plugin: every plugin asks this server and follows its signed answer, so a change here reaches every site at its next check (about twice a day) without a plugin release."
+msgstr ""
+
+msgid "Nothing is saved"
+msgstr ""
+
+msgid "until you click Save Changes at the bottom of the page."
+msgstr ""
+
+msgid "Full access (allow list)"
+msgstr ""
+
+msgid "sites listed here get a product in full without any license. It works fully and can update, whatever the product's settings say."
+msgstr ""
+
+msgid "a domain alone covers every product."
+msgstr ""
+
+msgid "a domain and a product slug covers only that product."
+msgstr ""
+
+msgid "covers agency.example and every name under it."
+msgstr ""
+
+msgid "One per line."
+msgstr ""
+
+msgid "Lines starting with # are notes."
+msgstr ""
+
+msgid "Store"
+msgstr ""
+
+msgid "Store name in emails"
+msgstr ""
+
+msgid "My licenses page"
+msgstr ""
+
+msgid "The address of the page with [cielo_my_licenses]. License emails link to it."
+msgstr ""
+
+msgid "Sign-up page"
+msgstr ""
+
+msgid "None (one page per product)"
+msgstr ""
+
+msgid "One page for every product:"
+msgstr ""
+
+msgid "make a page with just [cielo_license_signup] (no product) and pick it here. It shows each product's form at its own address, the page address followed by the Product ID, such as /sign-up/acme-widgets/, so every sign-up page looks the same. The page alone lists every product that gives free licenses now."
+msgstr ""
+
+msgid "One page per product:"
+msgstr ""
+
+msgid "copy the shortcode from a product's card (Free licenses), such as [cielo_license_signup product=\"acme-widgets\"], into its own page."
+msgstr ""
+
+msgid "Help: sign-up pages"
+msgstr ""
+
+msgid "News box text"
+msgstr ""
+
+msgid "The unticked box on the sign-up form. The text someone agreed to is saved with their consent."
+msgstr ""
+
+msgid "License terms"
+msgstr ""
+
+msgid "Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown."
+msgstr ""
+
+msgid "Renewal reminders"
+msgstr ""
+
+msgid "Emails the owner 30 days and 7 days before a license's updates end, with a link to the product's Buy page (else My licenses). Lifetime licenses never get one."
+msgstr ""
+
+msgid "Client plugins"
+msgstr ""
+
+msgid "License API address"
+msgstr ""
+
+msgid "The address client plugins call, built into each plugin. Best on its own subdomain (such as licenses.example.com) pointed at this site, so the main site can move without breaking licenses. Leave empty to use this site's own address. Download links use it too. If it ever has to change, keep the old address answering for at least a year: a 308 redirect (301 and 302 turn the plugins' POST into a GET), and watch Licenses > Installations until no site uses it."
+msgstr ""
+
+msgid "Signing key"
+msgstr ""
+
+msgid "Answers cannot be signed: this server's PHP has no sodium extension."
+msgstr ""
+
+#. translators: 1: key id, 2: address of the public key
+#, php-format
+msgid "Public key (id %1$s), also at %2$s. Every answer to a client plugin is signed; build this key into each client plugin so it refuses answers and update packages that did not come from this server, even if the domain is ever lost. Back up this site's database (or set the constant CLS_SIGNING_SECRET in wp-config.php): if the secret key is lost, every client plugin needs an update with a new public key."
+msgstr ""
+
+msgid "Product for older clients"
+msgstr ""
+
+msgid "Any product (not recommended)"
+msgstr ""
+
+msgid "Plugins built for version 1.0 send no product. Their calls count as this product, so keys for other products are refused."
+msgstr ""
+
+msgid "Visitor address from"
+msgstr ""
+
+msgid "The connection (no proxy in front of this site)"
+msgstr ""
+
+msgid "Rate limits count requests per visitor address, and also per site and per license key. If this site is behind Cloudflare, pick CF-Connecting-IP: it is trusted only on requests that come from Cloudflare's published addresses (refreshed weekly). Behind another proxy, pick the header it sets and list the proxy's addresses below. Otherwise every site would share the proxy's few addresses."
+msgstr ""
+
+msgid "Trusted proxy addresses"
+msgstr ""
+
+msgid "For X-Real-IP and X-Forwarded-For only: addresses or ranges (such as 10.0.0.0/8) of your own proxy, one per line. The header is ignored on requests from anywhere else. Not needed for Cloudflare."
+msgstr ""
+
+msgid "GitHub token"
+msgstr ""
+
+msgid "Saved (leave empty to keep)"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Optional. A read-only token raises GitHub's limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets \"Fill in from GitHub\" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos)."
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Open all"
+msgstr ""
+
+msgid "Close all"
+msgstr ""
+
+msgid "Basics"
+msgstr ""
+
+msgid "Which plugin this is and where its releases are."
+msgstr ""
+
+msgid "Product ID (slug)"
+msgstr ""
+
+msgid "The product's short ID, usually the plugin's folder name (acme-widgets for wp-content/plugins/acme-widgets). \"Slug\" means this ID everywhere: in the sign-up shortcode, in the plugin's cielo-license.json and in sign-up page addresses. Lower case letters, digits, - or _. Pick it once: changing it later cuts off existing licenses. Clear it to remove this product."
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "What customers see in emails, on the sign-up form and on My licenses."
+msgstr ""
+
+msgid "GitHub repo"
+msgstr ""
+
+msgid "owner/name of the GitHub repo whose releases sites update to (not the full link)."
+msgstr ""
+
+msgid "Buy page"
+msgstr ""
+
+msgid "Where customers buy a license. The sign-up page links here once free licenses close, the plugin's Buy button opens it and renewal reminders point to it."
+msgstr ""
+
+msgid "Free licenses"
+msgstr ""
+
+msgid "Free keys from the sign-up form and the plugin's Get license button. No account is made for them."
+msgstr ""
+
+msgid "Free from"
+msgstr ""
+
+msgid "First day free licenses are given. Empty: no free licenses."
+msgstr ""
+
+msgid "Free until"
+msgstr ""
+
+msgid "Last day free licenses are given. Empty: no end."
+msgstr ""
+
+msgid "Free updates end"
+msgstr ""
+
+msgid "How long a free license gets updates: a date (YYYY-MM-DD), a length of time counted from sign-up (+1 year), or empty for lifetime."
+msgstr ""
+
+msgid "Paid licenses and sites"
+msgstr ""
+
+msgid "Keys sold through WooCommerce, and how many sites a new license covers. Plans below can sell more than one kind."
+msgstr ""
+
+msgid "WooCommerce product id"
+msgstr ""
+
+msgid "The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses, unless a price is set below."
+msgstr ""
+
+#. translators: %s: currency code
+#, php-format
+msgid "Price (%s)"
+msgstr ""
+
+#. translators: %s: currency code
+msgid "What a paid license costs, such as 49 or 9.99. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead."
+msgstr ""
+
+msgid "Paid updates end"
+msgstr ""
+
+msgid "How long a paid license gets updates, counted from the order: a date, a length of time (+1 year), or empty for lifetime."
+msgstr ""
+
+msgid "Sites a new license can be active on at a time. 0 = no limit. Local and test sites (localhost, .local, .test) never count."
+msgstr ""
+
+msgid "Where sites download new versions, and who is offered betas. Only sites whose license includes updates are told where to download, unless \"Sites without a license\" below is Can update."
+msgstr ""
+
+msgid "Updates from"
+msgstr ""
+
+msgid "the default. The plugin finds the newest release of the GitHub repo and downloads its zip from GitHub, so release files must be public."
+msgstr ""
+
+msgid "the same, from the latest.json address below."
+msgstr ""
+
+msgid "a one-hour link on this server that works only for that site. Use it for zips that must stay private."
+msgstr ""
+
+msgid "latest.json address"
+msgstr ""
+
+msgid "Only for Another host: an https:// address of a JSON file with version, package, sha256 and an optional beta."
+msgstr ""
+
+msgid "Betas"
+msgstr ""
+
+msgid "Who is also offered GitHub pre-releases (betas, release candidates) or the latest.json beta."
+msgstr ""
+
+msgid "the default. Only sites already running a beta get the next one."
+msgstr ""
+
+msgid "every site is offered betas."
+msgstr ""
+
+msgid "only normal releases."
+msgstr ""
+
+msgid "Sites without a license"
+msgstr ""
+
+msgid "What the plugin does on a site that has no license. These sites are still counted under Installations."
+msgstr ""
+
+msgid "Updates without a license"
+msgstr ""
+
+msgid "the default. One-click updates like a free plugin."
+msgstr ""
+
+msgid "the site sees that a new version exists but cannot install it. Good for paid-only updates."
+msgstr ""
+
+msgid "no update is shown at all."
+msgstr ""
+
+msgid "Features without a license"
+msgstr ""
+
+msgid "the default. Every feature works."
+msgstr ""
+
+msgid "the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working."
+msgstr ""
+
+msgid "Ending support"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "Leave empty while you support the plugin. The last day of support and updates; it must be at least %d days away. Saving a new date emails every license holder for this plugin once and shows the notice on My licenses and in the plugin. Plugins keep working after it."
+msgstr ""
+
+msgid "+ Add a product"
+msgstr ""
+
+msgid "Open to fill in a new plugin, then click Save Changes."
+msgstr ""
+
+msgid "Sign-up form for this product"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Paste this shortcode into any page to show this product's free sign-up form. It already has this product's ID filled in."
+msgstr ""
+
+msgid "It also has its own address on the shared sign-up page:"
+msgstr ""
+
+msgid "Or pick one shared sign-up page for every product under Store > Sign-up page below."
+msgstr ""
+
+msgid "Match this site"
+msgstr ""
+
+msgid "A preset"
+msgstr ""
+
+msgid "My own colors"
+msgstr ""
+
+msgid "Customer pages"
+msgstr ""
+
+msgid "The colors of the sign-up form, My licenses and the Get license confirmation pages. Fonts always follow the theme."
+msgstr ""
+
+msgid "Colors"
+msgstr ""
+
+msgid "Looks at the site logo (or site icon) first, then the theme's button, link and palette colors. Checked again when the theme, logo or Customizer colors change."
+msgstr ""
+
+msgid "Preset"
+msgstr ""
+
+msgid "Your colors"
+msgstr ""
+
+msgid "Main (buttons, banner)"
+msgstr ""
+
+msgid "Accent (highlights, Buy)"
+msgstr ""
+
+msgid "Very light or dark colors are adjusted so text on them stays readable."
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Shows the saved colors. Save to see a change."
+msgstr ""
+
+#. translators: %s: the customer's first or display name
+msgid "Your licenses"
+msgstr ""
+
+msgid "Get license"
+msgstr ""
+
+msgid "Buy a license"
+msgstr ""
+
+msgid "Email it to me"
+msgstr ""
+
+msgid "No free licenses"
+msgstr ""
+
+#. translators: 1: first day, 2: last day or "no end"
+#, php-format
+msgid "Free %1$s to %2$s"
+msgstr ""
+
+#. translators: 1: first day, 2: last day or "no end"
+msgid "no end"
+msgstr ""
+
+#. translators: %d: WooCommerce product id
+#, php-format
+msgid "Sold as product #%d"
+msgstr ""
+
+#. translators: %s: price
+#, php-format
+msgid "Price %s"
+msgstr ""
+
+#. translators: %s: where updates come from
+#, php-format
+msgid "Updates: %s"
+msgstr ""
+
+#. translators: %s: what sites without a license get
+#, php-format
+msgid "Without a license: %s"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Support ends %s"
+msgstr ""
+
+msgid "Plans"
+msgstr ""
+
+msgid "A plan is one kind of license for a plugin,"
+msgstr ""
+
+msgid "such as Lifetime, Yearly, Monthly, or a Templates pack, each sold by its own WooCommerce product."
+msgstr ""
+
+msgid "Built in:"
+msgstr ""
+
+msgid "every plugin already has a \"free\" plan (its free sign-up) and a \"paid\" plan (its WooCommerce product id and Paid updates end), both with updates only. Add a plan with slug free or paid to change one."
+msgstr ""
+
+msgid "Add a plan:"
+msgstr ""
+
+msgid "open \"Add a plan\" at the end, pick the plugin, fill it in and save. A new plugin must be saved before it can get plans."
+msgstr ""
+
+msgid "Remove a plan:"
+msgstr ""
+
+msgid "clear its Plan slug and save."
+msgstr ""
+
+msgid "Prices are set here:"
+msgstr ""
+
+msgid "give a plan a Price and saving puts it on its WooCommerce product (a plan without one gets a draft product). Price changes made in WooCommerce are put back. Leave Price empty to set it in WooCommerce instead."
+msgstr ""
+
+msgid "Renewals:"
+msgstr ""
+
+msgid "buying a dated plan again within 30 days of its end, or after it ended, renews the same key from its end date."
+msgstr ""
+
+msgid "Changes reach every license on the plan:"
+msgstr ""
+
+msgid "change what a plan includes and all its licenses change. One license can get its own list on its license screen."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "%s plans"
+msgstr ""
+
+msgid "New plan"
+msgstr ""
+
+msgid "The product this plan belongs to."
+msgstr ""
+
+msgid "Plan slug"
+msgstr ""
+
+msgid "Short id such as lifetime, yearly, monthly or templates: lower case letters, digits, - or _. Sent to the plugin as \"plan\". Clear it to remove the plan."
+msgstr ""
+
+msgid "What customers see on My licenses and in emails."
+msgstr ""
+
+msgid "The WooCommerce product that sells this plan. Each plan needs its own product. 0 with a price below: one is made for you."
+msgstr ""
+
+#. translators: %s: currency code
+msgid "What this plan costs, such as 49 or 9.99, billed each term for a subscription product. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead."
+msgstr ""
+
+msgid "Term"
+msgstr ""
+
+msgid "How long its updates last: empty for lifetime, a length of time from the order (+1 year, +1 month), or a date."
+msgstr ""
+
+msgid "Sites a license on this plan can be active on at a time. 0 = no limit."
+msgstr ""
+
+msgid "Includes"
+msgstr ""
+
+msgid "What a license on this plan unlocks. Updates are the new versions; templates and add-ons are content the plugin can unlock; support tells the plugin the customer may ask for help."
+msgstr ""
+
+msgid "+ Add a plan"
+msgstr ""
+
+msgid "Open to add a kind of license to a plugin, then click Save Changes."
+msgstr ""
+
+msgid "Lifetime"
+msgstr ""
+
+#. translators: %s: term
+#, php-format
+msgid "Term %s"
+msgstr ""
+
+#. translators: %s: term
+msgid "Any number of sites"
+msgstr ""
+
+#. translators: %d: number of sites
+msgid "Includes nothing"
+msgstr ""
+
+msgid "Save a product first."
+msgstr ""
+
+msgid "Sorry, you are not allowed to do that."
+msgstr ""
+
+msgid "Too many requests. Try again in a few minutes."
+msgstr ""
+
+msgid "License key not found."
+msgstr ""
+
+msgid "This key belongs to a different email address."
+msgstr ""
+
+msgid "This key is for a different plugin."
+msgstr ""
+
+msgid "License has been revoked."
+msgstr ""
+
+msgid "License has expired."
+msgstr ""
+
+msgid "This license is active on another site. Deactivate it there first, or free it under My licenses."
+msgstr ""
+
+msgid "No domain given."
+msgstr ""
+
+msgid "This license has moved too often today. Try again tomorrow, or free a site under My licenses."
+msgstr ""
+
+msgid "This download link has expired. Check for updates again in WordPress."
+msgstr ""
+
+msgid "Updates for this plugin are not downloaded from this server. Check for updates again in WordPress."
+msgstr ""
+
+msgid "Too many requests. Try again later."
+msgstr ""
+
+msgid "This plugin is not sold here."
+msgstr ""
+
+msgid "Free licenses are not offered for this plugin right now."
+msgstr ""
+
+msgid "Please enter a valid email address."
+msgstr ""
+
+msgid "This site already has a free license for this plugin under another email address. Use that license, or free this site under My licenses first."
+msgstr ""
+
+msgid "This license cannot be bought from the plugin. Use the store's page instead."
+msgstr ""
+
+#. translators: 1: product name, 2: site address
+#, php-format
+msgid "Someone asked for a free %1$s license for %2$s with this email address."
+msgstr ""
+
+msgid "To confirm it is you, open this link and click Confirm:"
+msgstr ""
+
+msgid "The license then turns on by itself in the plugin. The link works for 24 hours."
+msgstr ""
+
+msgid "If you did not ask for this, ignore this email: nothing happens without the link."
+msgstr ""
+
+#. translators: 1: product name, 2: store name
+#, php-format
+msgid "Confirm your email for your %1$s license from %2$s"
+msgstr ""
+
+msgid "This request has run out. Click Get license again."
+msgstr ""
+
+msgid "This link has run out"
+msgstr ""
+
+msgid "Links last 24 hours. Click Get license in the plugin again to get a new one."
+msgstr ""
+
+#. translators: 1: product name, 2: site address, 3: email address
+#, php-format
+msgid "Confirm your free %1$s license for %2$s, sent to %3$s."
+msgstr ""
+
+msgid "Confirm"
+msgstr ""
+
+msgid "Confirm your email"
+msgstr ""
+
+msgid "No license was made"
+msgstr ""
+
+msgid "Back to your site"
+msgstr ""
+
+msgid "Email confirmed"
+msgstr ""
+
+#. translators: 1: product name, 2: site address
+#, php-format
+msgid "Your free %1$s license turns on by itself on %2$s in a few seconds. Your key is also on its way by email."
+msgstr ""
+
+msgid "This site already has a free license for this plugin under another email address."
+msgstr ""
+
+msgid "Something went wrong. Please try again later."
+msgstr ""
+
+msgid "Get a free license"
+msgstr ""
+
+msgid "Pick a plugin. One email, one key."
+msgstr ""
+
+msgid "We could not find that plugin."
+msgstr ""
+
+msgid "No free licenses are offered just now."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Free %s license"
+msgstr ""
+
+#. translators: %s: product id
+#, php-format
+msgid "Cielo License Server: no product has the ID \"%s\". Use a Product ID from Licenses > Settings > Products, such as [cielo_license_signup product=\"acme-widgets\"], or leave product out to make this the shared sign-up page."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Get your free %s license"
+msgstr ""
+
+#. translators: %s: product name
+msgid "One email, one key. Updates start right away."
+msgstr ""
+
+msgid "Check your email."
+msgstr ""
+
+msgid "Your license key is on its way."
+msgstr ""
+
+msgid "Too many sign-ups from here just now. Please try again in an hour."
+msgstr ""
+
+#. translators: 1: product name, 2: date
+#, php-format
+msgid "Free %1$s licenses open on %2$s."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Free %s licenses are no longer offered."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Buy a %s license"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Email me a free %s license"
+msgstr ""
+
+#. translators: %s: when updates end
+#, php-format
+msgid "No account needed: the key comes by email. %s."
+msgstr ""
+
+#. translators: %s: store name
+#, php-format
+msgid "Send me news and offers from %s by email. You can stop them at any time."
+msgstr ""
+
+msgid "Sign in to see your licenses."
+msgstr ""
+
+msgid "Forgot or never chose a password?"
+msgstr ""
+
+msgid "Getting updates"
+msgstr ""
+
+msgid "Site in use"
+msgid_plural "Sites in use"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: the customer's first or display name
+#, php-format
+msgid "Hi %s. Your keys, updates and the sites that use them, all in one place."
+msgstr ""
+
+msgid "Site freed. You can now activate this license on another site."
+msgstr ""
+
+msgid "License email sent."
+msgstr ""
+
+msgid "You have no licenses yet."
+msgstr ""
+
+msgid "All plugins"
+msgstr ""
+
+#. translators: %s: plan name
+#, php-format
+msgid "%s plan"
+msgstr ""
+
+#. translators: 1: sites in use, 2: sites allowed
+#, php-format
+msgid "Active on %1$d of %2$d sites"
+msgstr ""
+
+msgid "Not active on any site"
+msgstr ""
+
+msgid "Free this site"
+msgstr ""
+
+msgid "Moving a site? Deactivate the license in the plugin's settings, or free the old site here, then activate it on the new site."
+msgstr ""
+
+msgid "Turned off"
+msgstr ""
+
+msgid "Ends soon"
+msgstr ""
+
+msgid "This is not your license."
+msgstr ""
+
+msgid "Help"
+msgstr ""
+
+msgid "(opens the help guide in a new tab)"
+msgstr ""
+
+msgid "Give out licenses"
+msgstr ""
+
+msgid "Free sign-up, the Get license button, WooCommerce orders and licenses made by hand."
+msgstr ""
+
+msgid "Make a license by hand"
+msgstr ""
+
+msgid "Every field on the license screen: owner, plan, updates through, sites at a time, status."
+msgstr ""
+
+msgid "Day to day"
+msgstr ""
+
+msgid "Moves to a new domain, lost keys, changed emails, renewals, refunds and abuse."
+msgstr ""
+
+msgid "Copies, staging sites and moves"
+msgstr ""
+
+msgid "Which sites count toward a license and how a site moves."
+msgstr ""
+
+msgid "One card per plugin. What each field does, with common set-ups."
+msgstr ""
+
+msgid "Fill in a product and its plans from the plugin's cielo-license.json."
+msgstr ""
+
+msgid "Where updates come from"
+msgstr ""
+
+msgid "GitHub releases, another host or this server, and who gets betas."
+msgstr ""
+
+msgid "What a plugin does before it has a license: update, see new versions, work fully."
+msgstr ""
+
+msgid "Several license types per plugin: lifetime, yearly, monthly, templates, support."
+msgstr ""
+
+msgid "Announce the last day of support with a year's notice."
+msgstr ""
+
+msgid "Sites that get a product in full without a license."
+msgstr ""
+
+msgid "Store and Client plugins"
+msgstr ""
+
+msgid "Store name, pages, terms, the License API address, signing key and proxies."
+msgstr ""
+
+msgid "How sites are counted, with and without a license, and what the system report holds."
+msgstr ""
+
+msgid "Common customer requests and what to do."
+msgstr ""
+
+msgid "Set up your store"
+msgstr ""
+
+msgid "Install, pages, store settings and the signing key, step by step."
+msgstr ""
+
+msgid "Give the license API its own address"
+msgstr ""
+
+msgid "A subdomain such as licenses.example.com: DNS, the web host and HTTPS."
+msgstr ""
+
+msgid "Troubleshooting"
+msgstr ""
+
+msgid "What each status and error means and how to fix it."
+msgstr ""
+
+msgid "Add licensing to your plugin"
+msgstr ""
+
+msgid "The SDK in two lines, or the drop-in client step by step."
+msgstr ""
+
+msgid "Client rules"
+msgstr ""
+
+msgid "What every client plugin must do."
+msgstr ""
+
+msgid "Publish releases"
+msgstr ""
+
+msgid "Releases that sites can update to."
+msgstr ""
+
+msgid "The help guide explains every screen and field in detail. These sections fit this screen:"
+msgstr ""
+
+msgid "More help"
+msgstr ""
+
+msgid "The whole guide"
+msgstr ""
+
+msgid "GitHub could not be reached. Try again in a minute."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "No %s found. If the repo is private, save a GitHub token (with read access to its contents) under Client plugins below, then try again."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "No %s found in that repo, or the saved GitHub token can't read it."
+msgstr ""
+
+#. translators: %d: HTTP status
+#, php-format
+msgid "GitHub refused the request (HTTP %d). A GitHub token under Client plugins below may help."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "%s is not valid JSON."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "%s needs a \"slug\": the plugin slug its licenses are for."
+msgstr ""
+
+msgid "Paste a GitHub repo link, such as https://github.com/owner/plugin, or owner/plugin."
+msgstr ""
+
+msgid "Add licensing to a plugin"
+msgstr ""
+
+msgid "Integrate"
+msgstr ""
+
+#. translators: %s: link to Settings
+#, php-format
+msgid "Add a product first under <a href=\"%s\">Licenses &gt; Settings</a>."
+msgstr ""
+
+msgid "Plugin:"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "This server has no signing key (PHP's sodium extension is missing), so plugins could not check its answers. Fix that first."
+msgstr ""
+
+msgid "1. Download two things"
+msgstr ""
+
+msgid "The SDK (cielo-license folder, zip)"
+msgstr ""
+
+msgid "The SDK files are missing from this copy of the server plugin."
+msgstr ""
+
+msgid "cielo-license.json"
+msgstr ""
+
+msgid "Unzip the SDK into your plugin's folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store's License API address, its fallback, the public key and the product's settings; the \"client\" part is what the plugin reads, the rest lets Settings > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key."
+msgstr ""
+
+msgid "See cielo-license.json"
+msgstr ""
+
+msgid "2. Add two lines to the main plugin file"
+msgstr ""
+
+#. translators: %s: example header line
+#, php-format
+msgid "Also add %s to the plugin header, so WordPress.org never offers another plugin with the same folder name as an update."
+msgstr ""
+
+#. translators: %s: example header line
+msgid "That gives the plugin an \"Add license\" link on the Plugins screen (a License page with Get license, Activate and Deactivate), and updates through Dashboard > Updates as this store decides. The plugin keeps working without a license."
+msgstr ""
+
+msgid "3. Free the license when the plugin is deleted"
+msgstr ""
+
+msgid "In uninstall.php:"
+msgstr ""
+
+msgid "4. Say what it sends"
+msgstr ""
+
+msgid "Paste under \"External services\" in readme.txt:"
+msgstr ""
+
+msgid "Optional"
+msgstr ""
+
+#. translators: %s: code
+#, php-format
+msgid "Unlock what a plan includes: %s (true only while a valid license that includes it is active here)."
+msgstr ""
+
+#. translators: 1: code, 2: code
+#, php-format
+msgid "Show the License box on your own settings page: %1$s, and register with %2$s to drop the SDK's own page."
+msgstr ""
+
+#. translators: 1: code, 2: code
+msgid "Call cielo_license() from plugins_loaded at priority 2 or later, or any hook after it (init, admin_init)."
+msgstr ""
+
+msgid "Several of your plugins can ship the SDK: nothing to rename, the newest copy is loaded once."
+msgstr ""
+
+#. translators: 1: store name, 2: host name
+#, php-format
+msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain, the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent."
+msgstr ""
+
+msgid "Update downloads come from GitHub (api.github.com, github.com), which receives only an ordinary download request."
+msgstr ""
+
+#. translators: %s: host name
+#, php-format
+msgid "Update downloads come from %s, which receives only an ordinary download request."
+msgstr ""
+
+#. translators: %s: address of the license terms or the store
+#, php-format
+msgid "Terms and privacy: %s"
+msgstr ""
+
+msgid "Unknown product."
+msgstr ""
+
+msgid "The SDK zip can't be made here."
+msgstr ""
+
+#. translators: 1: price, 2: product name, 3: plan name
+#, php-format
+msgid "The price, %1$s, is set on the license server for %2$s, plan %3$s. A price typed here is replaced with it when you save."
+msgstr ""
+
+msgid "Change it in Licenses > Settings"
+msgstr ""
+
+msgid "Set on Licenses > Settings"
+msgstr ""
+
+msgid "WooCommerce is not running, so the plan prices are kept here and put on WooCommerce products the next time you save these settings with WooCommerce on."
+msgstr ""
+
+#. translators: %s: plan
+#, php-format
+msgid "Could not make a WooCommerce product for %s."
+msgstr ""
+
+#. translators: 1: plan, 2: product id, 3: price
+#, php-format
+msgid "Made WooCommerce product #%2$d for %1$s at %3$s, as a draft: publish it in WooCommerce when you want to sell it."
+msgstr ""
+
+#. translators: 1: plan, 2: product id
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d was not found, so its price was not set. Fix the product id, or set it to 0 to have a new product made."
+msgstr ""
+
+#. translators: 1: plan, 2: product id
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d has variations, which each have their own price. Link the plan to a simple product, or clear the plan's price and set it in WooCommerce."
+msgstr ""
+
+#. translators: 1: plan, 2: product id, 3: price
+#, php-format
+msgid "%1$s: WooCommerce product #%2$d now costs %3$s."
+msgstr ""
+
+msgid "Last check per site"
+msgstr ""
+
+msgid "System reports"
+msgstr ""
+
+msgid "When"
+msgstr ""
+
+msgid "Report"
+msgstr ""
+
+msgid "News by email"
+msgstr ""
+
+msgid "Agreed to"
+msgstr ""
+
+#. translators: %d: license id
+#, php-format
+msgid "Erased license #%d"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %d days after a site's last check. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data."
+msgstr ""
+
+msgid "Paid licenses (default)"
+msgstr ""
+
+msgid "Every license with an end date, free ones too"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+#. translators: 1: plugin name, 2: date, 3: days
+#, php-format
+msgid "Your %1$s license gets updates through %2$s, %3$d day from now."
+msgid_plural "Your %1$s license gets updates through %2$s, %3$d days from now."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "The plugin keeps working after that day; only updates stop."
+msgstr ""
+
+#. translators: %s: renew address
+#, php-format
+msgid "To keep getting updates, renew here (your key stays the same): %s"
+msgstr ""
+
+msgid "If it renews automatically, there is nothing to do."
+msgstr ""
+
+#. translators: %s: last characters of the key
+#, php-format
+msgid "Key ending in: %s"
+msgstr ""
+
+#. translators: %s: My licenses address
+#, php-format
+msgid "Your licenses: %s"
+msgstr ""
+
+#. translators: 1: plugin name, 2: store name
+#, php-format
+msgid "Your %1$s license from %2$s: updates end soon"
+msgstr ""
+
+msgid "Cielo License Server needs a license on this site to make new licenses (sign-ups, Get license, WooCommerce orders, Add license). Licenses it already made keep working."
+msgstr ""
+
+msgid "Add a license"
+msgstr ""
+
+msgid "Set up the license server"
+msgstr ""
+
+msgid "Setup"
+msgstr ""
+
+msgid "Add your plugins"
+msgstr ""
+
+#. translators: %s: link to Settings
+#, php-format
+msgid "One row per plugin under <a href=\"%s\">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %s."
+msgstr ""
+
+msgid "none"
+msgstr ""
+
+msgid "Set up plans (license types)"
+msgstr ""
+
+msgid "Each plugin has a \"free\" plan (its free sign-up) and a \"paid\" plan (its WooCommerce product), with updates only. Add rows under Settings &gt; Plans for lifetime, yearly, template or add-on licenses. To give free licenses templates too, add a row with plan slug <code>free</code>, term blank and includes <code>updates, templates</code>."
+msgstr ""
+
+msgid "Make the sign-up and My licenses pages"
+msgstr ""
+
+#. translators: 1: sign-up page state, 2: My licenses page state
+#, php-format
+msgid "A page with <code>[cielo_license_signup product=\"slug\"]</code> (now: %1$s), and a page with <code>[cielo_my_licenses]</code> whose address is saved in Settings (now: %2$s)."
+msgstr ""
+
+msgid "missing"
+msgstr ""
+
+msgid "Make sure this site sends email"
+msgstr ""
+
+msgid "Keys and password links go by email. Use an SMTP plugin, then send yourself a test below and check it arrived (and not in spam)."
+msgstr ""
+
+#. translators: %s: current address
+#, php-format
+msgid "Optional but recommended. Add a DNS CNAME record such as <code>licenses</code> pointing at the domain of this site (host name only, no path), add <code>licenses.example.com</code> to this site on your host (cPanel: Domains &gt; Create a New Domain with Share document root; otherwise a domain alias) so it does not answer 404, make sure it has HTTPS, then enter <code>https://licenses.example.com/wp-json/cielo-licenses/v1/</code> as License API address in Settings, then press Check the address below. Now: <code>%s</code>."
+msgstr ""
+
+msgid "Build the public key into each client plugin"
+msgstr ""
+
+msgid "Copy the public key below into each plugin that uses this server, with the License API address. Plugins then refuse any answer or update that did not come from this server."
+msgstr ""
+
+msgid "Back up the signing key and keep it out of the database"
+msgstr ""
+
+msgid "Behind Cloudflare? Set the visitor address and add a rate limiting rule"
+msgstr ""
+
+#. translators: %s: link to the rule steps
+#, php-format
+msgid "Choose CF-Connecting-IP under Settings &gt; Visitor address from, then add the rule described at the <a href=\"%s\">bottom of Settings</a>. Not behind a proxy? Nothing to do."
+msgstr ""
+
+msgid "Older client plugins"
+msgstr ""
+
+msgid "If plugins built for version 1.0 use this server, pick their product under Settings &gt; Product for older clients, so other products' keys are refused."
+msgstr ""
+
+msgid "Terms and privacy"
+msgstr ""
+
+#. translators: %s: link to Settings > Privacy
+#, php-format
+msgid "Have the License terms in Settings checked before launch, and add the suggested text to your <a href=\"%s\">privacy policy</a> (license emails, accounts for paid orders, domains, check-ins, news consent)."
+msgstr ""
+
+msgid "Test from a scratch site, then release the client plugins"
+msgstr ""
+
+msgid "Sign up, get the key, activate, free the site on My licenses, activate again, check for an update. Only then release client plugins with licensing: a plugin with license checks but no working server cannot update."
+msgstr ""
+
+msgid "Anyone with the key can sign answers and point every client plugin at an update, and a database backup or leak would carry it. Download the key backup below, keep it in a password manager, and add its <code>define( 'CLS_SIGNING_SECRET', … );</code> line to wp-config.php. Then press Remove the copy in the database below."
+msgstr ""
+
+msgid "CLS_SIGNING_SECRET in wp-config.php is not a valid key, so answers are not signed and client plugins refuse them. Paste the line from the key backup again."
+msgstr ""
+
+#. translators: 1: key id of the constant, 2: key id of the database copy
+#, php-format
+msgid "CLS_SIGNING_SECRET in wp-config.php (key id %1$s) is not the key this store used before (key id %2$s). Answers are signed with the new key, which client plugins built with the old one refuse. Put back the line from the key backup, unless every client plugin already carries the new key."
+msgstr ""
+
+msgid "The key is in wp-config.php and is the same as the copy in the database. Press Remove the copy in the database below, so database backups no longer hold it."
+msgstr ""
+
+msgid "The key is kept in wp-config.php (CLS_SIGNING_SECRET) and nowhere in the database. Keep the key backup in a password manager: if it is lost, every client plugin needs an update with a new public key."
+msgstr ""
+
+msgid "Cielo License Server:"
+msgstr ""
+
+msgid "Open Setup"
+msgstr ""
+
+msgid "License server signing key"
+msgstr ""
+
+msgid "The license server's signing key is kept in the database"
+msgstr ""
+
+msgid "The license server's signing key in wp-config.php needs attention"
+msgstr ""
+
+msgid "The license server's signing key is kept outside the database"
+msgstr ""
+
+msgid "The license server's signing key still has a copy in the database"
+msgstr ""
+
+msgid "Security"
+msgstr ""
+
+msgid "Open Licenses > Setup"
+msgstr ""
+
+msgid "The License API address answers with this server's public key."
+msgstr ""
+
+msgid "The License API address did not answer with this server's public key. Check the DNS and the web server's site alias, and that the address ends in /wp-json/cielo-licenses/v1/."
+msgstr ""
+
+msgid "Test email sent to your address. Check that it arrived."
+msgstr ""
+
+msgid "The copy of the signing key in the database is removed. The key now lives only in wp-config.php and your key backup."
+msgstr ""
+
+msgid "The database copy was kept: tick the box, and make sure CLS_SIGNING_SECRET in wp-config.php holds the same key."
+msgstr ""
+
+#. translators: 1: steps done, 2: steps that can be checked
+#, php-format
+msgid "%1$d of %2$d steps done. Steps marked \"check\" are for you to confirm."
+msgstr ""
+
+msgid "done"
+msgstr ""
+
+msgid "check"
+msgstr ""
+
+msgid "to do"
+msgstr ""
+
+msgid "Public key for client plugins"
+msgstr ""
+
+#. translators: 1: key id, 2: License API address
+#, php-format
+msgid "Key id %1$s. License API address: %2$s"
+msgstr ""
+
+msgid "Checks and backups"
+msgstr ""
+
+msgid "Help: Troubleshooting"
+msgstr ""
+
+msgid "Check the address"
+msgstr ""
+
+msgid "Send me a test email"
+msgstr ""
+
+msgid "Download the signing key backup"
+msgstr ""
+
+msgid "Download a backup of all licenses"
+msgstr ""
+
+msgid "I keep the key backup somewhere safe, outside this site."
+msgstr ""
+
+msgid "Remove the copy in the database"
+msgstr ""
+
+msgid "The signing key is set in wp-config.php (CLS_SIGNING_SECRET)."
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Signing key last downloaded on %s."
+msgstr ""
+
+msgid "The signing key has not been backed up yet."
+msgstr ""
+
+msgid "The key backup is a secret: anyone with it can sign answers as this server. The licenses backup (JSON) holds every license, its sites and history, and these settings, without the signing key; it is personal data, so store it safely. Full database backups are still needed (your host or a backup plugin)."
+msgstr ""
+
+msgid "There is no signing key to back up."
+msgstr ""
+
+#. translators: %s: store name
+#, php-format
+msgid "Test email from %s"
+msgstr ""
+
+#. translators: %s: store name
+msgid "This site can send email. License keys and password links will reach your customers the same way."
+msgstr ""
+
+msgid "Green and brass"
+msgstr ""
+
+msgid "Ocean"
+msgstr ""
+
+msgid "Violet"
+msgstr ""
+
+msgid "Sunset"
+msgstr ""
+
+msgid "Forest"
+msgstr ""
+
+msgid "Graphite"
+msgstr ""
+
+msgid "the site logo"
+msgstr ""
+
+msgid "the theme's colors"
+msgstr ""
+
+msgid "No logo or theme colors found, so the plugin's own green and brass"
+msgstr ""
+
+#. translators: %s: where the colors came from, such as "the site logo and the theme's colors"
+#, php-format
+msgid "From %s"
+msgstr ""
+
+#. translators: %s: where the colors came from, such as "the site logo and the theme's colors"
+msgid " and "
+msgstr ""
+
+#. translators: 1: email, 2: order number
+#, php-format
+msgid "%1$s (order #%2$s)"
+msgstr ""
+
+msgid "No license was made: Cielo License Server needs its own license on this store first."
+msgstr ""
+
+#. translators: %s: license keys
+#, php-format
+msgid "Licenses taken back: %s"
+msgstr ""
+
+msgid "License keys:"
+msgstr ""
+
+msgid "License key:"
+msgstr ""
+
+#. translators: %s: link to the My licenses page
+#, php-format
+msgid "Activate it in the plugin's settings with your order email. Manage it under <a href=\"%s\">My licenses</a>."
+msgstr ""
+
+msgid "GitHub releases"
+msgstr ""
+
+msgid "Another host (latest.json)"
+msgstr ""
+
+msgid "This server"
+msgstr ""
+
+msgid "Can update"
+msgstr ""
+
+msgid "See new versions"
+msgstr ""
+
+msgid "Nothing"
+msgstr ""
+
+msgid "Work fully"
+msgstr ""
+
+msgid "Need a license"
+msgstr ""
+
+msgid "No one"
+msgstr ""
+
+msgid "Sites running a beta"
+msgstr ""
+
+msgid "Every site"
+msgstr ""
+
+msgid "Templates and content"
+msgstr ""
+
+msgid "Add-ons"
+msgstr ""
+
+msgid "Support"
+msgstr ""
+
+#. translators: 1: store name, 2: product name, 3: date
+#, php-format
+msgid "%1$s will stop support and updates for %2$s after %3$s. The plugin keeps working on your site."
+msgstr ""
+
+#. translators: 1: product name, 2: store name
+#, php-format
+msgid "Notice: %2$s will stop updates for %1$s"
+msgstr ""
+
+#. translators: %s: license key
+#, php-format
+msgid "Your license key: %s"
+msgstr ""
+
+msgid "This staging copy's 14 days have ended. Move the license here, or use a key of its own."
+msgstr ""
+
+#. translators: %d: number of staging copies
+#, php-format
+msgid "This license already has %d staging copies running. Wait for one to end, or deactivate it there."
+msgstr ""
+
+#. translators: %s: store name
+#, php-format
+msgid "\"Lifetime updates\" means updates for as long as %1$s offers them for that plugin. %1$s may stop support or updates for a plugin at its sole discretion, after giving license holders at least one year's notice by email and on their My licenses page. The plugin keeps working on your site either way."
+msgstr ""
+
+msgid "Updates for life"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Updates through %s"
+msgstr ""
+
+#. translators: 1: email, 2: product name
+#, php-format
+msgid "%1$s (free %2$s)"
+msgstr ""
+
+#. translators: 1: product name, 2: store name
+#, php-format
+msgid "Your %1$s license key from %2$s"
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Here is your license for %s."
+msgstr ""
+
+#. translators: %s: license key
+#, php-format
+msgid "License key: %s"
+msgstr ""
+
+#. translators: %s: email address
+#, php-format
+msgid "License email: %s"
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "To activate it, open %s's settings page in WordPress, enter this email and key, and click Activate. A license works on one site at a time."
+msgstr ""
+
+#. translators: %s: address of the My licenses page
+#, php-format
+msgid "See your licenses, or free one from a site you no longer use: %s"
+msgstr ""
+
+msgid "To use it on another site, click Deactivate in the plugin on the old site first. If the old site is gone, choose to move the license when you activate it on the new one."
+msgstr ""

@@ -22,6 +22,9 @@ require_once __DIR__ . '/class-cielo-license-client.php';
 // on the same site (so it waits for the store's plugin to load). The first address
 // is dead, so every call uses the fallback.
 function acme_license_start() {
+	if ( ! class_exists( 'CLS_Signing' ) ) {
+		return; // The store's plugin is off (extras_test turns it off and on again).
+	}
 	$GLOBALS['acme_license'] = new Acme_License_Client(
 		array(
 			'servers'     => array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/', 'http://localhost:8098/wp-json/cielo-licenses/v1/' ),

@@ -11,6 +11,7 @@
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       cielo-license-server
+ * Domain Path:       /languages
  * Update URI:        https://cielocloud.org/cielo-license-server
  *
  * @package Cielo_License_Server
@@ -66,11 +67,34 @@ if ( is_readable( __DIR__ . '/sdk/cielo-license.php' ) ) {
 	cielo_license_register( __FILE__, array( 'license_page' => ! CLS_Self_License::is_free_domain() ) );
 }
 
+// Translations: languages/cielo-license-server-<locale>.mo in this plugin, or in
+// wp-content/languages/plugins/ (WordPress looks there first). The template is
+// languages/cielo-license-server.pot, kept current by bin/make-pot.sh.
+add_action(
+	'init',
+	function () {
+		load_plugin_textdomain( 'cielo-license-server', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+	},
+	1
+);
+
 register_activation_hook(
 	__FILE__,
 	function () {
 		CLS_Admin::register_post_type();
 		cls_upgrade();
 		flush_rewrite_rules();
+	}
+);
+
+// Deactivated: stop the recurring background jobs. They are scheduled again on the
+// first page load after the plugin is turned back on. One-off jobs (license end
+// notices) are left to run if the plugin comes back in time. Licenses, settings
+// and tables are kept; nothing is deleted.
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		wp_clear_scheduled_hook( 'cls_renewal_reminders' );
+		wp_clear_scheduled_hook( 'cls_refresh_cloudflare_ranges' );
 	}
 );
