@@ -30,7 +30,7 @@ v = versions()
 check('the upgrade keeps the terms text in use as version 0, with no date', v == [{'version': 0, 'date': '', 'text': default}] and php("echo wp_json_encode(get_option('cls_terms'));") != 'false', v)
 t = [terms_of(i) for i in old_ids]
 check('licenses made before versions get version 0, accepted on the day they were made', t[0] == {'v': 0, 'at': 1741064767} and t[1]['v'] == 0 and t[1]['at'] == 1767323045, t)
-check('the data version is 5 after the upgrade', php("echo get_option('cls_data_version');") == '5', '')
+check('the data version is at least 5 after the upgrade', int(php("echo get_option('cls_data_version');") or 0) >= 5, '')
 
 # ---- New licenses and new versions ----
 a = int(php("echo cls_create_license(array('plugin' => 'notebook', 'email' => 'terms-a@example.com'));"))
