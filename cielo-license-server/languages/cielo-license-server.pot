@@ -194,6 +194,12 @@ msgstr ""
 msgid "Activations and freed sites, newest first. No IP addresses are kept."
 msgstr ""
 
+msgid "Changes by administrators"
+msgstr ""
+
+msgid "Full audit log for this license"
+msgstr ""
+
 msgid "Email the key to the owner when I update"
 msgstr ""
 
@@ -1043,6 +1049,110 @@ msgstr ""
 msgid "Updates for this plugin are not downloaded from this server. Check for updates again in WordPress."
 msgstr ""
 
+msgid "Settings saved"
+msgstr ""
+
+msgid "Signing key backup downloaded"
+msgstr ""
+
+msgid "Licenses backup downloaded"
+msgstr ""
+
+msgid "Database copy of the signing key removed"
+msgstr ""
+
+msgid "Next signing key prepared"
+msgstr ""
+
+msgid "Switched to the next signing key"
+msgstr ""
+
+msgid "Switched back to the previous signing key"
+msgstr ""
+
+msgid "Next signing key forgotten"
+msgstr ""
+
+msgid "Next signing key backup downloaded"
+msgstr ""
+
+msgid "Licenses backup checked for a restore"
+msgstr ""
+
+msgid "Licenses restored from a backup"
+msgstr ""
+
+msgid "License API address checked"
+msgstr ""
+
+msgid "Test email sent"
+msgstr ""
+
+msgid "Product set up from GitHub"
+msgstr ""
+
+msgid "Integrate file downloaded"
+msgstr ""
+
+msgid "Made by hand"
+msgstr ""
+
+msgid "Edited"
+msgstr ""
+
+msgid "Key emailed to the owner"
+msgstr ""
+
+msgid "Moved to the trash"
+msgstr ""
+
+msgid "Taken out of the trash"
+msgstr ""
+
+msgid "Deleted"
+msgstr ""
+
+msgid "Restored from a backup"
+msgstr ""
+
+msgid "Changes made by the store"
+msgstr ""
+
+msgid "When"
+msgstr ""
+
+msgid "What"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Audit log"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "What administrators did to licenses and the store, and who, for the last %d days. No IP addresses are kept."
+msgstr ""
+
+#. translators: %d: license id
+#, php-format
+msgid "Open license #%d"
+msgstr ""
+
+#. translators: %d: license id
+msgid "Show all"
+msgstr ""
+
+msgid "Who"
+msgstr ""
+
+msgid "Nothing yet."
+msgstr ""
+
+msgid "Older"
+msgstr ""
+
 msgid "Too many requests. Try again later."
 msgstr ""
 
@@ -1543,9 +1653,6 @@ msgid "Last check per site"
 msgstr ""
 
 msgid "System reports"
-msgstr ""
-
-msgid "When"
 msgstr ""
 
 msgid "Report"

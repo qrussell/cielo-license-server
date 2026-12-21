@@ -497,6 +497,10 @@ Licenses > Setup > **Download a backup of all licenses** saves every license (al
 
 **Restore licenses** (same page) reads such a file. First it shows what would happen, and nothing changes yet: how many licenses are **new** (their key is not on this site), **already here and the same**, **already here but different** (named, so you can look at them), and **unreadable**. **Restore** then adds only the new ones, with their keys, sites and dates as they were, owners found again by email, and a "restored" entry in each log. A license that is already here is never changed, so restoring the same file twice is safe. A file that was edited or cut short (checksum mismatch) is refused. Settings are shown in the file but not restored. If the backup came from a server with another signing key, Setup says so: restore that key too (`CLS_SIGNING_SECRET`), or plugins will refuse this server's answers.
 
+### Audit log
+
+Licenses > **Audit log** lists what administrators did and who did it, newest first, for a year: licenses made by hand, edits (each changed field, before and after, such as a status or freed sites), keys emailed, trash and delete, restores from a backup, and store actions such as downloading the key or licenses backup, changing the signing key and saving settings. Each license screen shows its own entries under **Changes by administrators**. Sign-ups, orders and plugin activations are not admin changes; they are in the license's history. No IP addresses are kept. The privacy tools include the entries about a person's licenses, and erasing removes what changed but keeps who did what and when.
+
 ## 9. Test before you ship
 
 - **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.

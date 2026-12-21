@@ -40,6 +40,7 @@ require_once __DIR__ . '/includes/class-reminders.php';
 require_once __DIR__ . '/includes/class-self-license.php';
 require_once __DIR__ . '/includes/class-help.php';
 require_once __DIR__ . '/includes/class-restore.php';
+require_once __DIR__ . '/includes/class-audit.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -56,6 +57,7 @@ CLS_Reminders::init();
 CLS_Self_License::init();
 CLS_Help::init();
 CLS_Restore::init();
+CLS_Audit::init();
 CLS_Prices::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
@@ -98,5 +100,6 @@ register_deactivation_hook(
 	function () {
 		wp_clear_scheduled_hook( 'cls_renewal_reminders' );
 		wp_clear_scheduled_hook( 'cls_refresh_cloudflare_ranges' );
+		wp_clear_scheduled_hook( 'cls_audit_purge' );
 	}
 );

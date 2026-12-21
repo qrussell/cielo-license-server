@@ -105,6 +105,8 @@ class CLS_Privacy {
 				}
 			}
 		}
+		// What administrators changed on these licenses (the audit log).
+		$items = array_merge( $items, CLS_Audit::export_items( wp_list_pluck( self::licenses_for( $email ), 'id' ) ) );
 		// News consent: on the license since 1.4.2 (free licenses have no account), on the account before.
 		$user      = get_user_by( 'email', $email );
 		$consents  = array();
@@ -146,6 +148,7 @@ class CLS_Privacy {
 			delete_post_meta( $license['id'], '_license_log' );
 			delete_post_meta( $license['id'], '_license_seen' );
 			delete_post_meta( $license['id'], '_license_news_consent' );
+			CLS_Audit::erase_details( array( $license['id'] ) );
 			cls_log( $license['id'], 'erased' );
 			wp_update_post(
 				array(

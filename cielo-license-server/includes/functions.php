@@ -1200,6 +1200,7 @@ PRIMARY KEY  (domain),
 KEY seen (seen)
 ) {$charset};"
 	);
+	dbDelta( CLS_Audit::schema( $charset ) );
 }
 
 /**
@@ -1563,7 +1564,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 5 );
+define( 'CLS_DATA_VERSION', 6 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1610,6 +1611,9 @@ function cls_upgrade() {
 	}
 	if ( $from < 5 ) {
 		cls_terms_upgrade(); // 1.4.3: terms versions.
+	}
+	if ( $from < 6 ) {
+		cls_create_tables(); // 1.4.3: audit log.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }
