@@ -25,12 +25,8 @@ def post(action, body):
 clear_limits()
 # Old behaviour: every hit restarted the window's timer, so hits at 0 s and 2 s of a
 # 3-second window kept the count until 5 s, and a third hit at 4 s was refused.
-first = php("echo cls_rate_limit('sec-window', 2, 3) ? 'y' : 'n';")
-time.sleep(2)
-second = php("echo cls_rate_limit('sec-window', 2, 3) ? 'y' : 'n';")
-full = php("echo cls_rate_limit('sec-window', 2, 3) ? 'y' : 'n';")
-time.sleep(2.2)
-fresh = php("echo cls_rate_limit('sec-window', 2, 3) ? 'y' : 'n';")
+# One PHP process with real pauses, so slow page loads can't shift the timing.
+first, second, full, fresh = php("$h = function () { return cls_rate_limit('sec-window', 2, 3) ? 'y' : 'n'; }; $a = $h(); sleep(2); $b = $h(); $c = $h(); usleep(2200000); $d = $h(); echo \"$a,$b,$c,$d\";").split(',')
 check('a limit allows its hits, then refuses within the window', (first, second, full) == ('y', 'y', 'n'), (first, second, full))
 check('a window ends on time even when hits kept coming, and counting starts again', fresh == 'y', fresh)
 check('checking a limit does not count a hit', php("cls_rate_limit('sec-peek', 1, 60); echo (cls_rate_limited('sec-peek', 1) && cls_rate_limited('sec-peek', 1) && ! cls_rate_limited('sec-other', 1)) ? 'ok' : 'no';") == 'ok', '')
