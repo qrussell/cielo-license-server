@@ -1,4 +1,4 @@
-"""Cielo License Server security checks: rate limits and who can see and change licenses.
+"""Cielo License Server security checks: rate limits, who can see and change licenses, and where the signing key is kept.
 Run after setup-site.sh, like api_test.py."""
 import os, re, subprocess, sys, time, requests
 
@@ -91,11 +91,11 @@ for role in ('subscriber', 'contributor', 'author', 'editor'):
     s.get(SITE + '/wp-admin/post.php', params={'post': LID, 'action': 'trash', '_wpnonce': nonce_for(login, s, 'trash-post_%d' % LID)})
     check('%s: trashing a license with a valid nonce does nothing' % role, php("echo get_post_status(%d);" % LID) == 'publish', '')
     leaked = []
-    for action, field in (('cls_backup_key', 'cls_nonce'), ('cls_backup_licenses', 'cls_nonce'), ('cls_test_email', 'cls_nonce'), ('cls_check_address', 'cls_nonce'), ('cls_settings', 'cls_nonce'), ('cls_import_product', 'cls_import_nonce'), ('cls_integrate_download', '_wpnonce')):
+    for action, field in (('cls_backup_key', 'cls_nonce'), ('cls_backup_licenses', 'cls_nonce'), ('cls_test_email', 'cls_nonce'), ('cls_check_address', 'cls_nonce'), ('cls_settings', 'cls_nonce'), ('cls_import_product', 'cls_import_nonce'), ('cls_integrate_download', '_wpnonce'), ('cls_drop_db_key', 'cls_nonce')):
         r = s.post(ADMIN_POST, data={'action': action, field: nonce_for(login, s, action), 'product': 'notebook', 'what': 'json'}, allow_redirects=False)
         if r.status_code in (200, 302) and ('CLS_SIGNING_SECRET' in r.text or LKEY in r.text or 'cls_done' in r.headers.get('Location', '') or 'updated' in r.headers.get('Location', '') or 'attachment' in r.headers.get('Content-Disposition', '')):
             leaked.append(action)
-    check('%s: store actions (key and license backups, settings, import, Integrate downloads) are refused even with a valid nonce' % role, not leaked, leaked)
+    check('%s: store actions (key and license backups, settings, import, Integrate downloads, removing the key copy) are refused even with a valid nonce' % role, not leaked, leaked)
 
 login, s = 'admin', requests.Session()
 s.post(SITE + '/wp-login.php', data={'log': 'admin', 'pwd': 'admin-pass-123', 'wp-submit': 'Log In', 'testcookie': '1'}, cookies={'wordpress_test_cookie': 'WP Cookie check'})
@@ -109,6 +109,41 @@ check('logged out: the signing key backup is refused', 'CLS_SIGNING_SECRET' not 
 check('administrators keep every license capability', all(can('admin', c, *a) for c, a in (('edit_post', (LID,)), ('delete_post', (LID,)), ('edit_cielo_licenses', ()), ('edit_others_cielo_licenses', ())) ), '')
 check('the cls_license_capability filter can let another role manage licenses', php("add_filter('cls_license_capability', function () { return 'edit_others_posts'; }); $u = get_user_by('login', 'sec_editor'); echo (user_can($u, 'edit_post', %d) && ! user_can($u, 'manage_options')) ? 'ok' : 'no';" % LID) == 'ok', '')
 check('the license capabilities never reach anyone through the post type alone', php("$o = get_post_type_object('cielo_license'); echo ($o->cap->edit_posts === 'edit_cielo_licenses' && $o->cap->delete_others_posts === 'delete_others_cielo_licenses') ? 'ok' : 'no';") == 'ok', '')
+
+# ---- The signing key kept out of the database ----
+admin_s = requests.Session()
+admin_s.post(SITE + '/wp-login.php', data={'log': 'admin', 'pwd': 'admin-pass-123', 'wp-submit': 'Log In', 'testcookie': '1'}, cookies={'wordpress_test_cookie': 'WP Cookie check'})
+def state():
+    return php("$s = CLS_Signing::key_state(); echo $s['constant'] . ',' . ($s['db_copy'] ? 'db' : 'nodb') . ',' . var_export($s['same'], true);")
+def health():
+    return php("echo CLS_Setup::site_health_key()['status'];")
+def setup_page():
+    return admin_s.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-setup').text
+def kid_of_answer():
+    code, r = post('update', dict(domain='kid.example.com', plugin='notebook', version='1.0.0'))
+    return (r.get('signature') or {}).get('kid', '')
+original = php("echo get_option('cls_signing_secret');")
+kid = php("echo CLS_Signing::key_id();")
+check('without the constant the key is in the database, and Setup and Site Health say so', state() == 'unset,db,NULL' and health() == 'recommended' and 'keep it out of the database' in setup_page(), (state(), health()))
+php("update_option('cls_test_secret', get_option('cls_signing_secret'));")
+page = setup_page()
+check('with the same key in wp-config.php, Setup offers to remove the database copy', state() == 'ok,db,true' and 'Remove the copy in the database' in page and 'cls_drop_db_key' in page, state())
+r = admin_s.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_drop_db_key', 'cls_nonce': nonce_for('admin', admin_s, 'cls_drop_db_key')}, allow_redirects=False)
+check('the copy is kept unless the backup box is ticked', 'key_not_dropped' in r.headers.get('Location', '') and state() == 'ok,db,true', r.headers.get('Location'))
+r = admin_s.post(SITE + '/wp-admin/admin-post.php', data={'action': 'cls_drop_db_key', 'cls_confirm': '1', 'cls_nonce': nonce_for('admin', admin_s, 'cls_drop_db_key')}, allow_redirects=False)
+check('with the box ticked, the database copy is removed', 'key_dropped' in r.headers.get('Location', '') and state() == 'ok,nodb,NULL' and php("echo get_option('cls_signing_secret', 'gone');") == 'gone', (r.headers.get('Location'), state()))
+check('answers are still signed with the same key after the copy is removed', kid_of_answer() == kid and php("echo CLS_Signing::key_id();") == kid, kid)
+check('Site Health reports the key as kept outside the database', health() == 'good', health())
+check('the Setup step is done', re.search(r'keep it out of the database</strong> <span class="cls-badge cls-done"', setup_page()) is not None, '')
+php("update_option('cls_signing_secret', '%s'); update_option('cls_test_secret', base64_encode(sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair())));" % original)
+dash = admin_s.get(SITE + '/wp-admin/').text
+check('a different key in wp-config.php is flagged on every admin screen and in Site Health', state() == 'ok,db,false' and 'is not the key this store used before' in dash and health() == 'critical', (state(), health()))
+check('a different key is never removed from the database by the button', php("echo CLS_Signing::drop_database_copy() ? 'dropped' : 'kept';") == 'kept' and php("echo get_option('cls_signing_secret');") == original, '')
+php("update_option('cls_test_secret', 'not-a-key');")
+dash = admin_s.get(SITE + '/wp-admin/').text
+check('a broken key in wp-config.php is flagged too', state() == 'invalid,db,NULL' and 'is not a valid key' in dash and health() == 'critical', (state(), health()))
+php("delete_option('cls_test_secret'); update_option('cls_signing_secret', '%s');" % original)
+check('back to the database key, answers carry the original key id again', kid_of_answer() == kid, '')
 
 ok = sum(1 for _, c in results if c)
 print(f'{ok}/{len(results)} passed')

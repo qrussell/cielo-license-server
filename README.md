@@ -43,7 +43,7 @@ A WordPress plugin that gives out and checks license keys, and delivers updates,
 6. Make sure the site sends email (Setup > Send a test email).
 7. Optional: give the API its own address, such as `licenses.example.com` pointed at the same site, enter `https://licenses.example.com/wp-json/cielo-licenses/v1/` as **License API address**, and press **Check the address** on the Setup page.
 8. Copy the **public key** (Setup page, Copy button) into each client plugin before it ships licensing, or download the product's `cielo-license.json` from Licenses > Integrate, which already holds it.
-9. **Back up the signing key** (Setup > Download the signing key): the file holds a `define( 'CLS_SIGNING_SECRET', ... );` line to keep offline or to paste into wp-config.php. Without it, a restored or moved site makes a new key and every shipped client refuses its answers. **Download all licenses** saves every license, site and setting as JSON (no secret) for a separate backup; keep normal database backups too.
+9. **Back up the signing key** (Setup > Download the signing key): the file holds a `define( 'CLS_SIGNING_SECRET', ... );` line to keep offline or to paste into wp-config.php. Without it, a restored or moved site makes a new key and every shipped client refuses its answers. Then paste that line into wp-config.php and press **Remove the copy in the database** on Setup, so database backups and leaks no longer carry the key. **Download all licenses** saves every license, site and setting as JSON (no secret) for a separate backup; keep normal database backups too.
 10. Under **Client plugins**: Product for older clients (1.0.x clients that send no product); Visitor address from = `CF-Connecting-IP` if the store is behind Cloudflare, else the connection; GitHub token optional. If behind Cloudflare, add the rate limiting rule described on the Setup page. The server contacts `api.cloudflare.com` weekly for Cloudflare's address list only while CF-Connecting-IP is chosen.
 11. Test from a scratch site (sign up, activate, update), then release the client plugins.
 
@@ -53,7 +53,7 @@ Upgrading from 1.0.2 keeps every license: same post type and meta keys, and the 
 
 ```bash
 WC_ZIP=/path/woocommerce.zip tests/setup-site.sh   # throwaway WordPress on localhost:8098 (SQLite, php -S), needs php 8 + git; WC_ZIP optional
-python3 tests/security_test.py # security checks: rate limits (fixed windows, many sites behind one address, key guessing), who can see and change licenses (every role, store actions with valid nonces)
+python3 tests/security_test.py # security checks: rate limits (fixed windows, many sites behind one address, key guessing), who can see and change licenses (every role, store actions with valid nonces), the signing key kept out of the database
 python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free license per site), Setup page and backups, plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)

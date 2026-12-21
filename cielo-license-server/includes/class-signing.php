@@ -60,6 +60,67 @@ class CLS_Signing {
 	}
 
 	/** The public key, base64, or ''. */
+	/** A base64 secret key decoded, or '' when it is not a valid Ed25519 secret key. */
+	private static function decode( $b64 ) {
+		$secret = base64_decode( (string) $b64, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A key, not code.
+		return ( false !== $secret && SODIUM_CRYPTO_SIGN_SECRETKEYBYTES === strlen( $secret ) ) ? $secret : '';
+	}
+
+	/** The key id of a secret key (see key_id()). */
+	private static function id_of( $secret ) {
+		return substr( hash( 'sha256', sodium_crypto_sign_publickey_from_secretkey( $secret ) ), 0, 16 );
+	}
+
+	/**
+	 * Where the signing key is kept, for Setup and Site Health:
+	 *   constant  unset | invalid | ok   (CLS_SIGNING_SECRET in wp-config.php)
+	 *   db_copy   whether wp_options still holds a key (cls_signing_secret)
+	 *   db_id     that key's id, or ''
+	 *   same      true when the constant and the database copy are the same key,
+	 *             false when they differ (answers are signed with the constant's
+	 *             key, which client plugins built with the other one refuse)
+	 *
+	 * @return array{constant: string, db_copy: bool, db_id: string, same: bool|null}
+	 */
+	public static function key_state() {
+		$state = array(
+			'constant' => 'unset',
+			'db_copy'  => false,
+			'db_id'    => '',
+			'same'     => null,
+		);
+		if ( ! function_exists( 'sodium_crypto_sign_detached' ) ) {
+			return $state;
+		}
+		$constant = '';
+		if ( defined( 'CLS_SIGNING_SECRET' ) && CLS_SIGNING_SECRET ) {
+			$constant          = self::decode( CLS_SIGNING_SECRET );
+			$state['constant'] = '' === $constant ? 'invalid' : 'ok';
+		}
+		$saved = self::decode( get_option( 'cls_signing_secret', '' ) );
+		if ( '' !== $saved ) {
+			$state['db_copy'] = true;
+			$state['db_id']   = self::id_of( $saved );
+			if ( '' !== $constant ) {
+				$state['same'] = hash_equals( $saved, $constant );
+			}
+		}
+		return $state;
+	}
+
+	/**
+	 * Removes the database copy of the signing key once wp-config.php holds the
+	 * same key, so a database backup or leak no longer carries it. Refused (false)
+	 * in every other case.
+	 */
+	public static function drop_database_copy() {
+		$state = self::key_state();
+		if ( 'ok' !== $state['constant'] || ! $state['db_copy'] || true !== $state['same'] ) {
+			return false;
+		}
+		return delete_option( 'cls_signing_secret' );
+	}
+
 	public static function public_key() {
 		$secret = self::secret();
 		return '' === $secret ? '' : base64_encode( sodium_crypto_sign_publickey_from_secretkey( $secret ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A key, not code.

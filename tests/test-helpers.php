@@ -81,3 +81,8 @@ add_filter( 'cls_cloudflare_ranges', function ( $ranges ) {
 // The server's own update check (its SDK copy, pointed at cielocloud.org) stays off
 // on the test site: no addresses, so it never calls out.
 add_filter( 'cielo_license_server_license_servers', '__return_empty_array' );
+
+// Lets security_test.py act as if wp-config.php set CLS_SIGNING_SECRET.
+if ( get_option( 'cls_test_secret' ) && ! defined( 'CLS_SIGNING_SECRET' ) ) {
+	define( 'CLS_SIGNING_SECRET', get_option( 'cls_test_secret' ) );
+}
