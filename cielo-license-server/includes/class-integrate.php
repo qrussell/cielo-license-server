@@ -171,7 +171,7 @@ class CLS_Integrate {
 		$sdk = self::sdk_files();
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Add licensing to a plugin', 'cielo-license-server' ); ?></h1>
+			<h1><?php esc_html_e( 'Add licensing to a plugin', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '6-add-licensing-to-your-plugin', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
 			<?php if ( ! $products ) : ?>
 				<p><?php echo wp_kses_post( sprintf( /* translators: %s: link to Settings */ __( 'Add a product first under <a href="%s">Licenses &gt; Settings</a>.', 'cielo-license-server' ), esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings#cls-products' ) ) ) ); ?></p>
 			</div>
@@ -195,7 +195,7 @@ class CLS_Integrate {
 				<div class="notice notice-error inline"><p><?php esc_html_e( 'This server has no signing key (PHP\'s sodium extension is missing), so plugins could not check its answers. Fix that first.', 'cielo-license-server' ); ?></p></div>
 			<?php endif; ?>
 
-			<h2><?php esc_html_e( '1. Download two things', 'cielo-license-server' ); ?></h2>
+			<h2><?php esc_html_e( '1. Download two things', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'quick-start-the-sdk-two-lines' ); ?></h2>
 			<p>
 				<?php if ( $sdk ) : ?>
 					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=sdk&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'The SDK (cielo-license folder, zip)', 'cielo-license-server' ); ?></a>
@@ -219,7 +219,7 @@ cielo_license_register( __FILE__ );</textarea>
 			<p><?php esc_html_e( 'In uninstall.php:', 'cielo-license-server' ); ?></p>
 			<textarea class="large-text code" rows="2" readonly onclick="this.select()"><?php echo esc_textarea( "require_once __DIR__ . '/cielo-license/cielo-license.php';\ncielo_license_uninstall( '" . $slug . "' );" ); ?></textarea>
 
-			<h2><?php esc_html_e( '4. Say what it sends', 'cielo-license-server' ); ?></h2>
+			<h2><?php esc_html_e( '4. Say what it sends', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'step-5-say-what-it-sends' ); ?></h2>
 			<p><?php esc_html_e( 'Paste under "External services" in readme.txt:', 'cielo-license-server' ); ?></p>
 			<textarea class="large-text" rows="5" readonly onclick="this.select()"><?php echo esc_textarea( self::readme_text( $products[ $slug ] ) ); ?></textarea>
 

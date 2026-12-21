@@ -2,6 +2,8 @@
 /**
  * Pages on the store's site:
  *   [cielo_license_signup product="slug"]  free license by email (no account needed)
+ *   [cielo_license_signup]                 one shared sign-up page: the product comes from the
+ *                                          address (/sign-up/acme-widgets/ or ?cls_product=acme-widgets)
  *   [cielo_my_licenses]                    the signed-in subscriber's licenses
  *
  * @package Cielo_License_Server
@@ -20,6 +22,56 @@ class CLS_Frontend {
 		add_action( 'admin_post_cls_signup', array( __CLASS__, 'handle_signup' ) );
 		add_action( 'admin_post_cls_account', array( __CLASS__, 'handle_account' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
+		add_action( 'init', array( __CLASS__, 'add_rewrite' ) );
+		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
+	}
+
+	/**
+	 * The shared sign-up page (Settings > Store > Sign-up page) also answers at
+	 * <page address>/<product id>/, such as /sign-up/acme-widgets/.
+	 */
+	public static function add_rewrite() {
+		$page = (int) get_option( 'cls_signup_page', 0 );
+		$uri  = $page ? get_page_uri( $page ) : '';
+		if ( $uri ) {
+			add_rewrite_rule( '^' . preg_quote( $uri, '#' ) . '/([a-z0-9_-]+)/?$', 'index.php?page_id=' . $page . '&cls_product=$matches[1]', 'top' );
+		}
+	}
+
+	public static function query_vars( $vars ) {
+		$vars[] = 'cls_product';
+		return $vars;
+	}
+
+	/**
+	 * The product a shared sign-up page was opened for: from /sign-up/<id>/ or, with plain
+	 * permalinks, ?cls_product=<id> (not ?product=, which WooCommerce takes for its own products).
+	 */
+	private static function product_from_address() {
+		return sanitize_key( (string) get_query_var( 'cls_product' ) );
+	}
+
+	/** The shared sign-up page with no product in its address: every product that gives free licenses now. */
+	private static function signup_list( $unknown ) {
+		$open = array_filter( cls_products(), 'cls_free_window_open' );
+		ob_start();
+		echo '<div class="cls-ui cls-signup"><div class="cls-panel-card">';
+		echo self::hero( __( 'Get a free license', 'cielo-license-server' ), __( 'Pick a plugin. One email, one key.', 'cielo-license-server' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero().
+		echo '<div class="cls-panel-body">';
+		if ( $unknown ) {
+			echo '<p class="cls-notice cls-notice-warn"><span>' . esc_html__( 'We could not find that plugin.', 'cielo-license-server' ) . '</span></p>';
+		}
+		if ( ! $open ) {
+			echo '<p>' . esc_html__( 'No free licenses are offered just now.', 'cielo-license-server' ) . '</p>';
+		} else {
+			echo '<ul class="cls-product-list">';
+			foreach ( $open as $slug => $product ) {
+				echo '<li><a class="cls-btn" href="' . esc_url( cls_signup_url( $slug ) ) . '">' . esc_html( sprintf( /* translators: %s: product name */ __( 'Free %s license', 'cielo-license-server' ), $product['name'] ) ) . '</a></li>';
+			}
+			echo '</ul>';
+		}
+		echo '</div></div></div>';
+		return ob_get_clean();
 	}
 
 	/**
@@ -62,9 +114,18 @@ class CLS_Frontend {
 	public static function signup_shortcode( $atts ) {
 		$atts    = shortcode_atts( array( 'product' => '' ), $atts, 'cielo_license_signup' );
 		$slug    = sanitize_key( $atts['product'] );
-		$product = cls_product( $slug );
+		$shared  = '' === $slug;
+		if ( $shared ) {
+			// One page for every product: the product comes from the address.
+			$slug = self::product_from_address();
+		}
+		$product = '' !== $slug ? cls_product( $slug ) : null;
 		if ( ! $product ) {
-			return current_user_can( 'manage_options' ) ? '<p>' . esc_html__( 'Cielo License Server: set product="…" to a product slug from Licenses > Settings.', 'cielo-license-server' ) . '</p>' : '';
+			if ( ! $shared ) {
+				return current_user_can( 'manage_options' ) ? '<p>' . esc_html( sprintf( /* translators: %s: product id */ __( 'Cielo License Server: no product has the ID "%s". Use a Product ID from Licenses > Settings > Products, such as [cielo_license_signup product="acme-widgets"], or leave product out to make this the shared sign-up page.', 'cielo-license-server' ), $slug ) ) . '</p>' : '';
+			}
+			self::assets();
+			return self::signup_list( '' !== $slug );
 		}
 		self::assets();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show after a redirect.

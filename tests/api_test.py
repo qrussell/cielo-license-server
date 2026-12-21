@@ -417,21 +417,26 @@ def import_link(link):
 def submit_settings(page):
     nonce = re.search(r'name="cls_nonce" value="([^"]+)"', page).group(1)
     data = {'action': 'cls_settings', 'cls_nonce': nonce}
-    for n, v in re.findall(r'<input type="text" name="((?:products|plans)\[\d+\]\[\w+\])" value="([^"]*)"', page):
+    for n, v in re.findall(r'<input type="(?:text|date|number|url)" name="((?:products|plans)\[\d+\]\[\w+\])" value="([^"]*)"', page):
         data[n] = html.unescape(v)
-    for n, v in re.findall(r'<select name="(products\[\d+\]\[\w+\])".*?<option value="(\w+)"\s+selected', page, re.S):
+    for n, v in re.findall(r'<select name="((?:products|plans)\[\d+\]\[\w+\])".*?<option value="([\w-]+)"\s+selected', page, re.S):
         data[n] = v
     for n in ['store_name', 'account_url', 'news_text', 'api_url']:
         m = re.search(r'name="%s"[^>]*value="([^"]*)"' % n, page)
         data[n] = html.unescape(m.group(1)) if m else ''
     data['account_url'] = php("echo get_option('cls_account_url');")
     data['legacy_product'] = php("echo get_option('cls_legacy_product');")
-    return admin.post(SITE + '/wp-admin/admin-post.php', data=data, allow_redirects=False)
+    fields = list(data.items())
+    # Ticked "Includes" boxes on the plan cards (several values under one name).
+    fields += re.findall(r'<input type="checkbox" name="(plans\[\d+\]\[includes\]\[\])" value="(\w+)"\s+checked', page)
+    return admin.post(SITE + '/wp-admin/admin-post.php', data=fields, allow_redirects=False)
 before = php("echo wp_json_encode(get_option('cls_products'));")
 page = import_link('https://github.com/acme/widgets')
 check('Fill in from GitHub reads cielo-license.json and fills in the product row, highlighted, unsaved', 'Filled in &quot;widgets&quot;' in page and 'value="widgets"' in page and 'cls-imported' in page and php("echo wp_json_encode(get_option('cls_products'));") == before, page[:300])
 check('the filled-in row has the file\'s values (name cleaned, the linked repo, sites, choices)', 'value="Acme Widgets Pro"' in page and 'value="acme/widgets"' in page and 'value="+1 year"' in page and re.search(r'name="products\[\d+\]\[betas\]".*?<option value="everyone"\s+selected', page, re.S) is not None, '')
-check('its plans are filled in too, unknown includes dropped', 'value="updates, support"' in page and 'bogus' not in page and 'value="yearly"' in page, '')
+yearly = re.search(r'name="plans\[(\d+)\]\[plan\]" value="yearly"', page)
+ticked = re.findall(r'name="plans\[%s\]\[includes\]\[\]" value="(\w+)"\s+checked' % (yearly.group(1) if yearly else 'x'), page)
+check('its plans are filled in too, unknown includes dropped', yearly is not None and ticked == ['updates', 'support'] and 'bogus' not in page, ticked)
 r = submit_settings(page)
 W = json.loads(php("echo wp_json_encode(array('p'=>cls_product('widgets'),'y'=>cls_plan('widgets','yearly'),'f'=>cls_plan('widgets','free'),'n'=>cls_product('notebook')));"))
 check('after Save the product and its plans are stored, other products kept', W['p'] and W['p']['name'] == 'Acme Widgets Pro' and W['p']['repo'] == 'acme/widgets' and W['p']['max_domains'] == 2 and W['p']['unlicensed'] == 'notify' and W['p']['betas'] == 'everyone' and W['p']['features'] == 'licensed' and W['y'] and W['y']['includes'] == ['updates', 'support'] and W['y']['max_domains'] == 3 and W['f']['includes'] == ['templates'] and W['n'] and W['n']['repo'] == 'acme/notebook', W)
@@ -502,6 +507,25 @@ page = pat.get(SITE + '/my-licenses/').text
 check('My licenses shows each license\'s plan and what it includes', 'Free plan' in page and 'cls-includes' in page and 'Updates' in page, '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings has a Plans table', 'name="plans[0][plan]"' in p and 'Includes' in p, '')
+check('Products and Plans are cards with labeled fields, each choice explained', '<details class="cls-card' in p and '<label class="cls-label" for="cls-p0-slug">' in p and 'id="cls-plan-cards"' in p and '<ul class="cls-choices">' in p, '')
+check('help links lead to the guide, with the Help tab and the admin styles', 'GUIDE.md#plans-several-license-types-per-plugin' in p and 'GUIDE.md#where-updates-come-from' in p and 'id="tab-panel-cls-help"' in p and 'assets/admin.css' in p, '')
+check('each product card has its ready-to-copy sign-up shortcode and says what the Product ID is', 'value="[cielo_license_signup product=&quot;notebook&quot;]"' in p and 'Product ID (slug)' in p and "name='signup_page'" in p, '')
+# ---- One shared sign-up page for every product ----
+shared = php('echo wp_insert_post(array("post_type"=>"page","post_status"=>"publish","post_title"=>"Sign up","post_name"=>"sign-up","post_content"=>"[cielo_license_signup]"));')
+php("update_option('cls_signup_page', %s); CLS_Frontend::add_rewrite(); flush_rewrite_rules(false);" % shared)
+t = requests.get(SITE + '/sign-up/notebook/').text
+check('the shared sign-up page shows a product\'s form at /sign-up/<product id>/', 'name="product" value="notebook"' in t, t[:200])
+t = requests.get(SITE + '/sign-up/?cls_product=notebook').text
+check('and at ?cls_product=<product id> (?product= belongs to WooCommerce)', 'name="product" value="notebook"' in t, '')
+t = requests.get(SITE + '/sign-up/').text
+check('the shared page alone lists the products that give free licenses now', '/sign-up/notebook/' in t and 'name="product"' not in t and '/sign-up/later/' not in t, t[:300])
+t = requests.get(SITE + '/sign-up/nope/').text
+check('an unknown product on the shared page says so and lists the others', 'could not find that plugin' in t and '/sign-up/notebook/' in t, '')
+check('the product card links to its address on the shared page', '/sign-up/notebook/' in admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text, '')
+php("delete_option('cls_signup_page'); wp_delete_post(%s, true);" % shared)
+for screen in ['edit.php?post_type=cielo_license&page=cls-setup', 'edit.php?post_type=cielo_license&page=cls-installs', 'edit.php?post_type=cielo_license&page=cls-integrate', 'edit.php?post_type=cielo_license', 'post-new.php?post_type=cielo_license']:
+    t = admin.get(SITE + '/wp-admin/' + screen).text
+    check('help guide links on ' + screen, 'class="cls-help-link"' in t or 'id="tab-panel-cls-help"' in t, '')
 
 # ---- Licenses > Setup ----
 page = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-setup').text

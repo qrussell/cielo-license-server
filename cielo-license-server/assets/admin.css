@@ -1,0 +1,45 @@
+/* Cielo License Server admin screens: help links, instruction lists, and the
+   Products and Plans cards on Licenses > Settings. */
+
+.cls-help-link { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 400; text-decoration: none; white-space: nowrap; }
+.cls-help-link .dashicons { font-size: 17px; width: 17px; height: 17px; }
+h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, summary .cls-help-link { margin-left: 10px; vertical-align: middle; }
+
+/* Instructions written as a list of "term: what it means". */
+.cls-howto { max-width: 900px; margin: 8px 0 16px; padding: 12px 16px 12px 36px; background: #fff; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; }
+.cls-howto li { margin: 0 0 6px; }
+.cls-howto li:last-child { margin-bottom: 0; }
+.cls-howto-title { margin: 0 0 6px -20px; font-weight: 600; }
+
+/* Cards: one per product or plan. */
+.cls-cards { max-width: 1100px; }
+.cls-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; margin: 0 0 12px; }
+.cls-card > summary { cursor: pointer; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; list-style: none; }
+.cls-card > summary::-webkit-details-marker { display: none; }
+.cls-card > summary::before { content: "\f139"; font: normal 20px/1 dashicons; color: #50575e; }
+.cls-card[open] > summary::before { transform: rotate(90deg); }
+.cls-card[open] > summary { border-bottom: 1px solid #dcdcde; }
+.cls-card-title { font-size: 15px; font-weight: 600; }
+.cls-card-slug { font-family: Consolas, Monaco, monospace; color: #50575e; }
+.cls-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #f0f0f1; color: #3c434a; font-size: 12px; }
+.cls-card-new { border-style: dashed; }
+.cls-card-new .cls-card-title { color: #2271b1; }
+.cls-card.cls-imported { outline: 2px solid #dba617; }
+.cls-card-body { padding: 4px 16px 16px; }
+
+.cls-group { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.cls-group > legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.cls-group-intro { margin: 0 0 8px; color: #50575e; }
+.cls-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 20px; }
+.cls-field label.cls-label { display: block; font-weight: 600; margin-bottom: 4px; }
+.cls-field input[type="text"], .cls-field input[type="date"], .cls-field input[type="number"], .cls-field input[type="url"], .cls-field select { width: 100%; max-width: none; }
+.cls-field-wide { grid-column: 1 / -1; }
+.cls-field .description { margin-top: 4px; }
+.cls-field ul.cls-choices { margin: 6px 0 0 18px; list-style: disc; color: #50575e; font-size: 13px; }
+.cls-field ul.cls-choices li { margin-bottom: 3px; }
+.cls-checks label { display: inline-block; margin: 0 16px 4px 0; }
+
+.cls-plan-product { margin: 20px 0 8px; font-size: 14px; }
+.cls-card-tools { margin: 0 0 10px; }
+.cls-signup-code input.code { width: calc(100% - 90px); font-family: Consolas, Monaco, monospace; }
+.cls-signup-code .button { margin-left: 6px; }
