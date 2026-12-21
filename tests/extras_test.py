@@ -116,5 +116,15 @@ php("update_option( 'cls_reminders', 'off' ); CLS_Reminders::run( time() + 15 * 
 check('setting "off": none', len(mails('free20@example.test')) == 1, '')
 php("update_option( 'cls_reminders', 'paid' ); delete_transient( 'cls_release_' . md5( 'acme/notebook' ) );")
 
+# ---- Deactivation and translations ----
+before = php("CLS_Reminders::schedule(); cls_schedule_cloudflare_refresh(); update_option('cls_ip_header', 'CF-Connecting-IP'); cls_schedule_cloudflare_refresh(); echo (wp_next_scheduled('cls_renewal_reminders') ? 'r' : '') . (wp_next_scheduled('cls_refresh_cloudflare_ranges') ? 'c' : '');")
+after = php("require_once ABSPATH . 'wp-admin/includes/plugin.php'; deactivate_plugins('cielo-license-server/cielo_license_server.php'); echo (wp_next_scheduled('cls_renewal_reminders') ? 'r' : '') . (wp_next_scheduled('cls_refresh_cloudflare_ranges') ? 'c' : '') . '|' . count(get_posts(array('post_type' => 'cielo_license', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids'))) . '|' . (get_option('cls_products') ? 'kept' : 'lost');")
+check('deactivating stops the recurring jobs and keeps licenses and settings', before == 'rc' and after.startswith('|') and after.endswith('|kept') and after.split('|')[1] != '0', (before, after))
+again = php("require_once ABSPATH . 'wp-admin/includes/plugin.php'; activate_plugin('cielo-license-server/cielo_license_server.php'); echo 'on';")
+check('turned back on, the reminders are scheduled again on the next page load', php("echo wp_next_scheduled('cls_renewal_reminders') ? 'yes' : 'no'; update_option('cls_ip_header', '');") == 'yes', again)
+pot = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cielo-license-server', 'languages', 'cielo-license-server.pot')
+check('the plugin ships a translation template with its strings', os.path.exists(pot) and 'msgid "License key not found."' in open(pot).read(), pot)
+check('the plugin loads translations from its own languages folder', php("echo has_action('init') && false !== strpos(file_get_contents(WP_PLUGIN_DIR . '/cielo-license-server/cielo_license_server.php'), \"Domain Path:       /languages\") ? 'ok' : 'no';") == 'ok', '')
+
 print('%d/%d passed' % (sum(ok for _, ok in results), len(results)))
 sys.exit(0 if all(ok for _, ok in results) else 1)
