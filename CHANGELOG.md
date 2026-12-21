@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.4.2 (unreleased)
+## 1.4.2 (2026-12-21)
+
+Security fixes and a self-updater: fairer rate limits, licenses only for store managers, the signing key kept out of the database, prices set on the server, local mode and system reports for client plugins, and brighter customer pages. From this version on the plugin updates itself from GitHub releases.
 
 ### New
 - **A Claude skill for integrations:** the website's For developers section offers **cielo-license-integration**, a skill that teaches Claude to connect a WordPress plugin through the SDK, or other software through the API, with signature checkers in Python and Node. Source: https://github.com/qrussell/cielo-license-server/tree/main/skills/cielo-license-integration
@@ -31,6 +33,7 @@
 - **Drop-in client and SDK (1.1.1):** install any update the server's signed answer gives (it already decides which sites may update), and say "This license has ended. The plugin keeps working and still gets updates." when that is the case. Plugins should ship the new copy; older copies still get updates without a license, but not with an ended one.
 
 ### Upgrading
+- Install this version by hand (upload the zip under Plugins > Add New): 1.4.1 and older have no updater. From 1.4.2 on, updates appear in Dashboard > Updates.
 - Authors, contributors and editors no longer see the Licenses menu. To let another role manage licenses, use the filter `cls_license_capability` (for example, return `edit_others_posts` for editors).
 - Adds the table `{prefix}cls_reports` (data version 4), created on the first page load after the update.
 
