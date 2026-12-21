@@ -11,7 +11,7 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	}
 	if ( preg_match( '#^https://api\.github\.com/repos/([^/]+/[^/]+)/releases/latest$#', $url, $m ) ) {
 		$body = 'acme/notebook' === $m[1]
-			? array( 'tag_name' => 'v2.0.0', 'assets' => array( array( 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'digest' => 'sha256:' . str_repeat( 'ab', 32 ) ) ) )
+			? array( 'tag_name' => 'v2.0.0', 'assets' => array( array( 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'digest' => 'sha256:' . hash( 'sha256', get_option( 'cls_test_swap' ) ? 'evil-bytes' : 'zip-bytes' ) ) ) )
 			: array( 'message' => 'Not Found' );
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => isset( $body['tag_name'] ) ? 200 : 404, 'message' => '' ), 'cookies' => array(), 'filename' => null );
 	}
@@ -60,14 +60,21 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 		$body = array(
 			'version' => '2.2.0',
 			'package' => 'https://dl.example.com/notebook/notebook-2.2.0.zip',
-			'sha256'  => get_option( 'cls_test_bad_sha' ) ? str_repeat( '0', 64 ) : hash( 'sha256', 'zip-bytes' ),
+			'sha256'  => get_option( 'cls_test_no_sha' ) ? '' : ( get_option( 'cls_test_bad_sha' ) ? str_repeat( '0', 64 ) : hash( 'sha256', 'zip-bytes' ) ),
 			'beta'    => array( 'version' => '2.3.0-rc.1', 'package' => 'https://dl.example.com/notebook/notebook-2.3.0-rc.1.zip', 'sha256' => hash( 'sha256', 'zip-bytes' ) ),
 		);
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
 	}
+	// The server pins a release by downloading its zip once (no filename: the body).
+	if ( empty( $args['filename'] ) && get_option( 'cls_test_no_sha' ) && preg_match( '#^https://dl\.example\.com/notebook/#', $url ) ) {
+		return new WP_Error( 'http_request_failed', 'Host down for the server (test)' );
+	}
+	if ( empty( $args['filename'] ) && preg_match( '#^https://(github\.com/acme/notebook/releases/download/|dl\.example\.com/notebook/)#', $url ) ) {
+		return array( 'headers' => array(), 'body' => get_option( 'cls_test_swap' ) ? 'evil-bytes' : 'zip-bytes', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+	}
 	// Zips from GitHub or the other host.
 	if ( ! empty( $args['filename'] ) && preg_match( '#^https://(github\.com/acme/notebook/releases/download/|dl\.example\.com/notebook/)#', $url ) ) {
-		file_put_contents( $args['filename'], 'zip-bytes' );
+		file_put_contents( $args['filename'], get_option( 'cls_test_swap' ) ? 'evil-bytes' : 'zip-bytes' );
 		return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
 	}
 	return $pre;

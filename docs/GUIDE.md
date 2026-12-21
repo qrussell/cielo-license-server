@@ -392,7 +392,7 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 
 1. **Address:** call the License API address, from a constant or filter, with a short built-in list of fallbacks tried in order when one can't be reached (network error or HTTP 5xx; never on a refusal).
 2. **Signatures:** check `signature` with the built-in public key (by `kid`). Refuse an answer that is unsigned, wrongly signed, for another site, or more than 24 hours from the site's clock, and treat it like an unreachable server.
-3. **Packages:** install an update only from a signed `package`, and when `package_sha256` is given, only if the zip matches it. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
+3. **Packages:** install an update only from a signed `package`, and only if the zip matches `package_sha256` (or, for a newer beta than the store announced, GitHub's digest or the latest.json `sha256`). A zip with no checksum at all is refused. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
 4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
 5. **Site moves:** a copy on another domain is unlicensed (it asks only as a site without a license) until activated there.
 6. **Plans:** offer updates only when `includes` has `updates`; unlock templates or add-ons only from a signed answer that includes them.
@@ -411,7 +411,7 @@ Licenses > Settings > **Renewal reminders** emails the owner 30 days and 7 days 
 
 ## 7. Publish releases
 
-Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against GitHub's SHA-256 digest; the store never hosts or passes on the zip.
+Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against the SHA-256 the store pinned: the first time the store sees a release it downloads the zip once and keeps its hash, so a zip replaced on GitHub later is never installed (the store warns you instead). The store never hosts or passes on the zip.
 
 1. Raise the `Version:` in your plugin header. Keep `Requires at least`, `Requires PHP` and `Tested up to` current in `readme.txt`: the server reads them at the release's tag and WordPress then holds back the update on sites that can't run it. The GitHub release text becomes the **View details** changelog. (With *Another host*, put `requires`, `requires_php`, `tested` and `changelog` in latest.json.)
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.

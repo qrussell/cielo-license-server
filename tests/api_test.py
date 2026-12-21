@@ -1,6 +1,6 @@
 """Cielo License Server checks: free sign-up, Get license (one click), the client API (activate, deactivate, verify,
 update, download), one site at a time, older clients, My licenses. Run after setup-site.sh."""
-import html, json, os, re, subprocess, sys, requests
+import hashlib, html, json, os, re, subprocess, sys, requests
 
 SITE = 'http://localhost:8098'
 ROOT = os.environ.get('SITE_ROOT', '/tmp/cls-site')
@@ -311,7 +311,7 @@ check('the public key is published with its id', pk.get('alg') == 'ed25519' and 
 code, r = api('verify', **dict(base, domain='shop-site.com'))
 check('a verify answer is signed for this site, recently, and checks out with the public key', sig_ok('verify', r) and r['signature']['site'] == 'shop-site.com' and abs(r['signature']['ts'] - time.time()) < 300, r)
 code, r = api('update', **dict(base, domain='shop-site.com'))
-check('an update answer signs the package link and the zip\'s SHA-256', sig_ok('update', r) and r.get('package') and r.get('package_sha256') == 'ab' * 32, r)
+check('an update answer signs the package link and the zip\'s SHA-256', sig_ok('update', r) and r.get('package') and r.get('package_sha256') == hashlib.sha256(b'zip-bytes').hexdigest(), r)
 forged = dict(r, package='https://evil.example.com/zip')
 check('a changed package link fails the signature check', not sig_ok('update', forged), '')
 code, r = api('activate', **dict(base, email='eve@example.test'))
@@ -345,7 +345,7 @@ def set_product(**kw):
 old_link = r.get('package', '')
 set_product(updates_from='github')
 code, r = api('update', **dict(base, domain='shop-site.com'))
-check('updates from GitHub: a valid license is pointed at the GitHub repo, signed', r.get('package') == 'github:acme/notebook' and 'package_sha256' not in r and sig_ok('update', r) and r.get('new_version') == '2.0.0', r)
+check('updates from GitHub: a valid license is pointed at the GitHub repo, signed, with the zip\'s pinned SHA-256', r.get('package') == 'github:acme/notebook' and r.get('package_sha256') == hashlib.sha256(b'zip-bytes').hexdigest() and sig_ok('update', r) and r.get('new_version') == '2.0.0', r)
 d = requests.get(old_link.replace('https://licenses.example.com', SITE), allow_redirects=False)
 check('and this server serves no downloads for it', d.status_code == 404 and d.json().get('status') == 'not_served', (d.status_code, d.text[:200]))
 code, r = api('update', **dict(base, domain='shop-site.com', version='2.1.0-beta.1'))

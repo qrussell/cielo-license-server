@@ -1689,6 +1689,11 @@ msgstr ""
 msgid "Cielo License Server:"
 msgstr ""
 
+#. translators: 1: version, 2: GitHub repo or latest.json address
+#, php-format
+msgid "The zip of release %1$s at %2$s is not the one this server saw first: its checksum changed. No site is told to download it. If you replaced the zip on purpose, publish it as a new version; otherwise check that account, since someone may have changed the release."
+msgstr ""
+
 msgid "Open Setup"
 msgstr ""
 
