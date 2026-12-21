@@ -58,6 +58,7 @@ test:
     - WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
     - python3 tests/api_test.py
     - python3 tests/woo_test.py
+    - python3 tests/price_test.py
     - tests/client_test.sh
     - tests/sdk_test.sh
     - python3 tests/extras_test.py

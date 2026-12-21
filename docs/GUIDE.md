@@ -132,7 +132,8 @@ Free keys come from the sign-up form (`[cielo_license_signup product="slug"]`) a
 
 | Field | What to enter |
 | --- | --- |
-| **WooCommerce product id** | The WooCommerce product that sells this license. Find the id under Products > All Products (point at a product; the id shows under its name). 0 or empty: no paid licenses through this card; [plans](#plans-several-license-types-per-plugin) can still sell some. |
+| **WooCommerce product id** | The WooCommerce product that sells this license. Find the id under Products > All Products (point at a product; the id shows under its name). 0 or empty: no paid licenses through this card, unless you set a *Price* (then a product is made for you); [plans](#plans-several-license-types-per-plugin) can still sell some. |
+| **Price** | What a paid license costs, such as `49` or `9.99`, in the store's currency. See [Prices](#prices). Empty: set the price in WooCommerce as before. |
 | **Paid updates end** | How long a paid license gets updates, counted from the order: a date, a length of time (`+1 year`), or empty for lifetime. |
 | **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local and test sites (`localhost`, `.local`, `.test`, IP addresses) never count. Changing it affects new licenses only; change an existing license on its own screen. |
 
@@ -193,7 +194,8 @@ Licenses > Settings > **Plans** sells more than one kind of license for the same
 | **Plugin** | The product this plan belongs to (a list of your products). |
 | **Plan slug** | A short id such as `lifetime`, `yearly`, `monthly`, `templates`: lower case letters, digits, `-` or `_`. Sent to plugins as `plan`. |
 | **Name** | What customers see on My licenses and in emails. |
-| **WooCommerce product id** | The product that sells this plan. Each plan needs its own WooCommerce product. |
+| **WooCommerce product id** | The product that sells this plan. Each plan needs its own WooCommerce product. 0 with a *Price*: a draft product is made for you. |
+| **Price** | What this plan costs, such as `49` or `9.99`, in the store's currency; billed every term for a subscription product. See [Prices](#prices). Empty: set the price in WooCommerce. |
 | **Term** | How long its updates last: empty for lifetime, a length of time counted from the order (`+1 year`, `+1 month`), or a date. |
 | **Sites** | Sites a license on this plan can be active on at a time. 0 = no limit. |
 | **Includes** | Tick what a license on this plan unlocks: **Updates** (new versions), **Templates and content**, **Add-ons**, **Support** (tells the plugin the customer may ask for help). The filter `cls_include_types` adds more. |
@@ -202,13 +204,26 @@ Buying a dated plan again within 30 days of its end, or after it ended, renews t
 
 Example: a plugin sold as lifetime for $59 or yearly for $19, with a templates pack for $29:
 
-| Plugin | Plan slug | Name | WooCommerce product id | Term | Sites | Includes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `acme-widgets` | `lifetime` | Lifetime | 101 | | 1 | Updates |
-| `acme-widgets` | `yearly` | Yearly | 102 | +1 year | 1 | Updates |
-| `acme-widgets` | `templates` | Templates pack | 103 | | 1 | Templates and content |
+| Plugin | Plan slug | Name | WooCommerce product id | Price | Term | Sites | Includes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `acme-widgets` | `lifetime` | Lifetime | 101 | 59 | | 1 | Updates |
+| `acme-widgets` | `yearly` | Yearly | 102 | 19 | +1 year | 1 | Updates |
+| `acme-widgets` | `templates` | Templates pack | 103 | 29 | | 1 | Templates and content |
 
 A license follows its plan: change a plan's *Includes* and every license on it changes. The license screen can give one license its own list instead. All-access licenses include everything. Licensed templates and add-ons are planned (see [API.md](API.md), "Planned"); today *includes* already reaches your plugin, so it can unlock what you ship.
+
+### Prices
+
+Set each plan's price here, on the license server, and the server keeps its WooCommerce product in step. You never type the price in two places.
+
+- **Saving the settings** puts every plan's price on its WooCommerce product (the regular price). A notice lists each product whose price changed.
+- **A plan with a price and no product** (WooCommerce product id 0) gets a new virtual WooCommerce product named after the plugin and plan, saved as a **draft** at that price, and its id is filled in. Nothing goes on sale until you publish it in WooCommerce.
+- **Changing the price in WooCommerce** does not stick: the product screen shows where the price is set, the price box is read-only, and any save (product screen, quick edit, REST API, import) puts the plan's price back.
+- **Subscriptions** (WooCommerce Subscriptions): a subscription product gets the price as its subscription price, and its billing period from the plan's *Term* (`+1 month` bills monthly, `+1 year` yearly).
+- **Left to WooCommerce:** sale prices, coupons, taxes and the currency. A product with variations can't take a plan price (each variation has its own); link the plan to a simple product, or leave the price empty.
+- **Empty price:** WooCommerce's own price is used, as before. Clearing a price hands the product back to WooCommerce.
+- A price that isn't a number (such as `six`) is not saved; the earlier price is kept and a notice says so.
+- **cielo-license.json** can set `price` on the product and on each plan.
 
 ## 5. Give out licenses
 
@@ -251,7 +266,7 @@ Rules: the free window must be open; the sign-up form's limits apply (5 an hour 
 
 ### WooCommerce
 
-Create a simple WooCommerce product, then put its id on the product card (the **paid** plan) or on a plan card. When an order is paid:
+Create a simple WooCommerce product, then put its id on the product card (the **paid** plan) or on a plan card, or set a *Price* and let the server make the product (see [Prices](#prices)). When an order is paid:
 
 - each unit bought gives one license (quantity 3 = three keys),
 - a buyer whose license for that plugin has **ended**, or whose license on the same dated plan (such as yearly) ends **within 30 days**, keeps the same key: a renewal, counted from the old end date. Anyone else gets a new license (for example for a second site),

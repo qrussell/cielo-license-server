@@ -61,6 +61,7 @@ function cls_products() {
 				'name'           => $slug,
 				'repo'           => '',
 				'woo_product_id' => 0,
+				'price'          => '',
 				'free_from'      => '',
 				'free_until'     => '',
 				'free_expires'   => '',
@@ -277,8 +278,10 @@ function cls_clean_includes( $includes ) {
 
 /**
  * A product's plans, keyed by plan slug (Licenses > Settings > Plans). Each:
- * name, woo_product_id, term ('' lifetime, "+1 year" and the like, or a date),
- * max_domains, includes (array of cls_include_types() keys).
+ * name, woo_product_id, price ('' when WooCommerce sets it, otherwise the
+ * price this server keeps the WooCommerce product at), term ('' lifetime,
+ * "+1 year" and the like, or a date), max_domains, includes (array of
+ * cls_include_types() keys).
  *
  * A product always has a "free" plan (its free sign-up: Free updates end, Sites,
  * updates) and, when it has a WooCommerce product id, a "paid" plan (Paid updates
@@ -297,6 +300,7 @@ function cls_plans( $slug ) {
 		'free' => array(
 			'name'           => __( 'Free', 'cielo-license-server' ),
 			'woo_product_id' => 0,
+			'price'          => '',
 			'term'           => $product['free_expires'],
 			'max_domains'    => (int) $product['max_domains'],
 			'includes'       => array( 'updates' ),
@@ -304,6 +308,7 @@ function cls_plans( $slug ) {
 		'paid' => array(
 			'name'           => __( 'Paid', 'cielo-license-server' ),
 			'woo_product_id' => (int) $product['woo_product_id'],
+			'price'          => (string) cls_clean_price( $product['price'] ),
 			'term'           => $product['paid_expires'],
 			'max_domains'    => (int) $product['max_domains'],
 			'includes'       => array( 'updates' ),
@@ -316,12 +321,14 @@ function cls_plans( $slug ) {
 			array(
 				'name'           => $plan_slug,
 				'woo_product_id' => 0,
+				'price'          => '',
 				'term'           => '',
 				'max_domains'    => 1,
 				'includes'       => array( 'updates' ),
 			)
 		);
 		$plans[ $plan_slug ]['includes'] = cls_clean_includes( $plans[ $plan_slug ]['includes'] );
+		$plans[ $plan_slug ]['price']    = (string) cls_clean_price( $plans[ $plan_slug ]['price'] );
 	}
 	/**
 	 * Filters a product's plans.
@@ -330,6 +337,25 @@ function cls_plans( $slug ) {
 	 * @param string $slug  Product slug.
 	 */
 	return (array) apply_filters( 'cls_plans', $plans, $slug );
+}
+
+/**
+ * A price as the server stores it: '' (not set here, WooCommerce keeps its own)
+ * or a plain decimal with at most two decimals, such as "49" or "9.99". A comma
+ * as the decimal mark is accepted. Anything else gives null (not a price).
+ *
+ * @param mixed $price Typed price.
+ * @return string|null
+ */
+function cls_clean_price( $price ) {
+	$price = str_replace( array( ',', ' ' ), array( '.', '' ), trim( (string) $price ) );
+	if ( '' === $price ) {
+		return '';
+	}
+	if ( ! preg_match( '/^\d{1,9}(\.\d{1,2})?$/', $price ) ) {
+		return null;
+	}
+	return false !== strpos( $price, '.' ) ? number_format( (float) $price, 2, '.', '' ) : (string) (int) $price;
 }
 
 /** A product's plan, or null. */
