@@ -33,6 +33,8 @@ function acme_license_start() {
 			'file'        => __FILE__,
 			'name'        => 'Acme Widgets',
 			'get_url'     => 'http://localhost:8098/free/',
+			// Test only: the release key the "signed" step makes (a real plugin writes it in).
+			'release_keys' => (array) get_option( 'clt_release_keys', array() ),
 		)
 	);
 }
@@ -348,6 +350,96 @@ switch ( getenv( 'STEP' ) ) {
 		$r = $c->claim( 'buy', 'cl@example.com' );
 		ok( 'client: Buy without a plan sold in WooCommerce says so', is_wp_error( $r ) && 'license_no_checkout' === $r->get_error_code(), $r );
 		break;
+	case 'signed-setup':
+		// A release key for the plugin (public part read by the plugin at start-up).
+		$pair = sodium_crypto_sign_keypair();
+		$pub  = sodium_crypto_sign_publickey( $pair );
+		update_option( 'clt_release_keys', array( substr( hash( 'sha256', $pub ), 0, 16 ) => base64_encode( $pub ) ) );
+		update_option( 'clt_release_secret', base64_encode( sodium_crypto_sign_secretkey( $pair ) ) );
+		ok( 'signed: release key made', true );
+		break;
+	case 'signed':
+		// GitHub releases with (or without) a "<zip>.sig" asset, signed with the plugin's
+		// release key or another one, and the store's "Release signatures" setting.
+		$saved_products = get_option( 'cls_products' ); // Put back at the end, for the next steps.
+		$secret = base64_decode( get_option( 'clt_release_secret' ) );
+		$sign   = function ( $version, $bytes, $secret ) {
+			$pub = sodium_crypto_sign_publickey_from_secretkey( $secret );
+			$msg = implode( "\n", array( 'cls-release-v1', 'notebook', $version, hash( 'sha256', $bytes ) ) );
+			return array( 'v' => 1, 'alg' => 'ed25519', 'kid' => substr( hash( 'sha256', $pub ), 0, 16 ), 'sig' => base64_encode( sodium_crypto_sign_detached( $msg, $secret ) ) );
+		};
+		$GLOBALS['clt_sig'] = null;
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+			if ( 'https://api.github.com/repos/acme/notebook/releases?per_page=30' === $url ) {
+				$assets = array( array( 'name' => 'notebook.zip', 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'digest' => 'sha256:' . hash( 'sha256', 'zip-bytes' ) ) );
+				if ( null !== $GLOBALS['clt_sig'] ) {
+					$assets[] = array( 'name' => 'notebook.zip.sig', 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip.sig' );
+				}
+				return array( 'headers' => array(), 'body' => wp_json_encode( array( array( 'tag_name' => 'v2.0.0', 'draft' => false, 'prerelease' => false, 'assets' => $assets ) ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+			}
+			if ( 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip.sig' === $url ) {
+				return array( 'headers' => array(), 'body' => wp_json_encode( $GLOBALS['clt_sig'] ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+			}
+			if ( 'https://dl.example.com/notebook/latest.json' === $url && null !== $GLOBALS['clt_sig'] ) {
+				return array( 'headers' => array(), 'body' => wp_json_encode( array( 'version' => '2.2.0', 'package' => 'https://dl.example.com/notebook/notebook-2.2.0.zip', 'sha256' => hash( 'sha256', 'zip-bytes' ), 'signature' => $GLOBALS['clt_sig'] ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+			}
+			return $pre;
+		}, 20, 3 ); // After the test site's own answers, so these win.
+		$get = function () use ( $c, $item, $no_cache ) {
+			$no_cache();
+			$item();
+			return $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		};
+		$set_product( array( 'updates_from' => 'github', 'repo' => 'acme/notebook', 'betas' => 'off', 'signed' => 'off', 'unlicensed' => 'update' ) );
+		$c->activate( 'pat@example.com', $key );
+
+		$GLOBALS['clt_sig'] = $sign( '2.0.0', 'zip-bytes', $secret );
+		$r = $get();
+		ok( 'signed: a release signed with the plugin\'s release key installs', is_string( $r ) && 'zip-bytes' === file_get_contents( $r ), $r );
+
+		$GLOBALS['clt_sig'] = $sign( '2.0.0', 'evil-bytes', $secret );
+		$r = $get();
+		ok( 'signed: a signature over other bytes is refused', is_wp_error( $r ) && 'license_package_signature' === $r->get_error_code(), $r );
+
+		$GLOBALS['clt_sig'] = $sign( '2.0.1', 'zip-bytes', $secret );
+		$r = $get();
+		ok( 'signed: a signature for another version is refused', is_wp_error( $r ) && 'license_package_signature' === $r->get_error_code(), $r );
+
+		$GLOBALS['clt_sig'] = $sign( '2.0.0', 'zip-bytes', sodium_crypto_sign_secretkey( sodium_crypto_sign_keypair() ) );
+		$r = $get();
+		ok( 'signed: a signature made with another key is refused', is_wp_error( $r ) && 'license_package_signature' === $r->get_error_code(), $r );
+
+		$GLOBALS['clt_sig'] = 'not json';
+		$r = $get();
+		ok( 'signed: an unreadable .sig is refused', is_wp_error( $r ) && 'license_package_signature' === $r->get_error_code(), $r );
+
+		$GLOBALS['clt_sig'] = null;
+		$r = $get();
+		ok( 'signed: without "Required", an unsigned release still installs', is_string( $r ) && 'zip-bytes' === file_get_contents( $r ), $r );
+
+		$set_product( array( 'signed' => 'require' ) );
+		$no_cache();
+		$a = $c->check( true );
+		ok( 'signed: "Required" adds #signed to the signed pointer', is_array( $a ) && 'github:acme/notebook#signed' === $a['package'], $a );
+		$r = $get();
+		ok( 'signed: with "Required", an unsigned release is refused', is_wp_error( $r ) && 'license_package_signature' === $r->get_error_code(), $r );
+
+		$GLOBALS['clt_sig'] = $sign( '2.0.0', 'zip-bytes', $secret );
+		$r = $get();
+		ok( 'signed: with "Required", a signed release installs', is_string( $r ) && 'zip-bytes' === file_get_contents( $r ), $r );
+
+		// Another host: the signature is in latest.json.
+		$GLOBALS['clt_sig'] = $sign( '2.2.0', 'zip-bytes', $secret );
+		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
+		$set_product( array( 'updates_from' => 'url', 'updates_url' => 'https://dl.example.com/notebook/latest.json' ) );
+		$r = $get();
+		ok( 'signed: a latest.json "signature" is checked too', is_string( $r ) && 'zip-bytes' === file_get_contents( $r ), $r );
+
+		update_option( 'cls_products', $saved_products );
+		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
+		delete_option( 'clt_release_keys' ); delete_option( 'clt_release_secret' );
+		$no_cache();
+		break;
 	case 'revoked':
 		update_post_meta( $id, '_license_status', 'revoked' );
 		$c->activate( 'pat@example.com', $key );
@@ -373,6 +465,8 @@ OUT=$( {
   run DOM=shop.example.net STEP=from-host
   run DOM=shop.example.net STEP=from-host BAD_SHA=1
   run DOM=shop.example.net STEP=unchecked
+  run DOM=shop.example.net STEP=signed-setup
+  run DOM=shop.example.net STEP=signed
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode

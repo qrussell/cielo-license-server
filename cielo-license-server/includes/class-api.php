@@ -475,7 +475,8 @@ class CLS_API {
 	 * - server: a one-hour signed link on this server, with package_sha256.
 	 * For github and url, "#betas" is added when this site may take betas and
 	 * release candidates too (product setting "Betas": a site already running a
-	 * beta, or every site). This server never hands out or passes on the zip
+	 * beta, or every site). "#signed" is added when the product's Release
+	 * signatures setting is Required. This server never hands out or passes on the zip
 	 * except for "server" products.
 	 */
 	private static function add_package( $out, $release, $license_id, $p, $product ) {
@@ -496,10 +497,13 @@ class CLS_API {
 			} else {
 				unset( $out['package_sha256'] );
 			}
-		} elseif ( 'url' === $product['updates_from'] ) {
-			$out['package'] = '' !== $product['updates_url'] ? 'url:' . $product['updates_url'] . ( $betas ? '#betas' : '' ) : '';
 		} else {
-			$out['package'] = '' !== $product['repo'] ? 'github:' . $product['repo'] . ( $betas ? '#betas' : '' ) : '';
+			$flags = ( $betas ? '#betas' : '' ) . ( 'require' === $product['signed'] ? '#signed' : '' );
+			if ( 'url' === $product['updates_from'] ) {
+				$out['package'] = '' !== $product['updates_url'] ? 'url:' . $product['updates_url'] . $flags : '';
+			} else {
+				$out['package'] = '' !== $product['repo'] ? 'github:' . $product['repo'] . $flags : '';
+			}
 		}
 		return $out;
 	}

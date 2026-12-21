@@ -142,6 +142,7 @@ class CLS_Import {
 			'unlicensed'     => cls_clean_unlicensed( $text( 'unlicensed' ) ),
 			'betas'          => cls_clean_betas( $text( 'betas' ) ),
 			'features'       => cls_clean_features( $text( 'features' ) ),
+			'signed'         => cls_clean_signed( $text( 'signed' ) ),
 		);
 		$plans = array();
 		foreach ( isset( $data['plans'] ) && is_array( $data['plans'] ) ? $data['plans'] : array() as $plan_slug => $plan ) {

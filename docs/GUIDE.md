@@ -146,6 +146,7 @@ The server tells each plugin where to download new versions, in its signed answe
 | **Updates from** | **GitHub releases** (default): the plugin finds the newest release of *GitHub repo* and downloads its zip from GitHub, so the release files must be public. **Another host (latest.json)**: the same from the *latest.json address*. **This server**: a one-hour link on this server that works only for that site; it redirects to the GitHub zip, or serves a private zip through the `cls_download_url` filter. Use it for zips that must stay private. |
 | **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
 | **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): **Sites running a beta** (default: a site already on a beta gets the next one), **Every site**, or **No one**. |
+| **Release signatures** | **Not required** (default) or **Required**: plugins install a GitHub or latest.json release only if its release signature checks out with the release key built into the plugin (section 7, *Sign your releases*). Turn it on only once every release is signed and the plugin version that carries your release key is out: older plugin versions are offered no updates while it is on. |
 
 ### Sites without a license
 
@@ -417,6 +418,17 @@ Where sites get the zip is set per product with **Updates from** (section 4); th
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
 3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Drafts are never offered. Mark betas and release candidates (`v1.2.0-beta.1`) as pre-releases: only sites the product's **Betas** setting allows get them (by default, sites already running a beta), and those sites also get the final release when it comes.
 4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. **Check now** in the License box, or Dashboard > Updates > Check again, asks at once.
+
+### Sign your releases (optional, recommended)
+
+The pinned hash protects sites from a zip swapped after the store saw it. A **release signature** also protects them from a zip that was wrong from the start, for example uploaded by someone who got into your GitHub account: only whoever holds your release key can sign a release.
+
+1. Make a release key once, on the computer or CI that builds your releases (never on a WordPress site), with `bin/release-sign.php` from the license server's repository: `php bin/release-sign.php keygen release-key.txt`. It prints `{"<key id>":"<public key>"}`. Keep `release-key.txt` secret, with an offline backup: it is the only copy.
+2. Put the printed pair into your plugin's `cielo-license.json`, in the `client` block: `"release_keys": {"<key id>": "<public key>"}`, and release that version as usual.
+3. For each release, sign the zip: `CLS_RELEASE_SECRET="$(cat release-key.txt)" php bin/release-sign.php sign acme-widgets.zip acme-widgets 1.2.0`. Upload `acme-widgets.zip` first, then `acme-widgets.zip.sig`, as GitHub release assets. With *Another host*, put the `.sig` file's JSON in latest.json as `"signature"`.
+4. Once every site you care about runs a version with `release_keys`, set the product's **Release signatures** to **Required**.
+
+A plugin with `release_keys` refuses a release whose signature does not check out even when signatures are not required; a release without a signature still installs until you require them. To replace the key, add the new pair to `release_keys` in one release and sign with the new key from the next one.
 
 With *GitHub releases* or *Another host*, **the release assets must be public**. To keep zips private, choose *This server*: the download link a site gets is signed, works for one hour, and only for that license, site and plugin; the answer carries the zip's SHA-256 as `package_sha256` when known. The link redirects to the zip, or you serve it yourself with the `cls_download_url` filter:
 
