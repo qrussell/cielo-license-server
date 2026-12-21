@@ -314,7 +314,7 @@ class CLS_Setup {
 			);
 		}
 		$settings = array();
-		foreach ( array( 'cls_products', 'cls_plans', 'cls_store_name', 'cls_account_url', 'cls_terms_text', 'cls_news_text', 'cls_legacy_product', 'cls_ip_header', 'cls_trusted_proxies', 'cls_api_url', 'cls_data_version' ) as $option ) {
+		foreach ( array( 'cls_products', 'cls_plans', 'cls_store_name', 'cls_account_url', 'cls_terms_text', 'cls_news_text', 'cls_look', 'cls_legacy_product', 'cls_ip_header', 'cls_trusted_proxies', 'cls_api_url', 'cls_data_version' ) as $option ) {
 			$settings[ $option ] = get_option( $option );
 		}
 		$data = array(
