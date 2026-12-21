@@ -365,7 +365,7 @@ class CLS_Claims {
 			}
 			$claim = self::get( $claim['id'] );
 		}
-		$back = '' !== $claim['return'] ? '<p><a href="' . esc_url( $claim['return'] ) . '">' . esc_html__( 'Back to your site', 'cielo-license-server' ) . '</a></p>' : '';
+		$back = '' !== $claim['return'] ? '<p><a class="btn" href="' . esc_url( $claim['return'] ) . '">' . esc_html__( 'Back to your site', 'cielo-license-server' ) . '</a></p>' : '';
 		self::page(
 			__( 'Email confirmed', 'cielo-license-server' ),
 			'<p>' . sprintf( /* translators: 1: product name, 2: site address */ esc_html__( 'Your free %1$s license turns on by itself on %2$s in a few seconds. Your key is also on its way by email.', 'cielo-license-server' ), $name, $site ) . '</p>' . $back
@@ -407,9 +407,17 @@ class CLS_Claims {
 		header( 'X-Frame-Options: DENY' );
 		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" );
 		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $title ) . '</title>'
-			. '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1rem;color:#1d2327}button{font:inherit;padding:.6rem 1.4rem;border:0;border-radius:4px;background:#2271b1;color:#fff;cursor:pointer}small{color:#646970}</style></head><body>'
-			. '<p><small>' . esc_html( cls_store_name() ) . '</small></p><h1>' . esc_html( $title ) . '</h1>' . $body // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts above.
-			. '</body></html>';
+			. '<style>'
+			. 'body{font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:3rem 1rem;color:#15211f;background:radial-gradient(80% 60% at 100% 0%,#fff3d1 0%,rgba(255,243,209,0) 60%),radial-gradient(70% 60% at 0% 100%,#d6f6ec 0%,rgba(214,246,236,0) 60%),#f4f7f6;min-height:100vh;box-sizing:border-box}'
+			. '.card{max-width:34rem;margin:0 auto;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(15,40,35,.06),0 18px 40px -20px rgba(15,40,35,.35)}'
+			. '.top{padding:1.75rem 2rem;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(242,182,50,.45) 0%,rgba(242,182,50,0) 45%),radial-gradient(90% 120% at 0% 100%,rgba(31,194,154,.55) 0%,rgba(31,194,154,0) 55%),linear-gradient(135deg,#0b3d37,#0f5a4e 55%,#136b5c)}'
+			. '.top small{display:block;font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ffd98a}h1{margin:.35rem 0 0;font-size:1.8rem;line-height:1.2}'
+			. '.body{padding:1.75rem 2rem 2rem}small{color:#5b6b67}a{color:#0d8a74;font-weight:600}'
+			. 'button,.btn{display:block;box-sizing:border-box;text-align:center;text-decoration:none;font:inherit;font-weight:650;width:100%;padding:.9rem 1.5rem;border:0;border-radius:999px;color:#fff;background:linear-gradient(135deg,#0d8a74,#1fc29a);box-shadow:0 8px 20px -8px rgba(13,138,116,.65),inset 0 1px 0 rgba(255,255,255,.25);cursor:pointer;transition:transform .15s,filter .15s}'
+			. '.btn{color:#fff}button:hover,.btn:hover{transform:translateY(-1px);filter:saturate(1.15) brightness(1.04)}button:focus-visible,a:focus-visible{outline:3px solid #f2b632;outline-offset:2px}'
+			. '</style></head><body><div class="card">'
+			. '<div class="top"><small>' . esc_html( cls_store_name() ) . '</small><h1>' . esc_html( $title ) . '</h1></div><div class="body">' . $body // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts above.
+			. '</div></div></body></html>';
 		exit;
 	}
 

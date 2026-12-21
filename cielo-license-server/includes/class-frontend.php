@@ -19,6 +19,35 @@ class CLS_Frontend {
 		add_action( 'admin_post_nopriv_cls_signup', array( __CLASS__, 'handle_signup' ) );
 		add_action( 'admin_post_cls_signup', array( __CLASS__, 'handle_signup' ) );
 		add_action( 'admin_post_cls_account', array( __CLASS__, 'handle_account' ) );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
+	}
+
+	/**
+	 * Registers the customer pages' stylesheet and script, and loads them in the
+	 * head when the page being shown holds one of the shortcodes. The shortcodes
+	 * also ask for them, for pages a builder puts together some other way.
+	 */
+	public static function register_assets() {
+		wp_register_style( 'cls-frontend', plugins_url( 'assets/frontend.css', CLS_FILE ), array(), CLS_VERSION );
+		wp_register_script( 'cls-frontend', plugins_url( 'assets/frontend.js', CLS_FILE ), array(), CLS_VERSION, true );
+		$post = get_post();
+		if ( is_singular() && $post && ( has_shortcode( $post->post_content, 'cielo_license_signup' ) || has_shortcode( $post->post_content, 'cielo_my_licenses' ) ) ) {
+			wp_enqueue_style( 'cls-frontend' );
+		}
+	}
+
+	private static function assets() {
+		if ( ! wp_style_is( 'cls-frontend', 'registered' ) ) {
+			self::register_assets();
+		}
+		wp_enqueue_style( 'cls-frontend' );
+		wp_enqueue_script( 'cls-frontend' );
+	}
+
+	/** The colorful banner at the top of each customer page. */
+	private static function hero( $title, $lead, $extra = '' ) {
+		return '<header class="cls-hero"><div><p class="cls-eyebrow">' . esc_html( cls_store_name() ) . '</p><h2>' . esc_html( $title ) . '</h2>'
+			. ( '' !== $lead ? '<p class="cls-lead">' . esc_html( $lead ) . '</p>' : '' ) . '</div>' . $extra . '</header>';
 	}
 
 	private static function back( $args ) {
@@ -36,16 +65,20 @@ class CLS_Frontend {
 		if ( ! $product ) {
 			return current_user_can( 'manage_options' ) ? '<p>' . esc_html__( 'Cielo License Server: set product="…" to a product slug from Licenses > Settings.', 'cielo-license-server' ) . '</p>' : '';
 		}
+		self::assets();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show after a redirect.
 		$done = isset( $_GET['cls_signup'] ) ? sanitize_key( wp_unslash( $_GET['cls_signup'] ) ) : '';
 		ob_start();
-		echo '<div class="cls-signup">';
+		echo '<div class="cls-ui cls-signup"><div class="cls-panel-card">';
+		/* translators: %s: product name */
+		echo self::hero( sprintf( __( 'Get your free %s license', 'cielo-license-server' ), $product['name'] ), __( 'One email, one key. Updates start right away.', 'cielo-license-server' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero().
+		echo '<div class="cls-panel-body">';
 		if ( 'sent' === $done ) {
-			echo '<p class="cls-notice"><strong>' . esc_html__( 'Check your email.', 'cielo-license-server' ) . '</strong> ' . esc_html__( 'Your license key is on its way.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice"><span><strong>' . esc_html__( 'Check your email.', 'cielo-license-server' ) . '</strong> ' . esc_html__( 'Your license key is on its way.', 'cielo-license-server' ) . '</span></p>';
 		} elseif ( 'slow' === $done ) {
-			echo '<p class="cls-notice">' . esc_html__( 'Too many sign-ups from here just now. Please try again in an hour.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice cls-notice-warn"><span>' . esc_html__( 'Too many sign-ups from here just now. Please try again in an hour.', 'cielo-license-server' ) . '</span></p>';
 		} elseif ( 'email' === $done ) {
-			echo '<p class="cls-notice">' . esc_html__( 'Please enter a valid email address.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice cls-notice-warn"><span>' . esc_html__( 'Please enter a valid email address.', 'cielo-license-server' ) . '</span></p>';
 		}
 		if ( ! cls_free_window_open( $product ) ) {
 			if ( '' !== $product['free_from'] && gmdate( 'Y-m-d' ) < $product['free_from'] ) {
@@ -53,14 +86,13 @@ class CLS_Frontend {
 				echo '<p>' . esc_html( sprintf( __( 'Free %1$s licenses open on %2$s.', 'cielo-license-server' ), $product['name'], date_i18n( get_option( 'date_format' ), strtotime( $product['free_from'] . ' 12:00:00 UTC' ) ) ) ) . '</p>';
 			} else {
 				/* translators: %s: product name */
-				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) );
+				echo '<p>' . esc_html( sprintf( __( 'Free %s licenses are no longer offered.', 'cielo-license-server' ), $product['name'] ) ) . '</p>';
 				if ( '' !== $product['buy_url'] ) {
 					/* translators: %s: product name */
-					echo ' <a href="' . esc_url( $product['buy_url'] ) . '">' . esc_html( sprintf( __( 'Buy a %s license', 'cielo-license-server' ), $product['name'] ) ) . '</a>';
+					echo '<p><a class="cls-btn cls-btn-brass" href="' . esc_url( $product['buy_url'] ) . '">' . esc_html( sprintf( __( 'Buy a %s license', 'cielo-license-server' ), $product['name'] ) ) . '</a></p>';
 				}
-				echo '</p>';
 			}
-			echo '</div>';
+			echo '</div></div></div>';
 			return ob_get_clean();
 		}
 		$user  = wp_get_current_user();
@@ -70,16 +102,16 @@ class CLS_Frontend {
 			<input type="hidden" name="action" value="cls_signup">
 			<input type="hidden" name="product" value="<?php echo esc_attr( $slug ); ?>">
 			<?php wp_nonce_field( 'cls_signup', 'cls_nonce' ); ?>
-			<p><label for="cls-email"><?php esc_html_e( 'Email', 'cielo-license-server' ); ?></label><br>
-				<input type="email" id="cls-email" name="email" required value="<?php echo esc_attr( $email ); ?>" autocomplete="email"></p>
+			<p><label for="cls-email"><?php esc_html_e( 'Email', 'cielo-license-server' ); ?></label>
+				<input type="email" id="cls-email" name="email" required value="<?php echo esc_attr( $email ); ?>" autocomplete="email" placeholder="you@example.com"></p>
 			<p style="position:absolute;left:-9999px" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
-			<p><label><input type="checkbox" name="news" value="1"> <?php echo esc_html( self::news_text() ); ?></label></p>
+			<p><label class="cls-check"><input type="checkbox" name="news" value="1"> <?php echo esc_html( self::news_text() ); ?></label></p>
 			<p><button type="submit"><?php echo esc_html( sprintf( /* translators: %s: product name */ __( 'Email me a free %s license', 'cielo-license-server' ), $product['name'] ) ); ?></button></p>
 			<p class="cls-small"><?php echo esc_html( sprintf( /* translators: %s: when updates end */ __( 'No account needed: the key comes by email. %s.', 'cielo-license-server' ), cls_expiry_text( cls_expiry_from_rule( cls_plan( $slug, 'free' )['term'] ) ) ) ); ?></p>
 			<p class="cls-small cls-terms"><?php echo esc_html( cls_terms_text() ); ?></p>
 		</form>
 		<?php
-		echo '</div>';
+		echo '</div></div></div>';
 		return ob_get_clean();
 	}
 
@@ -121,78 +153,166 @@ class CLS_Frontend {
 	/* ---------- My licenses ---------- */
 
 	public static function account_shortcode() {
+		self::assets();
 		if ( ! is_user_logged_in() ) {
 			ob_start();
-			echo '<p>' . esc_html__( 'Sign in to see your licenses.', 'cielo-license-server' ) . '</p>';
+			echo '<div class="cls-ui cls-account"><div class="cls-panel-card">';
+			echo self::hero( __( 'Your licenses', 'cielo-license-server' ), __( 'Sign in to see your licenses.', 'cielo-license-server' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero().
+			echo '<div class="cls-panel-body">';
 			wp_login_form( array( 'redirect' => get_permalink() ) );
-			echo '<p><a href="' . esc_url( wp_lostpassword_url( get_permalink() ) ) . '">' . esc_html__( 'Forgot or never chose a password?', 'cielo-license-server' ) . '</a></p>';
+			echo '<p class="cls-small"><a href="' . esc_url( wp_lostpassword_url( get_permalink() ) ) . '">' . esc_html__( 'Forgot or never chose a password?', 'cielo-license-server' ) . '</a></p>';
+			echo '</div></div></div>';
 			return ob_get_clean();
 		}
 		$user     = wp_get_current_user();
 		$licenses = cls_user_licenses( $user );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show after a redirect.
 		$done = isset( $_GET['cls_account'] ) ? sanitize_key( wp_unslash( $_GET['cls_account'] ) ) : '';
+
+		$rows  = array();
+		$sites = 0;
+		$live  = 0;
+		foreach ( $licenses as $license ) {
+			$state = self::license_state( $license );
+			$rows[] = array( $license, $state );
+			$sites += count( $license['domains'] );
+			$live  += in_array( $state[0], array( 'ok', 'soon' ), true ) ? 1 : 0;
+		}
+
 		ob_start();
-		echo '<div class="cls-account">';
+		echo '<div class="cls-ui cls-account">';
+		$name  = '' !== $user->first_name ? $user->first_name : $user->display_name;
+		$stats = $licenses ? '<div class="cls-stats">'
+			. self::stat( count( $licenses ), _n( 'License', 'Licenses', count( $licenses ), 'cielo-license-server' ), '' )
+			. self::stat( $live, __( 'Getting updates', 'cielo-license-server' ), 'cls-stat-ok' )
+			. self::stat( $sites, _n( 'Site in use', 'Sites in use', $sites, 'cielo-license-server' ), 'cls-stat-gold' )
+			. '</div>' : '';
+		/* translators: %s: the customer's first or display name */
+		echo self::hero( __( 'Your licenses', 'cielo-license-server' ), sprintf( __( 'Hi %s. Your keys, updates and the sites that use them, all in one place.', 'cielo-license-server' ), $name ), $stats ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero() and stat().
 		if ( 'freed' === $done ) {
-			echo '<p class="cls-notice">' . esc_html__( 'Site freed. You can now activate this license on another site.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice"><span>' . esc_html__( 'Site freed. You can now activate this license on another site.', 'cielo-license-server' ) . '</span></p>';
 		} elseif ( 'sent' === $done ) {
-			echo '<p class="cls-notice">' . esc_html__( 'License email sent.', 'cielo-license-server' ) . '</p>';
+			echo '<p class="cls-notice"><span>' . esc_html__( 'License email sent.', 'cielo-license-server' ) . '</span></p>';
 		}
 		if ( ! $licenses ) {
-			echo '<p>' . esc_html__( 'You have no licenses yet.', 'cielo-license-server' ) . '</p></div>';
+			echo '<div class="cls-blank"><p>' . esc_html__( 'You have no licenses yet.', 'cielo-license-server' ) . '</p></div></div>';
 			return ob_get_clean();
 		}
-		echo '<table class="cls-licenses"><thead><tr><th>' . esc_html__( 'Plugin', 'cielo-license-server' ) . '</th><th>' . esc_html__( 'License key', 'cielo-license-server' ) . '</th><th>' . esc_html__( 'Updates', 'cielo-license-server' ) . '</th><th>' . esc_html__( 'Active on', 'cielo-license-server' ) . '</th></tr></thead><tbody>';
-		foreach ( $licenses as $license ) {
-			$product = cls_product( $license['plugin'] );
-			$name    = 'all-access' === $license['plugin'] ? __( 'All plugins', 'cielo-license-server' ) : ( $product ? $product['name'] : $license['plugin'] );
-			if ( 'revoked' === $license['status'] ) {
-				$updates = __( 'Turned off', 'cielo-license-server' );
-			} elseif ( cls_is_past( $license['expires'] ) ) {
-				$updates = __( 'Ended', 'cielo-license-server' );
-			} else {
-				$updates = cls_expiry_text( $license['expires'] );
-			}
+		$types = cls_include_types();
+		echo '<div class="cls-cards cls-licenses">';
+		foreach ( $rows as $row ) {
+			list( $license, $state ) = $row;
+			$product  = cls_product( $license['plugin'] );
+			$name     = 'all-access' === $license['plugin'] ? __( 'All plugins', 'cielo-license-server' ) : ( $product ? $product['name'] : $license['plugin'] );
 			$plan     = cls_plan( $license['plugin'], $license['plan'] );
-			$types    = cls_include_types();
-			$includes = array_map(
-				function ( $type ) use ( $types ) {
-					return isset( $types[ $type ] ) ? $types[ $type ] : $type;
-				},
-				cls_license_includes( $license )
-			);
-			echo '<tr><td>' . esc_html( $name ) . ' <small>(' . esc_html( $plan ? $plan['name'] : $license['plan'] ) . ')</small>';
-			echo '<br><small class="cls-includes">' . esc_html( implode( ', ', $includes ) ) . '</small></td>';
-			echo '<td><code>' . esc_html( $license['key'] ) . '</code><br>';
-			self::account_button( $license['id'], 'resend', '', __( 'Email it to me', 'cielo-license-server' ) );
-			$end = cls_updates_end_text( $product );
-			echo '</td><td>' . esc_html( $updates ) . ( $end ? '<br><strong>' . esc_html( $end ) . '</strong>' : '' ) . '</td><td>';
-			if ( ! $license['domains'] ) {
-				esc_html_e( 'Not active on any site', 'cielo-license-server' );
-			}
-			foreach ( $license['domains'] as $domain ) {
-				echo '<div>' . esc_html( $domain ) . ' ';
-				self::account_button( $license['id'], 'free', $domain, __( 'Free this site', 'cielo-license-server' ) );
+			$includes = cls_license_includes( $license );
+			$colors   = self::accent( $license['plugin'] );
+			$end      = cls_updates_end_text( $product );
+			$used     = count( $license['domains'] );
+			$max      = (int) $license['max_domains'];
+
+			echo '<article class="cls-card" style="--cls-accent:' . esc_attr( $colors[0] ) . ';--cls-accent-2:' . esc_attr( $colors[1] ) . '">';
+			echo '<div class="cls-card-head"><span class="cls-avatar" aria-hidden="true">' . esc_html( function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $name, 0, 1 ) ) : strtoupper( substr( $name, 0, 1 ) ) ) . '</span>';
+			echo '<div class="cls-card-title"><h3>' . esc_html( $name ) . '</h3><span class="cls-plan">' . esc_html( sprintf( /* translators: %s: plan name */ __( '%s plan', 'cielo-license-server' ), $plan ? $plan['name'] : $license['plan'] ) ) . '</span></div>';
+			echo '<span class="cls-pill cls-pill-' . esc_attr( $state[0] ) . '">' . esc_html( $state[1] ) . '</span></div>';
+
+			if ( $includes ) {
+				echo '<div class="cls-includes" aria-label="' . esc_attr__( 'Includes', 'cielo-license-server' ) . '">';
+				foreach ( $includes as $type ) {
+					echo '<span class="cls-tag">' . esc_html( isset( $types[ $type ] ) ? $types[ $type ] : $type ) . '</span>';
+				}
 				echo '</div>';
 			}
-			echo '</td></tr>';
+
+			echo '<div class="cls-grid">';
+			echo '<div class="cls-panel"><span class="cls-label">' . esc_html__( 'License key', 'cielo-license-server' ) . '</span>';
+			echo '<div class="cls-keybox"><code>' . esc_html( $license['key'] ) . '</code>';
+			echo '<button type="button" class="cls-chip-btn cls-chip-teal cls-copy" hidden data-copy="' . esc_attr( $license['key'] ) . '" data-done="' . esc_attr__( 'Copied', 'cielo-license-server' ) . '">' . esc_html__( 'Copy', 'cielo-license-server' ) . '</button></div>';
+			echo '<div class="cls-actions">';
+			self::account_button( $license['id'], 'resend', '', __( 'Email it to me', 'cielo-license-server' ), 'cls-chip-brass' );
+			echo '</div></div>';
+
+			echo '<div class="cls-panel"><span class="cls-label">' . esc_html__( 'Updates', 'cielo-license-server' ) . '</span>';
+			echo '<p class="cls-updates">' . esc_html( $state[2] ) . '</p>';
+			if ( $end ) {
+				echo '<p class="cls-end"><strong>' . esc_html( $end ) . '</strong></p>';
+			}
+			echo '</div>';
+
+			echo '<div class="cls-panel cls-panel-wide"><span class="cls-label">';
+			if ( $max ) {
+				/* translators: 1: sites in use, 2: sites allowed */
+				echo esc_html( sprintf( __( 'Active on %1$d of %2$d sites', 'cielo-license-server' ), $used, $max ) ) . '</span>';
+				echo '<div class="cls-meter" role="presentation"><span style="width:' . esc_attr( min( 100, round( 100 * $used / $max ) ) ) . '%"></span></div>';
+			} else {
+				echo esc_html__( 'Active on', 'cielo-license-server' ) . '</span>';
+			}
+			if ( ! $license['domains'] ) {
+				echo '<p class="cls-empty">' . esc_html__( 'Not active on any site', 'cielo-license-server' ) . '</p>';
+			} else {
+				echo '<ul class="cls-sites">';
+				foreach ( $license['domains'] as $domain ) {
+					echo '<li class="cls-site"><span class="cls-site-name">' . esc_html( $domain ) . '</span>';
+					self::account_button( $license['id'], 'free', $domain, __( 'Free this site', 'cielo-license-server' ), 'cls-chip-coral' );
+					echo '</li>';
+				}
+				echo '</ul>';
+			}
+			echo '</div></div></article>';
 		}
-		echo '</tbody></table>';
-		echo '<p class="cls-small">' . esc_html__( 'Moving a site? Deactivate the license in the plugin\'s settings, or free the old site here, then activate it on the new site.', 'cielo-license-server' ) . '</p>';
-		echo '<p class="cls-small cls-terms">' . esc_html( cls_terms_text() ) . '</p></div>';
+		echo '</div>';
+		echo '<div class="cls-foot"><p class="cls-small">' . esc_html__( 'Moving a site? Deactivate the license in the plugin\'s settings, or free the old site here, then activate it on the new site.', 'cielo-license-server' ) . '</p>';
+		echo '<p class="cls-small cls-terms">' . esc_html( cls_terms_text() ) . '</p></div></div>';
 		return ob_get_clean();
 	}
 
-	private static function account_button( $license_id, $do, $domain, $label ) {
+	/**
+	 * A license's state for My licenses: pill class, pill label, updates line.
+	 *
+	 * @return string[]
+	 */
+	private static function license_state( $license ) {
+		if ( 'revoked' === $license['status'] ) {
+			return array( 'off', __( 'Turned off', 'cielo-license-server' ), __( 'Turned off', 'cielo-license-server' ) );
+		}
+		if ( cls_is_past( $license['expires'] ) ) {
+			return array( 'ended', __( 'Ended', 'cielo-license-server' ), __( 'Ended', 'cielo-license-server' ) );
+		}
+		$text = cls_expiry_text( $license['expires'] );
+		$ends = '' === (string) $license['expires'] || 'lifetime' === $license['expires'] ? false : strtotime( $license['expires'] . ' 23:59:59 UTC' );
+		if ( $ends && $ends - time() < 30 * DAY_IN_SECONDS ) {
+			return array( 'soon', __( 'Ends soon', 'cielo-license-server' ), $text );
+		}
+		return array( 'ok', __( 'Active', 'cielo-license-server' ), $text );
+	}
+
+	private static function stat( $number, $label, $class ) {
+		return '<div class="cls-stat ' . esc_attr( $class ) . '"><strong>' . esc_html( number_format_i18n( $number ) ) . '</strong><span>' . esc_html( $label ) . '</span></div>';
+	}
+
+	/** Two colors for a product's card, picked from its slug so each product keeps its own. */
+	private static function accent( $slug ) {
+		$pairs = array(
+			array( '#0d8a74', '#1fc29a' ),
+			array( '#2563eb', '#38bdf8' ),
+			array( '#7c3aed', '#c084fc' ),
+			array( '#db2777', '#fb7185' ),
+			array( '#d97706', '#fbbf24' ),
+			array( '#0891b2', '#2dd4bf' ),
+			array( '#e5604b', '#f59e0b' ),
+		);
+		return $pairs[ abs( crc32( (string) $slug ) ) % count( $pairs ) ];
+	}
+
+	private static function account_button( $license_id, $do, $domain, $label, $color ) {
 		?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cls_account">
 			<input type="hidden" name="do" value="<?php echo esc_attr( $do ); ?>">
 			<input type="hidden" name="license" value="<?php echo esc_attr( $license_id ); ?>">
 			<input type="hidden" name="domain" value="<?php echo esc_attr( $domain ); ?>">
 			<?php wp_nonce_field( 'cls_account_' . $license_id, 'cls_nonce' ); ?>
-			<button type="submit" class="cls-link"><?php echo esc_html( $label ); ?></button>
+			<button type="submit" class="cls-chip-btn <?php echo esc_attr( $color ); ?>"><?php echo esc_html( $label ); ?></button>
 		</form>
 		<?php
 	}
