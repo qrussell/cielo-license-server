@@ -19,6 +19,9 @@ class CLS_Setup {
 		add_action( 'admin_post_cls_backup_licenses', array( __CLASS__, 'backup_licenses' ) );
 		add_action( 'admin_post_cls_check_address', array( __CLASS__, 'check_address' ) );
 		add_action( 'admin_post_cls_test_email', array( __CLASS__, 'test_email' ) );
+		add_action( 'admin_post_cls_drop_db_key', array( __CLASS__, 'drop_db_key' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'key_notice' ) );
+		add_filter( 'site_status_tests', array( __CLASS__, 'site_health_tests' ) );
 	}
 
 	public static function menu() {
@@ -53,7 +56,7 @@ class CLS_Setup {
 		$api_url   = (string) get_option( 'cls_api_url', '' );
 		$checked   = get_option( 'cls_address_check' );
 		$header    = (string) get_option( 'cls_ip_header', '' );
-		$key_safe  = ( defined( 'CLS_SIGNING_SECRET' ) && CLS_SIGNING_SECRET ) || (int) get_option( 'cls_key_backup_at', 0 ) > 0;
+		$key       = CLS_Signing::key_state();
 		$plans_set = (array) get_option( 'cls_plans', array() );
 		$steps     = array();
 
@@ -102,9 +105,9 @@ class CLS_Setup {
 			__( 'Copy the public key below into each plugin that uses this server, with the License API address. Plugins then refuse any answer or update that did not come from this server.', 'cielo-license-server' ),
 		);
 		$steps[] = array(
-			$key_safe,
-			__( 'Back up the signing key', 'cielo-license-server' ),
-			__( 'If the key is lost, every client plugin needs an update with a new public key. Download the key backup below and keep it somewhere safe (a password manager), or add its line to wp-config.php. Also keep regular database backups: they hold every license.', 'cielo-license-server' ),
+			'ok' === $key['constant'] && ! $key['db_copy'],
+			__( 'Back up the signing key and keep it out of the database', 'cielo-license-server' ),
+			self::key_step_text( $key ),
 		);
 		$steps[] = array(
 			'' !== $header ? true : null,
@@ -137,6 +140,87 @@ class CLS_Setup {
 		return $steps;
 	}
 
+	/** What the signing key step says, for each state of CLS_Signing::key_state(). */
+	private static function key_step_text( $key ) {
+		$how = __( 'Anyone with the key can sign answers and point every client plugin at an update, and a database backup or leak would carry it. Download the key backup below, keep it in a password manager, and add its <code>define( \'CLS_SIGNING_SECRET\', … );</code> line to wp-config.php. Then press Remove the copy in the database below.', 'cielo-license-server' );
+		if ( 'invalid' === $key['constant'] ) {
+			return '<strong>' . __( 'CLS_SIGNING_SECRET in wp-config.php is not a valid key, so answers are not signed and client plugins refuse them. Paste the line from the key backup again.', 'cielo-license-server' ) . '</strong>';
+		}
+		if ( 'ok' === $key['constant'] && false === $key['same'] ) {
+			/* translators: 1: key id of the constant, 2: key id of the database copy */
+			return '<strong>' . sprintf( __( 'CLS_SIGNING_SECRET in wp-config.php (key id %1$s) is not the key this store used before (key id %2$s). Answers are signed with the new key, which client plugins built with the old one refuse. Put back the line from the key backup, unless every client plugin already carries the new key.', 'cielo-license-server' ), esc_html( CLS_Signing::key_id() ), esc_html( $key['db_id'] ) ) . '</strong>';
+		}
+		if ( 'ok' === $key['constant'] && $key['db_copy'] ) {
+			return __( 'The key is in wp-config.php and is the same as the copy in the database. Press Remove the copy in the database below, so database backups no longer hold it.', 'cielo-license-server' );
+		}
+		if ( 'ok' === $key['constant'] ) {
+			return __( 'The key is kept in wp-config.php (CLS_SIGNING_SECRET) and nowhere in the database. Keep the key backup in a password manager: if it is lost, every client plugin needs an update with a new public key.', 'cielo-license-server' );
+		}
+		return $how;
+	}
+
+	/** Shown on every admin screen when the signing key setting would make client plugins refuse answers. */
+	public static function key_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$key = CLS_Signing::key_state();
+		if ( 'invalid' !== $key['constant'] && false !== $key['same'] ) {
+			return;
+		}
+		$setup = admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' );
+		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Cielo License Server:', 'cielo-license-server' ) . '</strong> ';
+		echo wp_kses( self::key_step_text( $key ), array( 'strong' => array(), 'code' => array() ) );
+		echo ' <a href="' . esc_url( $setup ) . '">' . esc_html__( 'Open Setup', 'cielo-license-server' ) . '</a></p></div>';
+	}
+
+	/**
+	 * Tools > Site Health: where the signing key is kept.
+	 *
+	 * @param array $tests Site Health tests.
+	 */
+	public static function site_health_tests( $tests ) {
+		$tests['direct']['cls_signing_key'] = array(
+			'label' => __( 'License server signing key', 'cielo-license-server' ),
+			'test'  => array( __CLASS__, 'site_health_key' ),
+		);
+		return $tests;
+	}
+
+	/** The Site Health result for the signing key. */
+	public static function site_health_key() {
+		$key    = CLS_Signing::key_state();
+		$status = 'recommended';
+		$label  = __( 'The license server\'s signing key is kept in the database', 'cielo-license-server' );
+		if ( 'invalid' === $key['constant'] || false === $key['same'] ) {
+			$status = 'critical';
+			$label  = __( 'The license server\'s signing key in wp-config.php needs attention', 'cielo-license-server' );
+		} elseif ( 'ok' === $key['constant'] && ! $key['db_copy'] ) {
+			$status = 'good';
+			$label  = __( 'The license server\'s signing key is kept outside the database', 'cielo-license-server' );
+		} elseif ( 'ok' === $key['constant'] ) {
+			$label = __( 'The license server\'s signing key still has a copy in the database', 'cielo-license-server' );
+		}
+		return array(
+			'label'       => $label,
+			'status'      => $status,
+			'badge'       => array(
+				'label' => __( 'Security', 'cielo-license-server' ),
+				'color' => 'blue',
+			),
+			'description' => '<p>' . wp_kses( self::key_step_text( $key ), array( 'strong' => array(), 'code' => array() ) ) . '</p>',
+			'actions'     => '<p><a href="' . esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) ) . '">' . esc_html__( 'Open Licenses > Setup', 'cielo-license-server' ) . '</a></p>',
+			'test'        => 'cls_signing_key',
+		);
+	}
+
+	/** Removes the database copy of the signing key (Setup button; needs the confirmation box). */
+	public static function drop_db_key() {
+		self::guard( 'cls_drop_db_key' );
+		$confirmed = ! empty( $_POST['cls_confirm'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in guard().
+		self::back( $confirmed && CLS_Signing::drop_database_copy() ? 'key_dropped' : 'key_not_dropped' );
+	}
+
 	private static function button( $action, $label, $primary = false ) {
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin:0 8px 8px 0">
@@ -157,6 +241,8 @@ class CLS_Setup {
 			'address_ok'  => array( 'success', __( 'The License API address answers with this server\'s public key.', 'cielo-license-server' ) ),
 			'address_bad' => array( 'error', __( 'The License API address did not answer with this server\'s public key. Check the DNS and the web server\'s site alias, and that the address ends in /wp-json/cielo-licenses/v1/.', 'cielo-license-server' ) ),
 			'email'       => array( 'success', __( 'Test email sent to your address. Check that it arrived.', 'cielo-license-server' ) ),
+			'key_dropped' => array( 'success', __( 'The copy of the signing key in the database is removed. The key now lives only in wp-config.php and your key backup.', 'cielo-license-server' ) ),
+			'key_not_dropped' => array( 'error', __( 'The database copy was kept: tick the box, and make sure CLS_SIGNING_SECRET in wp-config.php holds the same key.', 'cielo-license-server' ) ),
 		);
 		$public = CLS_Signing::public_key();
 		$steps  = self::steps();
@@ -222,6 +308,15 @@ class CLS_Setup {
 			self::button( 'cls_backup_licenses', __( 'Download a backup of all licenses', 'cielo-license-server' ) );
 			?>
 			</p>
+			<?php $key = CLS_Signing::key_state(); ?>
+			<?php if ( 'ok' === $key['constant'] && $key['db_copy'] && true === $key['same'] ) : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="cls_drop_db_key">
+					<?php wp_nonce_field( 'cls_drop_db_key', 'cls_nonce' ); ?>
+					<label><input type="checkbox" name="cls_confirm" value="1" required> <?php esc_html_e( 'I keep the key backup somewhere safe, outside this site.', 'cielo-license-server' ); ?></label>
+					<button type="submit" class="button"><?php esc_html_e( 'Remove the copy in the database', 'cielo-license-server' ); ?></button>
+				</form>
+			<?php endif; ?>
 			<p class="description">
 			<?php
 			$at = (int) get_option( 'cls_key_backup_at', 0 );
