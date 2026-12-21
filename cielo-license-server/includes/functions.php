@@ -557,6 +557,21 @@ function cls_free_window_open( $product ) {
 
 /* ---------- Licenses ---------- */
 
+/**
+ * The capability a user needs to see and change licenses: manage_options
+ * (administrators) unless the filter names another, such as a support role's.
+ * Settings, Setup, Installations and Integrate always need manage_options.
+ */
+function cls_license_capability() {
+	/**
+	 * Filters the capability that lets a user see and change licenses.
+	 *
+	 * @param string $capability Default manage_options.
+	 */
+	$cap = apply_filters( 'cls_license_capability', 'manage_options' );
+	return is_string( $cap ) && '' !== $cap ? $cap : 'manage_options';
+}
+
 /** A new key that no license has yet. */
 function cls_new_key() {
 	do {

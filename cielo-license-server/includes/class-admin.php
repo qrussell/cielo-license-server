@@ -13,6 +13,7 @@ class CLS_Admin {
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_filter( 'user_has_cap', array( __CLASS__, 'grant_license_caps' ), 10, 4 );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_meta_boxes' ) );
 		add_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10, 2 );
 		add_filter( 'manage_cielo_license_posts_columns', array( __CLASS__, 'columns' ) );
@@ -37,11 +38,38 @@ class CLS_Admin {
 				'show_in_rest'    => false,
 				'menu_icon'       => 'dashicons-admin-network',
 				'supports'        => array( 'title' ),
-				'capability_type' => 'post',
-				'capabilities'    => array( 'create_posts' => CLS_Self_License::locked() ? 'do_not_allow' : 'manage_options' ),
+				// Licenses have capabilities of their own (edit_cielo_licenses and so on),
+				// so authors and editors, who may edit posts, never see keys or emails.
+				// Only users with cls_license_capability() get them (grant_license_caps()).
+				'capability_type' => array( 'cielo_license', 'cielo_licenses' ),
+				'capabilities'    => array( 'create_posts' => CLS_Self_License::locked() ? 'do_not_allow' : 'edit_cielo_licenses' ),
 				'map_meta_cap'    => true,
 			)
 		);
+	}
+
+	/**
+	 * Gives the license post type's capabilities (edit_cielo_licenses,
+	 * delete_others_cielo_licenses and so on) to users who have
+	 * cls_license_capability(), by default administrators (manage_options).
+	 * Nothing is saved in user roles, so removing the plugin leaves no trace.
+	 *
+	 * @param array   $allcaps The user's capabilities.
+	 * @param array   $caps    The capabilities being checked.
+	 * @param array   $args    The check's arguments.
+	 * @param WP_User $user    The user.
+	 */
+	public static function grant_license_caps( $allcaps, $caps, $args, $user ) {
+		$needed = cls_license_capability();
+		if ( empty( $allcaps[ $needed ] ) ) {
+			return $allcaps;
+		}
+		foreach ( (array) $caps as $cap ) {
+			if ( is_string( $cap ) && '_cielo_licenses' === substr( $cap, -15 ) ) {
+				$allcaps[ $cap ] = true;
+			}
+		}
+		return $allcaps;
 	}
 
 	public static function add_meta_boxes() {
@@ -186,7 +214,7 @@ class CLS_Admin {
 		if ( ! isset( $_POST['cielo_license_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['cielo_license_nonce'] ) ), 'cielo_save_license' ) ) {
 			return;
 		}
-		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_options' ) ) {
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( cls_license_capability() ) ) {
 			return;
 		}
 		$key = isset( $_POST['cielo_license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', sanitize_text_field( wp_unslash( $_POST['cielo_license_key'] ) ) ) : '';

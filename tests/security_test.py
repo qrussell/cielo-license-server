@@ -1,4 +1,4 @@
-"""Cielo License Server security checks: rate limits (more to come with each hardening step).
+"""Cielo License Server security checks: rate limits and who can see and change licenses.
 Run after setup-site.sh, like api_test.py."""
 import os, re, subprocess, sys, time, requests
 
@@ -57,6 +57,58 @@ for i in range(30):
 code, r = post('verify', dict(license_key=keys[1], email='host1@example.com', domain='k1-0.example.com', plugin='notebook'))
 check('after 30 unknown keys, that address waits, even with a real key', code == 429 and r.get('status') == 'rate_limited', (code, r))
 clear_limits()
+
+# ---- Who can see and change licenses ----
+from urllib.parse import unquote
+lic = php("$id = cls_create_license(array('plugin' => 'notebook', 'email' => 'secret-owner@example.com')); echo $id . ',' . get_post_meta($id, '_license_key', true);").split(',')
+LID, LKEY = int(lic[0]), lic[1]
+
+def user_session(role):
+    login = 'sec_' + role
+    php("if (!get_user_by('login', '%s')) { wp_insert_user(array('user_login' => '%s', 'user_pass' => 'sec-pass-123', 'user_email' => '%s@example.com', 'role' => '%s')); }" % (login, login, login, role))
+    s = requests.Session()
+    s.post(SITE + '/wp-login.php', data={'log': login, 'pwd': 'sec-pass-123', 'wp-submit': 'Log In', 'testcookie': '1'}, cookies={'wordpress_test_cookie': 'WP Cookie check'})
+    return login, s
+
+def nonce_for(login, s, action):
+    cookie = next((unquote(c.value) for c in s.cookies if c.name.startswith('wordpress_logged_in_')), '')
+    return php("$u = get_user_by('login', '%s'); wp_set_current_user($u->ID); $_COOKIE[LOGGED_IN_COOKIE] = '%s'; echo wp_create_nonce('%s');" % (login, cookie, action))
+
+def can(login, cap, *args):
+    extra = ''.join(', ' + str(a) for a in args)
+    return php("$u = get_user_by('login', '%s'); echo user_can($u, '%s'%s) ? 'yes' : 'no';" % (login, cap, extra)) == 'yes'
+
+ADMIN_POST = SITE + '/wp-admin/admin-post.php'
+for role in ('subscriber', 'contributor', 'author', 'editor'):
+    login, s = user_session(role)
+    listing = s.get(SITE + '/wp-admin/edit.php?post_type=cielo_license')
+    edit = s.get(SITE + '/wp-admin/post.php?post=%d&action=edit' % LID)
+    check('%s: the license list and screen show no key or email' % role,
+          LKEY not in listing.text and 'secret-owner@example.com' not in listing.text and LKEY not in edit.text and 'secret-owner@example.com' not in edit.text,
+          (listing.status_code, edit.status_code))
+    check('%s: may not edit, delete or add licenses' % role,
+          not can(login, 'edit_post', LID) and not can(login, 'delete_post', LID) and not can(login, 'edit_cielo_licenses') and not can(login, 'delete_others_cielo_licenses'), '')
+    s.get(SITE + '/wp-admin/post.php', params={'post': LID, 'action': 'trash', '_wpnonce': nonce_for(login, s, 'trash-post_%d' % LID)})
+    check('%s: trashing a license with a valid nonce does nothing' % role, php("echo get_post_status(%d);" % LID) == 'publish', '')
+    leaked = []
+    for action, field in (('cls_backup_key', 'cls_nonce'), ('cls_backup_licenses', 'cls_nonce'), ('cls_test_email', 'cls_nonce'), ('cls_check_address', 'cls_nonce'), ('cls_settings', 'cls_nonce'), ('cls_import_product', 'cls_import_nonce'), ('cls_integrate_download', '_wpnonce')):
+        r = s.post(ADMIN_POST, data={'action': action, field: nonce_for(login, s, action), 'product': 'notebook', 'what': 'json'}, allow_redirects=False)
+        if r.status_code in (200, 302) and ('CLS_SIGNING_SECRET' in r.text or LKEY in r.text or 'cls_done' in r.headers.get('Location', '') or 'updated' in r.headers.get('Location', '') or 'attachment' in r.headers.get('Content-Disposition', '')):
+            leaked.append(action)
+    check('%s: store actions (key and license backups, settings, import, Integrate downloads) are refused even with a valid nonce' % role, not leaked, leaked)
+
+login, s = 'admin', requests.Session()
+s.post(SITE + '/wp-login.php', data={'log': 'admin', 'pwd': 'admin-pass-123', 'wp-submit': 'Log In', 'testcookie': '1'}, cookies={'wordpress_test_cookie': 'WP Cookie check'})
+r = s.post(ADMIN_POST, data={'action': 'cls_backup_key', 'cls_nonce': nonce_for(login, s, 'cls_backup_key')}, allow_redirects=False)
+r2 = s.post(ADMIN_POST, data={'action': 'cls_backup_licenses', 'cls_nonce': nonce_for(login, s, 'cls_backup_licenses')}, allow_redirects=False)
+check('administrators still download the key and license backups (so the refusals above are real)', 'CLS_SIGNING_SECRET' in r.text and LKEY in r2.text, (r.status_code, r2.status_code))
+edit = s.get(SITE + '/wp-admin/post.php?post=%d&action=edit' % LID)
+check('administrators still see the license screen with its key', LKEY in edit.text, edit.status_code)
+r = requests.post(ADMIN_POST, data={'action': 'cls_backup_key'}, allow_redirects=False)
+check('logged out: the signing key backup is refused', 'CLS_SIGNING_SECRET' not in r.text, r.status_code)
+check('administrators keep every license capability', all(can('admin', c, *a) for c, a in (('edit_post', (LID,)), ('delete_post', (LID,)), ('edit_cielo_licenses', ()), ('edit_others_cielo_licenses', ())) ), '')
+check('the cls_license_capability filter can let another role manage licenses', php("add_filter('cls_license_capability', function () { return 'edit_others_posts'; }); $u = get_user_by('login', 'sec_editor'); echo (user_can($u, 'edit_post', %d) && ! user_can($u, 'manage_options')) ? 'ok' : 'no';" % LID) == 'ok', '')
+check('the license capabilities never reach anyone through the post type alone', php("$o = get_post_type_object('cielo_license'); echo ($o->cap->edit_posts === 'edit_cielo_licenses' && $o->cap->delete_others_posts === 'delete_others_cielo_licenses') ? 'ok' : 'no';") == 'ok', '')
 
 ok = sum(1 for _, c in results if c)
 print(f'{ok}/{len(results)} passed')
