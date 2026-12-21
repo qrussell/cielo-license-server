@@ -499,7 +499,7 @@ check('a license whose own list leaves out updates gets the version but no downl
 php("delete_post_meta(cls_find_license('%s'), '_license_includes'); delete_option('cls_plans');" % KEY)
 php("$p = get_option('cls_products'); $p['notebook']['free_until'] = gmdate('Y-m-d', time()+86400*30); update_option('cls_products', $p);")
 page = pat.get(SITE + '/my-licenses/').text
-check('My licenses shows each license\'s plan and what it includes', '(Free)' in page and 'cls-includes' in page and 'Updates' in page, '')
+check('My licenses shows each license\'s plan and what it includes', 'Free plan' in page and 'cls-includes' in page and 'Updates' in page, '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text
 check('Settings has a Plans table', 'name="plans[0][plan]"' in p and 'Includes' in p, '')
 
