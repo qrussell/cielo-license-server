@@ -115,6 +115,7 @@ class CLS_Integrate {
 			'sites'          => (int) $p['max_domains'],
 			'buy_url'        => $p['buy_url'],
 			'woo_product_id' => (int) $p['woo_product_id'],
+			'price'          => (string) $p['price'],
 			'updates_from'   => $p['updates_from'],
 			'updates_url'    => $p['updates_url'],
 			'unlicensed'     => $p['unlicensed'],
@@ -132,6 +133,7 @@ class CLS_Integrate {
 					'sites'          => isset( $plan['max_domains'] ) ? (int) $plan['max_domains'] : 1,
 					'includes'       => cls_clean_includes( isset( $plan['includes'] ) ? $plan['includes'] : array( 'updates' ) ),
 					'woo_product_id' => isset( $plan['woo_product_id'] ) ? (int) $plan['woo_product_id'] : 0,
+					'price'          => isset( $plan['price'] ) ? (string) cls_clean_price( $plan['price'] ) : '',
 				);
 			}
 		}

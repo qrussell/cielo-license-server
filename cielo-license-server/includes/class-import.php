@@ -21,7 +21,7 @@
  *       "unlicensed": "notify", "betas": "beta_sites",
  *       "plans": {
  *         "free":   { "name": "Free", "includes": [ "updates" ] },
- *         "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": [ "updates", "support" ], "woo_product_id": 0 }
+ *         "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": [ "updates", "support" ], "woo_product_id": 0, "price": "49" }
  *       }
  *     }
  *
@@ -130,6 +130,7 @@ class CLS_Import {
 			'name'           => '' !== $text( 'name' ) ? $text( 'name' ) : $slug,
 			'repo'           => preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', $own_repo ) ? $own_repo : $repo,
 			'woo_product_id' => absint( $text( 'woo_product_id' ) ),
+			'price'          => (string) cls_clean_price( $text( 'price' ) ),
 			'free_from'      => $text( 'free_from' ),
 			'free_until'     => $text( 'free_until' ),
 			'free_expires'   => $text( 'free_expires' ),
@@ -155,6 +156,7 @@ class CLS_Import {
 				'plan'           => $plan_slug,
 				'name'           => isset( $plan['name'] ) && is_scalar( $plan['name'] ) ? sanitize_text_field( (string) $plan['name'] ) : $plan_slug,
 				'woo_product_id' => isset( $plan['woo_product_id'] ) && is_scalar( $plan['woo_product_id'] ) ? absint( $plan['woo_product_id'] ) : 0,
+				'price'          => isset( $plan['price'] ) && is_scalar( $plan['price'] ) ? (string) cls_clean_price( $plan['price'] ) : '',
 				'term'           => isset( $plan['term'] ) && is_scalar( $plan['term'] ) ? sanitize_text_field( (string) $plan['term'] ) : '',
 				'max_domains'    => is_scalar( $sites ) ? absint( $sites ) : 1,
 				'includes'       => implode( ', ', cls_clean_includes( is_array( $includes ) ? $includes : (string) $includes ) ),

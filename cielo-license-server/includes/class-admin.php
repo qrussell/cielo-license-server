@@ -452,6 +452,8 @@ class CLS_Admin {
 		$saved = ! empty( $_GET['saved'] );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
 		$too_soon = isset( $_GET['too_soon'] ) ? sanitize_text_field( wp_unslash( $_GET['too_soon'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
+		$bad_price = isset( $_GET['bad_price'] ) ? sanitize_text_field( wp_unslash( $_GET['bad_price'] ) ) : '';
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'License settings', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '4-add-a-product-for-each-plugin', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
@@ -461,6 +463,10 @@ class CLS_Admin {
 			<?php if ( $too_soon ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: 1: product slugs, 2: days */ __( 'Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept.', 'cielo-license-server' ), $too_soon, CLS_END_NOTICE_DAYS ) ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( $bad_price ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: %s: products and plans */ __( 'Price not saved for %s: type a number such as 49 or 9.99. The earlier price was kept.', 'cielo-license-server' ), $bad_price ) ); ?></p></div>
+			<?php endif; ?>
+			<?php CLS_Prices::show_notes(); ?>
 			<?php if ( $import && ! empty( $import['error'] ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( $import['error'] ); ?></p></div>
 			<?php elseif ( '' !== $filled ) : ?>
@@ -681,7 +687,9 @@ class CLS_Admin {
 				'paid-licenses',
 				__( 'Keys sold through WooCommerce, and how many sites a new license covers. Plans below can sell more than one kind.', 'cielo-license-server' ),
 				array(
-					'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses.', 'cielo-license-server' ), '0' ),
+					'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses, unless a price is set below.', 'cielo-license-server' ), '0' ),
+					/* translators: %s: currency code */
+					'price'          => array( sprintf( __( 'Price (%s)', 'cielo-license-server' ), CLS_Prices::currency() ), 'text', __( 'What a paid license costs, such as 49 or 9.99. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead.', 'cielo-license-server' ), '' ),
 					'paid_expires'   => array( __( 'Paid updates end', 'cielo-license-server' ), 'text', __( 'How long a paid license gets updates, counted from the order: a date, a length of time (+1 year), or empty for lifetime.', 'cielo-license-server' ), '+1 year' ),
 					'max_domains'    => array( __( 'Sites', 'cielo-license-server' ), 'number', __( 'Sites a new license can be active on at a time. 0 = no limit. Local and test sites (localhost, .local, .test) never count.', 'cielo-license-server' ), '1' ),
 				),
@@ -926,6 +934,10 @@ class CLS_Admin {
 			/* translators: %d: WooCommerce product id */
 			$chips[] = sprintf( __( 'Sold as product #%d', 'cielo-license-server' ), $product['woo_product_id'] );
 		}
+		if ( isset( $product['price'] ) && '' !== (string) $product['price'] ) {
+			/* translators: %s: price */
+			$chips[] = sprintf( __( 'Price %s', 'cielo-license-server' ), CLS_Prices::display( $product['price'] ) );
+		}
 		$updates_from = cls_updates_from_choices();
 		$chips[]      = sprintf( /* translators: %s: where updates come from */ __( 'Updates: %s', 'cielo-license-server' ), $updates_from[ cls_clean_updates_from( isset( $product['updates_from'] ) ? $product['updates_from'] : '' ) ] );
 		$unlicensed   = cls_unlicensed_choices();
@@ -969,6 +981,7 @@ class CLS_Admin {
 			<li><strong><?php esc_html_e( 'Built in:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'every plugin already has a "free" plan (its free sign-up) and a "paid" plan (its WooCommerce product id and Paid updates end), both with updates only. Add a plan with slug free or paid to change one.', 'cielo-license-server' ); ?></li>
 			<li><strong><?php esc_html_e( 'Add a plan:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'open "Add a plan" at the end, pick the plugin, fill it in and save. A new plugin must be saved before it can get plans.', 'cielo-license-server' ); ?></li>
 			<li><strong><?php esc_html_e( 'Remove a plan:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'clear its Plan slug and save.', 'cielo-license-server' ); ?></li>
+			<li><strong><?php esc_html_e( 'Prices are set here:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'give a plan a Price and saving puts it on its WooCommerce product (a plan without one gets a draft product). Price changes made in WooCommerce are put back. Leave Price empty to set it in WooCommerce instead.', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'prices' ); ?></li>
 			<li><strong><?php esc_html_e( 'Renewals:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'buying a dated plan again within 30 days of its end, or after it ended, renews the same key from its end date.', 'cielo-license-server' ); ?></li>
 			<li><strong><?php esc_html_e( 'Changes reach every license on the plan:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'change what a plan includes and all its licenses change. One license can get its own list on its license screen.', 'cielo-license-server' ); ?></li>
 		</ul>
@@ -998,7 +1011,9 @@ class CLS_Admin {
 			'product'        => array( __( 'Plugin', 'cielo-license-server' ), 'select', __( 'The product this plan belongs to.', 'cielo-license-server' ), '' ),
 			'plan'           => array( __( 'Plan slug', 'cielo-license-server' ), 'text', __( 'Short id such as lifetime, yearly, monthly or templates: lower case letters, digits, - or _. Sent to the plugin as "plan". Clear it to remove the plan.', 'cielo-license-server' ), 'yearly' ),
 			'name'           => array( __( 'Name', 'cielo-license-server' ), 'text', __( 'What customers see on My licenses and in emails.', 'cielo-license-server' ), 'Yearly' ),
-			'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this plan. Each plan needs its own product.', 'cielo-license-server' ), '0' ),
+			'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this plan. Each plan needs its own product. 0 with a price below: one is made for you.', 'cielo-license-server' ), '0' ),
+			/* translators: %s: currency code */
+			'price'          => array( sprintf( __( 'Price (%s)', 'cielo-license-server' ), CLS_Prices::currency() ), 'text', __( 'What this plan costs, such as 49 or 9.99, billed each term for a subscription product. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead.', 'cielo-license-server' ), '' ),
 			'term'           => array( __( 'Term', 'cielo-license-server' ), 'text', __( 'How long its updates last: empty for lifetime, a length of time from the order (+1 year, +1 month), or a date.', 'cielo-license-server' ), '+1 year' ),
 			'max_domains'    => array( __( 'Sites', 'cielo-license-server' ), 'number', __( 'Sites a license on this plan can be active on at a time. 0 = no limit.', 'cielo-license-server' ), '1' ),
 			'includes'       => array( __( 'Includes', 'cielo-license-server' ), 'checks', __( 'What a license on this plan unlocks. Updates are the new versions; templates and add-ons are content the plugin can unlock; support tells the plugin the customer may ask for help.', 'cielo-license-server' ), '' ),
@@ -1031,6 +1046,9 @@ class CLS_Admin {
 					<span class="cls-chip"><?php echo esc_html( empty( $row['term'] ) || 'lifetime' === $row['term'] ? __( 'Lifetime', 'cielo-license-server' ) : sprintf( /* translators: %s: term */ __( 'Term %s', 'cielo-license-server' ), $row['term'] ) ); ?></span>
 					<span class="cls-chip"><?php echo esc_html( isset( $row['max_domains'] ) && 0 === (int) $row['max_domains'] && '' !== (string) $row['max_domains'] ? __( 'Any number of sites', 'cielo-license-server' ) : sprintf( /* translators: %d: number of sites */ _n( '%d site', '%d sites', max( 1, (int) ( isset( $row['max_domains'] ) ? $row['max_domains'] : 1 ) ), 'cielo-license-server' ), max( 1, (int) ( isset( $row['max_domains'] ) ? $row['max_domains'] : 1 ) ) ) ); ?></span>
 					<span class="cls-chip"><?php echo esc_html( $includes ? implode( ', ', array_map( function ( $key ) use ( $types ) { return $types[ $key ]; }, $includes ) ) : __( 'Includes nothing', 'cielo-license-server' ) ); ?></span>
+					<?php if ( isset( $row['price'] ) && '' !== (string) $row['price'] ) : ?>
+						<span class="cls-chip"><?php echo esc_html( sprintf( /* translators: %s: price */ __( 'Price %s', 'cielo-license-server' ), CLS_Prices::display( $row['price'] ) ) ); ?></span>
+					<?php endif; ?>
 					<?php if ( ! empty( $row['woo_product_id'] ) ) : ?>
 						<span class="cls-chip"><?php echo esc_html( sprintf( /* translators: %d: WooCommerce product id */ __( 'Sold as product #%d', 'cielo-license-server' ), $row['woo_product_id'] ) ); ?></span>
 					<?php endif; ?>
@@ -1089,9 +1107,20 @@ class CLS_Admin {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'cielo-license-server' ), 403 );
 		}
 		check_admin_referer( 'cls_settings', 'cls_nonce' );
-		$products = array();
-		$old      = cls_products();
-		$too_soon = array();
+		$products  = array();
+		$old       = cls_products();
+		$old_plans = (array) get_option( 'cls_plans', array() );
+		$too_soon  = array();
+		$bad_price = array();
+		// A price that isn't a number keeps the saved one and is named in a notice.
+		$price = function ( $row, $saved, $label ) use ( &$bad_price ) {
+			$clean = cls_clean_price( isset( $row['price'] ) ? $row['price'] : '' );
+			if ( null === $clean ) {
+				$bad_price[] = $label;
+				return (string) cls_clean_price( $saved );
+			}
+			return $clean;
+		};
 		$notify   = array();
 		$rows     = isset( $_POST['products'] ) && is_array( $_POST['products'] ) ? wp_unslash( $_POST['products'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
 		$date = function ( $v ) {
@@ -1112,6 +1141,7 @@ class CLS_Admin {
 				'name'           => isset( $row['name'] ) && '' !== trim( $row['name'] ) ? sanitize_text_field( $row['name'] ) : $slug,
 				'repo'           => preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', $repo ) ? $repo : '',
 				'woo_product_id' => isset( $row['woo_product_id'] ) ? absint( $row['woo_product_id'] ) : 0,
+				'price'          => $price( $row, isset( $old[ $slug ]['price'] ) ? $old[ $slug ]['price'] : '', $slug ),
 				'free_from'      => $date( isset( $row['free_from'] ) ? $row['free_from'] : '' ),
 				'free_until'     => $date( isset( $row['free_until'] ) ? $row['free_until'] : '' ),
 				'free_expires'   => $rule( isset( $row['free_expires'] ) ? $row['free_expires'] : '' ),
@@ -1151,12 +1181,14 @@ class CLS_Admin {
 			$plans[ $product_slug ][ $plan_slug ] = array(
 				'name'           => isset( $row['name'] ) && '' !== trim( $row['name'] ) ? sanitize_text_field( $row['name'] ) : $plan_slug,
 				'woo_product_id' => isset( $row['woo_product_id'] ) ? absint( $row['woo_product_id'] ) : 0,
+				'price'          => $price( $row, isset( $old_plans[ $product_slug ][ $plan_slug ]['price'] ) ? $old_plans[ $product_slug ][ $plan_slug ]['price'] : '', $product_slug . ' / ' . $plan_slug ),
 				'term'           => $rule( isset( $row['term'] ) ? $row['term'] : '' ),
 				'max_domains'    => isset( $row['max_domains'] ) && '' !== $row['max_domains'] ? absint( $row['max_domains'] ) : 1,
 				'includes'       => cls_clean_includes( isset( $row['includes'] ) ? ( is_array( $row['includes'] ) ? array_map( 'sanitize_text_field', $row['includes'] ) : sanitize_text_field( $row['includes'] ) ) : '' ),
 			);
 		}
 		update_option( 'cls_plans', $plans );
+		CLS_Prices::remember( CLS_Prices::sync() );
 		update_option( 'cls_allow_list', cls_parse_allow_list( isset( $_POST['allow_list'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_list'] ) ) : '' ) );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
@@ -1194,6 +1226,9 @@ class CLS_Admin {
 		$args = array( 'saved' => 1 );
 		if ( $too_soon ) {
 			$args['too_soon'] = rawurlencode( implode( ', ', $too_soon ) );
+		}
+		if ( $bad_price ) {
+			$args['bad_price'] = rawurlencode( implode( ', ', $bad_price ) );
 		}
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' ) ) );
 		exit;
