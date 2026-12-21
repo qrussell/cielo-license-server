@@ -592,6 +592,7 @@ class CLS_Admin {
 						</select>
 						<p class="description"><?php esc_html_e( 'Emails the owner 30 days and 7 days before a license\'s updates end, with a link to the product\'s Buy page (else My licenses). Lifetime licenses never get one.', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
+				<?php self::look_section(); ?>
 				<h2><?php esc_html_e( 'Client plugins', 'cielo-license-server' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-api-url"><?php esc_html_e( 'License API address', 'cielo-license-server' ); ?></label></th>
@@ -639,6 +640,84 @@ class CLS_Admin {
 				<?php submit_button(); ?>
 			</form>
 			<?php self::cloudflare_help(); ?>
+		</div>
+		<?php
+	}
+
+	/** Settings > Customer pages: where the sign-up and My licenses pages take their colors. */
+	private static function look_section() {
+		$look     = CLS_Theme::setting();
+		$detected = CLS_Theme::detect();
+		$presets  = CLS_Theme::presets();
+		$options  = array(
+			'auto'   => __( 'Match this site', 'cielo-license-server' ),
+			'preset' => __( 'A preset', 'cielo-license-server' ),
+			'custom' => __( 'My own colors', 'cielo-license-server' ),
+		);
+		?>
+		<h2 id="cls-look"><?php esc_html_e( 'Customer pages', 'cielo-license-server' ); ?></h2>
+		<p><?php esc_html_e( 'The colors of the sign-up form, My licenses and the Get license confirmation pages. Fonts always follow the theme.', 'cielo-license-server' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr><th><?php esc_html_e( 'Colors', 'cielo-license-server' ); ?></th>
+				<td><fieldset id="cls-look-mode">
+					<?php foreach ( $options as $value => $label ) : ?>
+						<label style="display:block;margin-bottom:.4em"><input type="radio" name="look[mode]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $look['mode'], $value ); ?>> <?php echo esc_html( $label ); ?></label>
+					<?php endforeach; ?>
+				</fieldset>
+				<p class="description" data-cls-look="auto">
+					<?php self::swatch( $detected['brand'] ); ?> <?php self::swatch( $detected['accent'] ); ?>
+					<?php echo esc_html( $detected['source'] ); ?>.
+					<?php esc_html_e( 'Looks at the site logo (or site icon) first, then the theme\'s button, link and palette colors. Checked again when the theme, logo or Customizer colors change.', 'cielo-license-server' ); ?>
+				</p></td></tr>
+			<tr data-cls-look="preset"><th><label for="cls-look-preset"><?php esc_html_e( 'Preset', 'cielo-license-server' ); ?></label></th>
+				<td><select id="cls-look-preset" name="look[preset]">
+					<?php foreach ( $presets as $key => $preset ) : ?>
+						<option value="<?php echo esc_attr( $key ); ?>" data-brand="<?php echo esc_attr( $preset[1] ); ?>" data-accent="<?php echo esc_attr( $preset[2] ); ?>" <?php selected( $look['preset'], $key ); ?>><?php echo esc_html( $preset[0] ); ?></option>
+					<?php endforeach; ?>
+				</select></td></tr>
+			<tr data-cls-look="custom"><th><?php esc_html_e( 'Your colors', 'cielo-license-server' ); ?></th>
+				<td><label><input type="color" name="look[brand]" value="<?php echo esc_attr( $look['brand'] ); ?>"> <?php esc_html_e( 'Main (buttons, banner)', 'cielo-license-server' ); ?></label>
+					&nbsp; <label><input type="color" name="look[accent]" value="<?php echo esc_attr( $look['accent'] ); ?>"> <?php esc_html_e( 'Accent (highlights, Buy)', 'cielo-license-server' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Very light or dark colors are adjusted so text on them stays readable.', 'cielo-license-server' ); ?></p></td></tr>
+			<tr><th><?php esc_html_e( 'Preview', 'cielo-license-server' ); ?></th>
+				<td><?php self::preview( CLS_Theme::colors() ); ?>
+					<p class="description"><?php esc_html_e( 'Shows the saved colors. Save to see a change.', 'cielo-license-server' ); ?></p></td></tr>
+		</table>
+		<script>
+		( function () {
+			var box = document.getElementById( 'cls-look-mode' );
+			function show() {
+				var mode = ( box.querySelector( 'input:checked' ) || {} ).value || 'auto';
+				document.querySelectorAll( '[data-cls-look]' ).forEach( function ( el ) {
+					el.style.display = el.getAttribute( 'data-cls-look' ) === mode ? '' : 'none';
+				} );
+			}
+			box.addEventListener( 'change', show );
+			show();
+		}() );
+		</script>
+		<?php
+	}
+
+	private static function swatch( $color ) {
+		echo '<span style="display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-4px;border:1px solid rgba(0,0,0,.15);background:' . esc_attr( $color ) . '"></span>';
+	}
+
+	/** A small sample of the customer pages in the given colors. */
+	private static function preview( $colors ) {
+		$style = CLS_Theme::css_vars( $colors );
+		?>
+		<div style="<?php echo esc_attr( $style ); ?>max-width:520px;border-radius:14px;overflow:hidden;border:1px solid #dcdcde;background:#fff;font-size:14px">
+			<div style="padding:18px 20px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(var(--cls-brass-rgb),.5) 0%,rgba(var(--cls-brass-rgb),0) 45%),radial-gradient(90% 120% at 0% 100%,rgba(var(--cls-brand-rgb),.7) 0%,rgba(var(--cls-brand-rgb),0) 55%),linear-gradient(135deg,var(--cls-brand-deep),var(--cls-brand-mid))">
+				<div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cls-eyebrow)"><?php echo esc_html( cls_store_name() ); ?></div>
+				<div style="font-size:20px;font-weight:700;margin-top:4px"><?php esc_html_e( 'Your licenses', 'cielo-license-server' ); ?></div>
+			</div>
+			<div style="padding:16px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+				<span style="padding:9px 18px;border-radius:999px;font-weight:650;color:var(--cls-brand-ink);background:linear-gradient(135deg,var(--cls-brand),var(--cls-brand-2))"><?php esc_html_e( 'Get license', 'cielo-license-server' ); ?></span>
+				<span style="padding:9px 18px;border-radius:999px;font-weight:650;color:var(--cls-brass-ink);background:linear-gradient(135deg,var(--cls-brass-light),var(--cls-brass))"><?php esc_html_e( 'Buy a license', 'cielo-license-server' ); ?></span>
+				<span style="padding:5px 12px;border-radius:999px;font-weight:600;font-size:12px;color:var(--cls-brand-deep);background:color-mix(in srgb,var(--cls-brand) 14%,#fff)"><?php esc_html_e( 'Copy', 'cielo-license-server' ); ?></span>
+				<span style="padding:5px 12px;border-radius:999px;font-weight:600;font-size:12px;color:var(--cls-brass-deep);background:color-mix(in srgb,var(--cls-brass) 20%,#fff)"><?php esc_html_e( 'Email it to me', 'cielo-license-server' ); ?></span>
+			</div>
 		</div>
 		<?php
 	}
@@ -722,6 +801,8 @@ class CLS_Admin {
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
 		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
+		update_option( 'cls_look', CLS_Theme::clean( isset( $_POST['look'] ) ? map_deep( wp_unslash( $_POST['look'] ), 'sanitize_text_field' ) : array() ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep and clean().
+		CLS_Theme::forget();
 		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
 		$api_url = isset( $_POST['api_url'] ) ? esc_url_raw( trim( sanitize_text_field( wp_unslash( $_POST['api_url'] ) ) ), array( 'https', 'http' ) ) : '';
 		update_option( 'cls_api_url', '' === $api_url ? '' : trailingslashit( $api_url ) );
