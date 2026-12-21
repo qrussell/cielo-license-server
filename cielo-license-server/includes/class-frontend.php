@@ -30,6 +30,7 @@ class CLS_Frontend {
 	public static function register_assets() {
 		wp_register_style( 'cls-frontend', plugins_url( 'assets/frontend.css', CLS_FILE ), array(), CLS_VERSION );
 		wp_register_script( 'cls-frontend', plugins_url( 'assets/frontend.js', CLS_FILE ), array(), CLS_VERSION, true );
+		wp_add_inline_style( 'cls-frontend', '.cls-ui{' . CLS_Theme::css_vars() . '}' );
 		$post = get_post();
 		if ( is_singular() && $post && ( has_shortcode( $post->post_content, 'cielo_license_signup' ) || has_shortcode( $post->post_content, 'cielo_my_licenses' ) ) ) {
 			wp_enqueue_style( 'cls-frontend' );
@@ -206,7 +207,7 @@ class CLS_Frontend {
 			$name     = 'all-access' === $license['plugin'] ? __( 'All plugins', 'cielo-license-server' ) : ( $product ? $product['name'] : $license['plugin'] );
 			$plan     = cls_plan( $license['plugin'], $license['plan'] );
 			$includes = cls_license_includes( $license );
-			$colors   = self::accent( $license['plugin'] );
+			$colors   = CLS_Theme::product_colors( $license['plugin'] );
 			$end      = cls_updates_end_text( $product );
 			$used     = count( $license['domains'] );
 			$max      = (int) $license['max_domains'];
@@ -288,20 +289,6 @@ class CLS_Frontend {
 
 	private static function stat( $number, $label, $class ) {
 		return '<div class="cls-stat ' . esc_attr( $class ) . '"><strong>' . esc_html( number_format_i18n( $number ) ) . '</strong><span>' . esc_html( $label ) . '</span></div>';
-	}
-
-	/** Two colors for a product's card, picked from its slug so each product keeps its own. */
-	private static function accent( $slug ) {
-		$pairs = array(
-			array( '#0d8a74', '#1fc29a' ),
-			array( '#2563eb', '#38bdf8' ),
-			array( '#7c3aed', '#c084fc' ),
-			array( '#db2777', '#fb7185' ),
-			array( '#d97706', '#fbbf24' ),
-			array( '#0891b2', '#2dd4bf' ),
-			array( '#e5604b', '#f59e0b' ),
-		);
-		return $pairs[ abs( crc32( (string) $slug ) ) % count( $pairs ) ];
 	}
 
 	private static function account_button( $license_id, $do, $domain, $label, $color ) {
