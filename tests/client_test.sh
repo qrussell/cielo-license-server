@@ -167,11 +167,35 @@ switch ( getenv( 'STEP' ) ) {
 		break;
 	case 'from-host':
 		getenv( 'BAD_SHA' ) ? update_option( 'cls_test_bad_sha', 1 ) : delete_option( 'cls_test_bad_sha' );
+		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) ); // The server reads the host again.
 		$set_product( array( 'updates_from' => 'url', 'updates_url' => 'https://dl.example.com/notebook/latest.json' ) ); $no_cache();
 		$u = $item();
-		ok( 'host: the server points the plugin at another host\'s latest.json', $u && '2.2.0' === $u->new_version && 'https://dl.example.com/notebook/notebook-2.2.0.zip' === $u->package, $u );
+		if ( ! getenv( 'BAD_SHA' ) ) {
+			ok( 'host: the server points the plugin at another host\'s latest.json', $u && '2.2.0' === $u->new_version && 'https://dl.example.com/notebook/notebook-2.2.0.zip' === $u->package, $u );
+		}
 		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
-		ok( getenv( 'BAD_SHA' ) ? 'host: a zip that does not match the host\'s sha256 is refused' : 'host: downloaded and checked', getenv( 'BAD_SHA' ) ? ( is_wp_error( $r ) && 'license_package_mismatch' === $r->get_error_code() ) : ( is_string( $r ) && 'zip-bytes' === file_get_contents( $r ) ), $r );
+		// With BAD_SHA the host's latest.json names a checksum that is not its zip's.
+		// The server pinned the zip it saw first; when it reads the host again it finds
+		// them different, tells no site to download, and warns the store's admins.
+		if ( getenv( 'BAD_SHA' ) ) {
+			ok( 'host: a latest.json whose checksum is not its zip\'s gets no download', is_wp_error( $r ) && 'license_package' === $r->get_error_code() && isset( get_option( 'cls_swapped_releases' )['https://dl.example.com/notebook/latest.json'] ), array( $r, get_option( 'cls_swapped_releases' ) ) );
+		} else {
+			ok( 'host: downloaded and checked', is_string( $r ) && 'zip-bytes' === file_get_contents( $r ), $r );
+		}
+		break;
+	case 'unchecked':
+		// latest.json without a sha256, and the server could not download the zip
+		// to pin it: nothing proves the zip, so the client does not install it.
+		update_option( 'cls_test_no_sha', 1 ); delete_option( 'cls_test_bad_sha' );
+		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
+		delete_option( 'cls_last_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
+		$set_product( array( 'updates_from' => 'url', 'updates_url' => 'https://dl.example.com/notebook/latest.json' ) ); $no_cache();
+		$u = $item();
+		$r = $c->download_package( false, 'stale', null, array( 'plugin' => 'acme-widgets/acme-widgets.php' ) );
+		ok( 'client: a zip with no checksum from the server or the host is not installed', is_wp_error( $r ) && 'license_package_unchecked' === $r->get_error_code(), $r );
+		delete_option( 'cls_test_no_sha' );
+		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
+		delete_option( 'cls_last_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
 		break;
 	case 'unlicensed':
 		$saved = get_option( 'notebook_license' );
@@ -348,6 +372,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=from-github
   run DOM=shop.example.net STEP=from-host
   run DOM=shop.example.net STEP=from-host BAD_SHA=1
+  run DOM=shop.example.net STEP=unchecked
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode

@@ -28,6 +28,7 @@ class CLS_Setup {
 		// A key change made in wp-config.php is finished on the next admin page.
 		add_action( 'admin_init', array( 'CLS_Signing', 'settle' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'key_notice' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'swapped_notice' ) );
 		add_filter( 'site_status_tests', array( __CLASS__, 'site_health_tests' ) );
 	}
 
@@ -164,6 +165,23 @@ class CLS_Setup {
 			return __( 'The key is kept in wp-config.php (CLS_SIGNING_SECRET) and nowhere in the database. Keep the key backup in a password manager: if it is lost, every client plugin needs an update with a new public key.', 'cielo-license-server' );
 		}
 		return $how;
+	}
+
+	/** Shown on every admin screen while a release's zip differs from the one this server pinned. */
+	public static function swapped_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$swapped = get_option( 'cls_swapped_releases', array() );
+		if ( ! is_array( $swapped ) || ! $swapped ) {
+			return;
+		}
+		foreach ( $swapped as $where => $info ) {
+			echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Cielo License Server:', 'cielo-license-server' ) . '</strong> ';
+			/* translators: 1: version, 2: GitHub repo or latest.json address */
+			echo esc_html( sprintf( __( 'The zip of release %1$s at %2$s is not the one this server saw first: its checksum changed. No site is told to download it. If you replaced the zip on purpose, publish it as a new version; otherwise check that account, since someone may have changed the release.', 'cielo-license-server' ), isset( $info['version'] ) ? $info['version'] : '?', $where ) );
+			echo '</p></div>';
+		}
 	}
 
 	/** Shown on every admin screen when the signing key setting would make client plugins refuse answers. */

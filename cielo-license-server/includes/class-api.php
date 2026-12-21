@@ -483,12 +483,18 @@ class CLS_API {
 			return $out;
 		}
 		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );
+		if ( $release && ! empty( $release['swapped'] ) ) {
+			return $out; // The zip changed after this server pinned it: no site downloads it.
+		}
+		$pinned = $release && ! empty( $release['pinned'] ) ? $release['pinned'] : ( $release && ! empty( $release['sha256'] ) ? $release['sha256'] : '' );
+		if ( '' !== $pinned ) {
+			$out['package_sha256'] = $pinned; // Clients install only a zip with this hash.
+		}
 		if ( 'server' === $product['updates_from'] ) {
 			if ( $release && '' !== $release['zip'] ) {
 				$out['package'] = self::signed_link( $license_id, $p['domain'], $p['plugin'] );
-				if ( ! empty( $release['sha256'] ) ) {
-					$out['package_sha256'] = $release['sha256']; // Clients check the zip against it.
-				}
+			} else {
+				unset( $out['package_sha256'] );
 			}
 		} elseif ( 'url' === $product['updates_from'] ) {
 			$out['package'] = '' !== $product['updates_url'] ? 'url:' . $product['updates_url'] . ( $betas ? '#betas' : '' ) : '';
@@ -496,6 +502,66 @@ class CLS_API {
 			$out['package'] = '' !== $product['repo'] ? 'github:' . $product['repo'] . ( $betas ? '#betas' : '' ) : '';
 		}
 		return $out;
+	}
+
+	/**
+	 * Pins a release's zip: the first time this server sees a version, it
+	 * downloads the zip once and keeps its SHA-256 ("pinned"). Signed answers
+	 * carry that hash as package_sha256, so client plugins install only those
+	 * exact bytes, even if the zip on GitHub or the other host is replaced later.
+	 * When the host's own checksum ("sha256") no longer matches the pinned one,
+	 * the zip was replaced after this server saw it: the release is marked
+	 * "swapped", no site is told to download it, and an admin notice says so.
+	 *
+	 * @param array      $release From latest_release() or host_release().
+	 * @param array|null $last    The last release seen from the same place.
+	 * @param string     $where   The repo or latest.json address, for the notice.
+	 * @return array The release with "pinned" (hex or '') and "swapped" (bool).
+	 */
+	public static function pin( array $release, $last, $where ) {
+		$pinned = '';
+		if ( $last && $last['version'] === $release['version'] && ! empty( $last['pinned'] ) ) {
+			$pinned = (string) $last['pinned'];
+		} elseif ( '' !== $release['zip'] ) {
+			$pinned = self::hash_zip( $release['zip'] );
+		}
+		$release['pinned']  = $pinned;
+		$release['swapped'] = '' !== $pinned && '' !== $release['sha256'] && ! hash_equals( $pinned, $release['sha256'] );
+		$swapped            = get_option( 'cls_swapped_releases', array() );
+		$swapped            = is_array( $swapped ) ? $swapped : array();
+		if ( $release['swapped'] ) {
+			$swapped[ $where ] = array(
+				'version' => $release['version'],
+				'pinned'  => $pinned,
+				'now'     => $release['sha256'],
+				'at'      => time(),
+			);
+			update_option( 'cls_swapped_releases', $swapped, false );
+		} elseif ( isset( $swapped[ $where ] ) ) {
+			unset( $swapped[ $where ] );
+			update_option( 'cls_swapped_releases', $swapped, false );
+		}
+		return $release;
+	}
+
+	/** The SHA-256 of a zip at an https address, or '' when it can't be downloaded. */
+	public static function hash_zip( $url ) {
+		if ( 0 !== strpos( (string) $url, 'https://' ) ) {
+			return '';
+		}
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'             => 30,
+				'limit_response_size' => 64 * MB_IN_BYTES,
+				'headers'             => array( 'User-Agent' => 'Cielo-License-Server' ),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return '';
+		}
+		$body = (string) wp_remote_retrieve_body( $response );
+		return '' === $body ? '' : hash( 'sha256', $body );
 	}
 
 	/** A product's latest release, from where its updates come from. */
@@ -636,6 +702,7 @@ class CLS_API {
 		} else {
 			$release += self::readme_requirements( $repo, (string) $data['tag_name'], $headers );
 		}
+		$release = self::pin( $release, $last, $repo );
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( $repo ), $release, false );
 		return $release;
@@ -752,6 +819,7 @@ class CLS_API {
 			'notes'        => $text( 'changelog', 20000 ),
 			'date'         => preg_match( '/^\d{4}-\d{2}-\d{2}/', $text( 'date' ) ) ? substr( $text( 'date' ), 0, 10 ) : '',
 		);
+		$release = self::pin( $release, $last, $url );
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( 'url:' . $url ), $release, false );
 		return $release;

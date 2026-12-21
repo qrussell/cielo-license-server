@@ -220,7 +220,7 @@ Rules for products:
 
 ## 9. Updates and releases
 
-- **Must** install updates only from the signed `package` the store names (GitHub releases, another host's `latest.json`, or the store itself), checked against the store's SHA-256 or GitHub's digest. The SDK does this; a product **must not** ship a second updater for the same plugin. **Now**
+- **Must** install updates only from the signed `package` the store names (GitHub releases, another host's `latest.json`, or the store itself), checked against the store's pinned SHA-256 (`package_sha256`), or GitHub's digest or the latest.json `sha256` for a newer beta. A zip with no checksum is refused. The SDK does this; a product **must not** ship a second updater for the same plugin. **Now**
 - The release zip's top folder **must** be the plugin's folder name (`acme-widgets/acme-widgets.php`). **Now**
 - With *Updates from: GitHub releases* (the default), the zip **must** be the **first asset** of a public GitHub release, tagged `vX.Y.Z` (or `X.Y.Z`). Betas and release candidates (`vX.Y.Z-beta.N`, `-rc.N`) **must** be marked as pre-releases. **Must not** use `-preview` or other suffixes that PHP's `version_compare` sorts after the final release. **Now**
 - `Version:` in the main file **must** match the tag. **Now**

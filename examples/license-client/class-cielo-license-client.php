@@ -921,6 +921,12 @@ class Cielo_License_Client {
 		if ( $may && preg_match( '/^(github|url):/', $package ) ) {
 			$found = $this->source_release( $package, $fresh );
 			if ( $found && ( '' === $release['version'] || version_compare( $found['version'], $release['version'], '>=' ) ) ) {
+				// The server pins the zip of the release it announces (signed
+				// package_sha256): only those bytes install, whatever the host says now.
+				$pinned = isset( $data['package_sha256'] ) && preg_match( '/^[0-9a-f]{64}$/', strtolower( (string) $data['package_sha256'] ) ) ? strtolower( (string) $data['package_sha256'] ) : '';
+				if ( '' !== $pinned && $found['version'] === $release['version'] ) {
+					$found['sha256'] = $pinned;
+				}
 				$release = $found;
 			}
 		} elseif ( $may ) {
@@ -1074,7 +1080,13 @@ class Cielo_License_Client {
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
-		if ( '' !== $release['sha256'] && ! hash_equals( $release['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
+		// No checksum from the server or the host: nothing proves the zip is the
+		// release, so it is not installed.
+		if ( '' === $release['sha256'] ) {
+			wp_delete_file( $file );
+			return new WP_Error( 'license_package_unchecked', __( 'The update has no checksum from the license server or its host, so it was not installed.', 'cielo-license-client' ) );
+		}
+		if ( ! hash_equals( $release['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
 			wp_delete_file( $file );
 			return new WP_Error( 'license_package_mismatch', __( 'The downloaded update does not match the one the license server announced, so it was not installed.', 'cielo-license-client' ) );
 		}

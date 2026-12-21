@@ -1,4 +1,4 @@
-"""Cielo License Server security checks: rate limits, who can see and change licenses, and where the signing key is kept.
+"""Cielo License Server security checks: rate limits, who can see and change licenses, where the signing key is kept, and pinned update packages.
 Run after setup-site.sh, like api_test.py."""
 import os, re, subprocess, sys, time, requests
 
@@ -194,6 +194,24 @@ for role in ('editor',):
         r = s.post(SITE + '/wp-admin/admin-post.php', data={'action': action, 'cls_confirm': '1', 'cls_nonce': nonce_for(login, s, action)}, allow_redirects=False)
         refused.append(r.status_code == 403)
     check('editors cannot prepare, switch, undo, forget or download signing keys', all(refused) and php("echo CLS_Signing::next_key() ? 'next' : 'none';") == 'none' and kid_of_answer() == kid, refused)
+# ---- Update packages: pinned hashes ----
+import hashlib
+ZIP_SHA = hashlib.sha256(b'zip-bytes').hexdigest()
+saved_products = php("echo base64_encode(serialize(get_option('cls_products')));")
+php("$p = get_option('cls_products'); $p['notebook']['updates_from'] = 'github'; $p['notebook']['repo'] = 'acme/notebook'; $p['notebook']['unlicensed'] = 'update'; update_option('cls_products', $p); delete_option('cls_test_swap'); delete_transient('cls_release_' . md5('acme/notebook')); delete_option('cls_last_release_' . md5('acme/notebook')); delete_option('cls_swapped_releases');")
+clear_limits()
+code, r = post('update', dict(domain='pin.example.com', plugin='notebook', version='1.0.0'))
+check('a GitHub release is pinned: the signed answer carries the SHA-256 of the zip the server downloaded', r.get('package') == 'github:acme/notebook' and r.get('package_sha256') == ZIP_SHA, r)
+php("update_option('cls_test_swap', 1); delete_transient('cls_release_' . md5('acme/notebook'));")
+code, r = post('update', dict(domain='pin.example.com', plugin='notebook', version='1.0.0'))
+dash = admin_s.get(SITE + '/wp-admin/').text
+check('when the zip on GitHub is replaced after pinning, no site is told to download it', not r.get('package') and r.get('new_version') == '2.0.0', r)
+check('the store\'s admins see a warning that the release zip changed', 'is not the one this server saw first' in dash and 'acme/notebook' in dash, '')
+php("delete_option('cls_test_swap'); delete_transient('cls_release_' . md5('acme/notebook'));")
+code, r = post('update', dict(domain='pin.example.com', plugin='notebook', version='1.0.0'))
+check('once GitHub serves the pinned zip again, updates and the warning go back to normal', r.get('package_sha256') == ZIP_SHA and 'is not the one this server saw first' not in admin_s.get(SITE + '/wp-admin/').text, r)
+php("update_option('cls_products', unserialize(base64_decode('%s'))); delete_transient('cls_release_' . md5('acme/notebook'));" % saved_products)
+clear_limits()
 
 ok = sum(1 for _, c in results if c)
 print(f'{ok}/{len(results)} passed')

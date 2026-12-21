@@ -5,6 +5,9 @@
 ### New
 - **Change the signing key without cutting plugins off** (Licenses > Setup > Change the signing key): **Prepare the next signing key** makes a second key; the `public-key` address (new `keys` map) and Licenses > Integrate then give client plugins both public keys, while answers stay signed with the current key. Once most sites run plugin releases that carry both, **Switch to the next key** (key in the database) or replacing the `CLS_SIGNING_SECRET` line with the next key backup (key in wp-config.php, finished on the next admin page) changes the key. The old key is kept so the change can be undone (**Switch back**). Plugins with only the old key keep their last answer and show a notice after 30 days, as when the store is unreachable. Client plugins need no change: they already accept a map of keys.
 
+### Fixes
+- **Security: update zips are pinned (drop-in client and SDK 1.2.0).** The first time the store sees a release (on GitHub or another host's latest.json), it downloads the zip once and keeps its SHA-256. Every signed update answer carries that hash, and plugins install only a zip that matches it, so a zip replaced on GitHub later is never installed, even if GitHub's own checksum is changed with it. When the host's checksum stops matching, the store names no download and every admin screen says which release changed, until the host serves the pinned zip again. Plugins also no longer install a zip that nothing gives a checksum for. Plugins should ship the new SDK copy; older copies still get updates and still check GitHub's digest.
+
 ## 1.4.2 (2026-12-21)
 
 Security fixes and a self-updater: fairer rate limits, licenses only for store managers, the signing key kept out of the database, prices set on the server, local mode and system reports for client plugins, and brighter customer pages. From this version on the plugin updates itself from GitHub releases.
