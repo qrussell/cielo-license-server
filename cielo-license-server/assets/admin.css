@@ -41,3 +41,5 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 
 .cls-plan-product { margin: 20px 0 8px; font-size: 14px; }
 .cls-card-tools { margin: 0 0 10px; }
+.cls-signup-code input.code { width: calc(100% - 90px); font-family: Consolas, Monaco, monospace; }
+.cls-signup-code .button { margin-left: 6px; }

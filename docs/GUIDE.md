@@ -62,7 +62,7 @@ You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reli
    - *My licenses page*: the address of the page from step 3. License emails link to it.
    - *News box text*: the unticked box on the sign-up form. The text someone agreed to is saved with their consent.
    - *License terms*: shown on the sign-up form, WooCommerce product pages, receipts, license emails and My licenses. The default says lifetime updates last as long as you offer them and that you may stop with at least a year's notice. Have your own wording checked; this is not legal advice.
-3. **Pages.** Make a page called *My licenses* with the shortcode `[cielo_my_licenses]`. For each plugin with free licenses, make a page with `[cielo_license_signup product="your-slug"]`.
+3. **Pages.** Make a page called *My licenses* with the shortcode `[cielo_my_licenses]`. For free licenses, make one *Sign up* page with `[cielo_license_signup]` and pick it as *Sign-up page*, or one page per plugin with `[cielo_license_signup product="acme-widgets"]` (the Product ID from its card). See [Free sign-up](#free-sign-up).
 4. **Client plugins** (Licenses > Settings):
    - *License API address*: the address your plugins call, built into each of them. Best on its own subdomain pointed at the store (such as `https://licenses.example.com/wp-json/cielo-licenses/v1/`), so the main site can move without breaking licenses. Empty = the store's own address. Download links use it too. If it ever has to change, keep the old address answering for at least a year with a **308** redirect (301 and 302 turn the plugins' POST into a GET), and watch Licenses > Installations until no site uses it.
    - *Signing key*: every answer to a plugin is signed. Copy the public key and its id from here into each plugin (section 6). **Back it up** with Licenses > Setup > Download the signing key (a `CLS_SIGNING_SECRET` line for `wp-config.php`; the page also has a Copy button for the public key and Download all licenses): if it is lost, every plugin needs an update with a new public key. Needs PHP's sodium extension (standard since PHP 7.2).
@@ -113,7 +113,7 @@ Running it again for an existing slug fills that card in again and replaces its 
 
 | Field | What to enter |
 | --- | --- |
-| **Slug** | The plugin's short id: lower case letters, digits, `-` or `_`, such as `acme-widgets`. Your plugin sends it as `plugin`, so it must match the plugin's `cielo-license.json` or client settings. Pick it once: changing it later cuts off existing licenses. `all-access` is reserved. Clear it to remove the product. |
+| **Product ID (slug)** | The product's short ID, usually the plugin's folder name: lower case letters, digits, `-` or `_`, such as `acme-widgets`. "Slug" in this guide, in shortcodes and in `cielo-license.json` always means this ID. Your plugin sends it as `plugin`, so it must match the plugin's `cielo-license.json` or client settings. Pick it once: changing it later cuts off existing licenses. `all-access` is reserved. Clear it to remove the product. |
 | **Name** | What customers see: in license emails, on the sign-up form and on My licenses. Defaults to the slug. |
 | **GitHub repo** | `owner/name` (not the full link) of the repo whose releases sites update to. For a private plugin, point it at a public releases-only repo, or use *Updates from: This server*. See [Publish releases](#7-publish-releases). |
 | **Buy page** | The full address where customers buy a license. The sign-up page links to it once free licenses close, the License box's **Buy a license** opens it when no plan is sold through WooCommerce, and renewal reminders point to it. |
@@ -214,7 +214,21 @@ A license follows its plan: change a plan's *Includes* and every license on it c
 
 ### Free sign-up
 
-The page with `[cielo_license_signup product="acme-widgets"]` shows a form: email, the unticked news box, the terms. On submit the server:
+A sign-up page shows a form: email, the unticked news box, the terms. There are two ways to make sign-up pages.
+
+**What "slug" means.** Everywhere in the server, a product's *slug* is its **Product ID**: the short name in the first field of its card under Licenses > Settings > Products, usually the plugin's folder name (`acme-widgets` for `wp-content/plugins/acme-widgets`). The plugin sends the same ID, from its `cielo-license.json`. In `product="…"` you put that ID, never the product's display name or the page's own WordPress slug.
+
+**One shared page for every product (recommended).**
+
+1. Make a page, for example *Sign up* at `/sign-up/`, with only the shortcode `[cielo_license_signup]` (no product).
+2. Pick it under Licenses > Settings > Store > **Sign-up page** and save.
+3. Each product's form is now at the page's address followed by its Product ID: `/sign-up/acme-widgets/`, `/sign-up/recipe-box/`. Every product's page looks the same, and a new product gets its page as soon as it is saved. With plain permalinks the address is `?product=acme-widgets` instead. The page alone (`/sign-up/`) lists every product that gives free licenses now.
+
+Each product card shows its address on the shared page, under Free licenses.
+
+**One page per product.** Copy the ready-made shortcode from the product's card (Free licenses > *Sign-up form for this product*, with a Copy button), such as `[cielo_license_signup product="acme-widgets"]`, into its own page. Use this when a product's page needs its own text around the form.
+
+On submit the server:
 
 - makes no account: the license keeps only the email (and the news choice, if ticked),
 - makes one free license per email and plugin (signing up again resends the same key),
@@ -474,7 +488,7 @@ What the License box shows, why, and what to do:
 ## 11. Reference
 
 - **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key}` (copy it into your plugin; clients must not fetch it).
-- **Shortcodes:** `[cielo_license_signup product="slug"]`, `[cielo_my_licenses]`. Their styles are in `assets/frontend.css`, under `.cls-ui`; to match your brand, set the `--cls-*` color variables in your theme, for example `.cls-ui { --cls-brand: #6d28d9; --cls-brand-2: #a78bfa; }`.
+- **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their styles are in `assets/frontend.css`, under `.cls-ui`; to match your brand, set the `--cls-*` color variables in your theme, for example `.cls-ui { --cls-brand: #6d28d9; --cls-brand-2: #a78bfa; }`.
 - **Actions:** `cls_license_activated` and `cls_license_deactivated` (license array, domain): for example to notify yourself or a CRM.
 - **Filters:** `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`.
 - **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.

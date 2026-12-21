@@ -509,6 +509,20 @@ p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settin
 check('Settings has a Plans table', 'name="plans[0][plan]"' in p and 'Includes' in p, '')
 check('Products and Plans are cards with labeled fields, each choice explained', '<details class="cls-card' in p and '<label class="cls-label" for="cls-p0-slug">' in p and 'id="cls-plan-cards"' in p and '<ul class="cls-choices">' in p, '')
 check('help links lead to the guide, with the Help tab and the admin styles', 'GUIDE.md#plans-several-license-types-per-plugin' in p and 'GUIDE.md#where-updates-come-from' in p and 'id="tab-panel-cls-help"' in p and 'assets/admin.css' in p, '')
+check('each product card has its ready-to-copy sign-up shortcode and says what the Product ID is', 'value="[cielo_license_signup product=&quot;notebook&quot;]"' in p and 'Product ID (slug)' in p and "name='signup_page'" in p, '')
+# ---- One shared sign-up page for every product ----
+shared = php('echo wp_insert_post(array("post_type"=>"page","post_status"=>"publish","post_title"=>"Sign up","post_name"=>"sign-up","post_content"=>"[cielo_license_signup]"));')
+php("update_option('cls_signup_page', %s); CLS_Frontend::add_rewrite(); flush_rewrite_rules(false);" % shared)
+t = requests.get(SITE + '/sign-up/notebook/').text
+check('the shared sign-up page shows a product\'s form at /sign-up/<product id>/', 'name="product" value="notebook"' in t, t[:200])
+t = requests.get(SITE + '/sign-up/?product=notebook').text
+check('and at ?product=<product id>', 'name="product" value="notebook"' in t, '')
+t = requests.get(SITE + '/sign-up/').text
+check('the shared page alone lists the products that give free licenses now', '/sign-up/notebook/' in t and 'name="product"' not in t and '/sign-up/later/' not in t, t[:300])
+t = requests.get(SITE + '/sign-up/nope/').text
+check('an unknown product on the shared page says so and lists the others', 'could not find that plugin' in t and '/sign-up/notebook/' in t, '')
+check('the product card links to its address on the shared page', '/sign-up/notebook/' in admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings').text, '')
+php("delete_option('cls_signup_page'); wp_delete_post(%s, true);" % shared)
 for screen in ['edit.php?post_type=cielo_license&page=cls-setup', 'edit.php?post_type=cielo_license&page=cls-installs', 'edit.php?post_type=cielo_license&page=cls-integrate', 'edit.php?post_type=cielo_license', 'post-new.php?post_type=cielo_license']:
     t = admin.get(SITE + '/wp-admin/' + screen).text
     check('help guide links on ' + screen, 'class="cls-help-link"' in t or 'id="tab-panel-cls-help"' in t, '')

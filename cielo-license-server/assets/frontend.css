@@ -327,7 +327,7 @@
 .cls-ui .cls-panel-body .cls-btn,
 .cls-ui .cls-panel-body button[type="submit"],
 .cls-ui .cls-panel-body input[type="submit"] { width: 100%; padding: .95em 1.5em; font-size: 1.05rem; }
-.cls-ui .cls-panel-body a { color: var(--cls-brand); font-weight: 600; }
+.cls-ui .cls-panel-body a:not(.cls-btn) { color: var(--cls-brand); font-weight: 600; }
 .cls-ui .login-remember label { font-weight: 400; }
 
 @media (max-width: 680px) {
@@ -341,3 +341,7 @@
 @media (prefers-reduced-motion: reduce) {
 	.cls-ui * { transition: none !important; }
 }
+
+/* The shared sign-up page without a product: one button per product. */
+.cls-ui .cls-product-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.cls-ui .cls-product-list li { margin: 0; }

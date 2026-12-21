@@ -520,7 +520,25 @@ class CLS_Admin {
 						<td><input type="text" id="cls-store" name="store_name" class="regular-text" value="<?php echo esc_attr( get_option( 'cls_store_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"></td></tr>
 					<tr><th><label for="cls-account"><?php esc_html_e( 'My licenses page', 'cielo-license-server' ); ?></label></th>
 						<td><input type="url" id="cls-account" name="account_url" class="regular-text" value="<?php echo esc_attr( get_option( 'cls_account_url', '' ) ); ?>">
-						<p class="description"><?php esc_html_e( 'The page with [cielo_my_licenses]. Emails link to it. Put [cielo_license_signup product="slug"] on a page to offer free licenses.', 'cielo-license-server' ); ?></p></td></tr>
+						<p class="description"><?php esc_html_e( 'The address of the page with [cielo_my_licenses]. License emails link to it.', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><label for="cls-signup-page"><?php esc_html_e( 'Sign-up page', 'cielo-license-server' ); ?></label></th>
+						<td>
+						<?php
+						wp_dropdown_pages(
+							array(
+								'name'              => 'signup_page',
+								'id'                => 'cls-signup-page',
+								'selected'          => (int) get_option( 'cls_signup_page', 0 ),
+								'show_option_none'  => __( 'None (one page per product)', 'cielo-license-server' ),
+								'option_none_value' => '0',
+							)
+						);
+						?>
+						<ul class="cls-choices">
+							<li><strong><?php esc_html_e( 'One page for every product:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'make a page with just [cielo_license_signup] (no product) and pick it here. It shows each product\'s form at its own address, the page address followed by the Product ID, such as /sign-up/acme-widgets/, so every sign-up page looks the same. The page alone lists every product that gives free licenses now.', 'cielo-license-server' ); ?></li>
+							<li><strong><?php esc_html_e( 'One page per product:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'copy the shortcode from a product\'s card (Free licenses), such as [cielo_license_signup product="acme-widgets"], into its own page.', 'cielo-license-server' ); ?></li>
+						</ul>
+						<?php CLS_Help::the_link( 'free-sign-up', __( 'Help: sign-up pages', 'cielo-license-server' ) ); ?></td></tr>
 					<tr><th><label for="cls-news"><?php esc_html_e( 'News box text', 'cielo-license-server' ); ?></label></th>
 						<td><input type="text" id="cls-news" name="news_text" class="large-text" value="<?php echo esc_attr( get_option( 'cls_news_text', '' ) ); ?>">
 						<p class="description"><?php esc_html_e( 'The unticked box on the sign-up form. The text someone agreed to is saved with their consent.', 'cielo-license-server' ); ?></p></td></tr>
@@ -592,6 +610,15 @@ class CLS_Admin {
 						} );
 					} );
 				} );
+				document.querySelectorAll( '[data-cls-copy]' ).forEach( function ( button ) {
+					button.addEventListener( 'click', function () {
+						var field = document.getElementById( button.getAttribute( 'data-cls-copy' ) );
+						field.select();
+						( navigator.clipboard ? navigator.clipboard.writeText( field.value ) : Promise.resolve( document.execCommand( 'copy' ) ) ).then( function () {
+							button.textContent = <?php echo wp_json_encode( __( 'Copied', 'cielo-license-server' ) ); ?>;
+						} );
+					} );
+				} );
 				document.addEventListener( 'invalid', function ( e ) {
 					var card = e.target.closest && e.target.closest( 'details' );
 					if ( card ) {
@@ -632,7 +659,7 @@ class CLS_Admin {
 				'product-basics',
 				__( 'Which plugin this is and where its releases are.', 'cielo-license-server' ),
 				array(
-					'slug'    => array( __( 'Slug', 'cielo-license-server' ), 'text', __( 'The plugin\'s short id, sent by the plugin as "plugin": lower case letters, digits, - or _. Pick it once: changing it later cuts off existing licenses. Clear it to remove this product.', 'cielo-license-server' ), 'acme-widgets' ),
+					'slug'    => array( __( 'Product ID (slug)', 'cielo-license-server' ), 'text', __( 'The product\'s short ID, usually the plugin\'s folder name (acme-widgets for wp-content/plugins/acme-widgets). "Slug" means this ID everywhere: in the sign-up shortcode, in the plugin\'s cielo-license.json and in sign-up page addresses. Lower case letters, digits, - or _. Pick it once: changing it later cuts off existing licenses. Clear it to remove this product.', 'cielo-license-server' ), 'acme-widgets' ),
 					'name'    => array( __( 'Name', 'cielo-license-server' ), 'text', __( 'What customers see in emails, on the sign-up form and on My licenses.', 'cielo-license-server' ), 'Acme Widgets' ),
 					'repo'    => array( __( 'GitHub repo', 'cielo-license-server' ), 'text', __( 'owner/name of the GitHub repo whose releases sites update to (not the full link).', 'cielo-license-server' ), 'acme/widgets' ),
 					'buy_url' => array( __( 'Buy page', 'cielo-license-server' ), 'url', __( 'Where customers buy a license. The sign-up page links here once free licenses close, the plugin\'s Buy button opens it and renewal reminders point to it.', 'cielo-license-server' ), 'https://example.com/product/acme-widgets/' ),
@@ -764,7 +791,7 @@ class CLS_Admin {
 				<?php endif; ?>
 			</summary>
 			<div class="cls-card-body">
-			<?php foreach ( self::product_groups() as $group ) : ?>
+			<?php foreach ( self::product_groups() as $group_key => $group ) : ?>
 				<fieldset class="cls-group">
 					<legend><?php echo esc_html( $group[0] ); ?> <?php CLS_Help::the_link( $group[1] ); ?></legend>
 					<?php if ( '' !== $group[2] ) : ?>
@@ -774,11 +801,34 @@ class CLS_Admin {
 					<?php foreach ( $group[3] as $field => $def ) : ?>
 						<?php self::field( 'products[' . $i . '][' . $field . ']', 'cls-p' . $i . '-' . $field, $def, $value( $field ), 'updates_end' === $field ); ?>
 					<?php endforeach; ?>
+					<?php if ( 'free' === $group_key && ! $new ) : ?>
+						<?php self::signup_field( $i, $slug ); ?>
+					<?php endif; ?>
 					</div>
 				</fieldset>
 			<?php endforeach; ?>
 			</div>
 		</details>
+		<?php
+	}
+
+	/** On a product card: the ready-to-copy sign-up shortcode, and its address on the shared sign-up page. */
+	private static function signup_field( $i, $slug ) {
+		$code = '[cielo_license_signup product="' . $slug . '"]';
+		$url  = cls_signup_url( $slug );
+		?>
+		<div class="cls-field cls-field-wide cls-signup-code">
+			<label class="cls-label" for="cls-p<?php echo esc_attr( $i ); ?>-shortcode"><?php esc_html_e( 'Sign-up form for this product', 'cielo-license-server' ); ?></label>
+			<input type="text" readonly class="code" id="cls-p<?php echo esc_attr( $i ); ?>-shortcode" value="<?php echo esc_attr( $code ); ?>">
+			<button type="button" class="button" data-cls-copy="cls-p<?php echo esc_attr( $i ); ?>-shortcode"><?php esc_html_e( 'Copy', 'cielo-license-server' ); ?></button>
+			<p class="description"><?php esc_html_e( 'Paste this shortcode into any page to show this product\'s free sign-up form. It already has this product\'s ID filled in.', 'cielo-license-server' ); ?>
+			<?php if ( '' !== $url ) : ?>
+				<?php esc_html_e( 'It also has its own address on the shared sign-up page:', 'cielo-license-server' ); ?> <a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $url ); ?></a>
+			<?php else : ?>
+				<?php esc_html_e( 'Or pick one shared sign-up page for every product under Store > Sign-up page below.', 'cielo-license-server' ); ?>
+			<?php endif; ?>
+			</p>
+		</div>
 		<?php
 	}
 
@@ -1031,6 +1081,12 @@ class CLS_Admin {
 		update_option( 'cls_allow_list', cls_parse_allow_list( isset( $_POST['allow_list'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_list'] ) ) : '' ) );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );
+		$signup_page = isset( $_POST['signup_page'] ) ? absint( $_POST['signup_page'] ) : 0;
+		if ( $signup_page !== (int) get_option( 'cls_signup_page', 0 ) ) {
+			update_option( 'cls_signup_page', 'page' === get_post_type( $signup_page ) ? $signup_page : 0 );
+			CLS_Frontend::add_rewrite();
+			flush_rewrite_rules( false );
+		}
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
 		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );

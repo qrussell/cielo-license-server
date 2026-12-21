@@ -1509,6 +1509,22 @@ function cls_api_url() {
 }
 
 /** Address of the page with [cielo_my_licenses]. */
+/**
+ * Where a product's free sign-up form is: the shared sign-up page (Settings > Store)
+ * with the product's ID in the address, or '' when no shared page is set.
+ */
+function cls_signup_url( $slug ) {
+	$page = (int) get_option( 'cls_signup_page', 0 );
+	if ( ! $page || 'publish' !== get_post_status( $page ) ) {
+		return '';
+	}
+	$url = get_permalink( $page );
+	if ( get_option( 'permalink_structure' ) ) {
+		return trailingslashit( $url ) . rawurlencode( $slug ) . '/';
+	}
+	return add_query_arg( 'product', rawurlencode( $slug ), $url );
+}
+
 function cls_account_url() {
 	$url = (string) get_option( 'cls_account_url', '' );
 	return $url ? $url : home_url( '/' );
