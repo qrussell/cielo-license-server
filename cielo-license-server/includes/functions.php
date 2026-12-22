@@ -77,8 +77,10 @@ function cls_products() {
 				'betas'          => 'beta_sites',
 				'features'       => 'full',
 				'signed'         => 'off',
+				'multisite'      => 'network',
 			)
 		);
+		$products[ $slug ]['multisite'] = cls_clean_multisite( $products[ $slug ]['multisite'] );
 		$products[ $slug ]['features'] = cls_clean_features( $products[ $slug ]['features'] );
 		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
 		$products[ $slug ]['signed'] = cls_clean_signed( $products[ $slug ]['signed'] );
@@ -148,6 +150,18 @@ function cls_signed_choices() {
 		'off'     => __( 'Not required', 'cielo-license-server' ),
 		'require' => __( 'Required', 'cielo-license-server' ),
 	);
+}
+
+/** How a multisite network counts: "network" (default, once) or "site" (each subsite). */
+function cls_multisite_choices() {
+	return array(
+		'network' => __( 'Count the network once', 'cielo-license-server' ),
+		'site'    => __( 'Count each subsite', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_multisite( $value ) {
+	return isset( cls_multisite_choices()[ $value ] ) ? $value : 'network';
 }
 
 function cls_clean_signed( $value ) {
@@ -1260,11 +1274,55 @@ function cls_grandfathered_ips() {
 	return is_array( $ips ) ? $ips : array();
 }
 
-/** Sites that count toward the limit (all but local and test sites). */
-function cls_counted_domains( $domains ) {
-	return array_values( array_filter( $domains, function ( $d ) {
-		return ! cls_is_dev_domain( $d );
-	} ) );
+/**
+ * Sites that count toward the limit (all but local and test sites). With a
+ * license's networks map (subsite => main site, see cls_site_counts_as()), the
+ * subsites of one multisite network count once, as the network's main site.
+ *
+ * @param string[] $domains  Active sites.
+ * @param array    $networks Optional: domain => network main site.
+ * @return string[] One entry per counted site or network.
+ */
+function cls_counted_domains( $domains, $networks = array() ) {
+	$out = array();
+	foreach ( $domains as $d ) {
+		if ( ! cls_is_dev_domain( $d ) ) {
+			$out[] = isset( $networks[ $d ] ) && '' !== $networks[ $d ] ? $networks[ $d ] : $d;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
+ * Whether a subsite may share its network's site. Subdomains of the network's
+ * main site always may. Subsites with their own domain (domain mapping) may up
+ * to a limit per network (filter cls_network_mapped_max, default 10), because
+ * the network a site names cannot be checked.
+ */
+function cls_network_has_room( $networks, $domain, $network ) {
+	$host = preg_replace( '/:\d+$/', '', $network );
+	if ( substr( preg_replace( '/:\d+$/', '', $domain ), -strlen( $host ) - 1 ) === '.' . $host ) {
+		return true;
+	}
+	$mapped = 0;
+	foreach ( $networks as $sub => $net ) {
+		if ( $net === $network && substr( preg_replace( '/:\d+$/', '', $sub ), -strlen( $host ) - 1 ) !== '.' . $host ) {
+			++$mapped;
+		}
+	}
+	/**
+	 * Filters how many subsites with their own domain one network may cover.
+	 *
+	 * @param int    $max     Default 10.
+	 * @param string $network The network's main site.
+	 */
+	return $mapped < (int) apply_filters( 'cls_network_mapped_max', 10, $network );
+}
+
+/** A license's networks map: subsite domain => the network's main site (multisite, 1.4.5). */
+function cls_license_networks( $license_id ) {
+	$map = get_post_meta( $license_id, '_license_networks', true );
+	return is_array( $map ) ? $map : array();
 }
 
 /* ---------- Activity: last check per site and a short log ---------- */

@@ -5,6 +5,8 @@
 ### New
 - **Test and staging sites** (Licenses > Settings): an editable list of addresses that never use up a license's site, starting with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`. Patterns: `*.host.com`, `name.*` or an exact address. New `tests/staging_test.py` (16 checks).
 
+- **Multisite networks** (product setting): when a plugin is network-activated on a WordPress multisite, its subsites share one of the license's sites, counted as the network's main site (the default), or each subsite counts (*Count each subsite*). Subdomains of the main site always share it; subsites with their own domain up to 10 per network (filter `cls_network_mapped_max`), since the network a site names can't be checked. The drop-in client and SDK 1.2.2 send `network` (the main site) when network-activated; older copies count each subsite as before. New `tests/multisite_test.py` (17 checks).
+
 ### Changes
 - Only private and loopback IP addresses are test sites now; a public IP address uses up a site like any other. Public addresses already active stay free (data version 8 keeps them in `cls_grandfathered_ips`), so no license goes over its limit.
 

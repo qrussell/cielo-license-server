@@ -122,6 +122,7 @@ class CLS_Integrate {
 			'betas'          => $p['betas'],
 			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
 			'signed'         => isset( $p['signed'] ) ? $p['signed'] : 'off',
+			'multisite'      => isset( $p['multisite'] ) ? $p['multisite'] : 'network',
 		);
 		$saved = get_option( 'cls_plans', array() );
 		if ( is_array( $saved ) && ! empty( $saved[ $slug ] ) ) {
