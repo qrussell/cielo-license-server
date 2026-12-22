@@ -14,6 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class CLS_Integrate {
 
+	/** The oldest SDK a plugin should ship: older ones install updates without a checksum. */
+	const SDK_MIN = '1.2.0';
+
+	/** The conformance test kit, in this project's public repository. */
+	const KIT_URL = 'https://github.com/qrussell/cielo-license-server/tree/main/test-kit';
+
 	/** The SDK folder's name inside a plugin. */
 	const SDK_FOLDER = 'cielo-license';
 
@@ -150,9 +156,88 @@ class CLS_Integrate {
 			'free_button' => '' !== $p['free_from'],
 			'buy_button'  => $sells && class_exists( 'WooCommerce' ),
 			// Local sites that never reached the store: "full", or "free" (licensed features off).
-			'local_mode'  => 'full',
+			'local_mode'  => $p['local_mode'],
+			// What the plugin gates with cielo_license_allowed(), and what "off" means.
+			'premium_features' => cls_clean_feature_keys( $p['premium_features'] ),
+			'premium_off'      => (string) $p['premium_off'],
 		);
 		return $config;
+	}
+
+	/** The version of the SDK this server hands out, or ''. */
+	public static function sdk_version() {
+		$files = self::sdk_files();
+		$code  = $files ? (string) file_get_contents( $files['cielo-license.php'] ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return preg_match( "/version_compare\( '(\d+\.\d+\.\d+)', \\\$GLOBALS/", $code, $m ) ? $m[1] : '';
+	}
+
+	/**
+	 * The SDK versions a product's sites run, from their system reports (the last
+	 * 1000 sites): plugin version => SDK version => sites, newest plugin first. An
+	 * unknown SDK is '' (before 1.2.4, or a site that sends only the minimum).
+	 *
+	 * @param string $slug Product slug.
+	 * @return array<string, array<string, int>>
+	 */
+	public static function sdk_in_use( $slug ) {
+		$out = array();
+		foreach ( cls_reports( 1000 ) as $report ) {
+			if ( empty( $report['products'][ $slug ] ) ) {
+				continue;
+			}
+			$row     = $report['products'][ $slug ];
+			$version = isset( $row['version'] ) ? (string) $row['version'] : '';
+			$sdk     = isset( $row['sdk'] ) ? (string) $row['sdk'] : '';
+			$out[ $version ][ $sdk ] = ( isset( $out[ $version ][ $sdk ] ) ? $out[ $version ][ $sdk ] : 0 ) + 1;
+		}
+		uksort(
+			$out,
+			function ( $a, $b ) {
+				return version_compare( (string) $b, (string) $a );
+			}
+		);
+		return $out;
+	}
+
+	/** Licenses > Integrate, "Check it": the test kit, and the SDK versions sites run. */
+	private static function check_section( $slug ) {
+		$now = self::sdk_version();
+		$use = self::sdk_in_use( $slug );
+		?>
+		<h2 id="cls-check"><?php esc_html_e( '6. Check it before each release', 'cielo-license-server' ); ?></h2>
+		<p><?php echo wp_kses_post( sprintf( /* translators: %s: link to the test kit */ __( 'The <a href="%s">conformance test kit</a> checks the plugin\'s files against the integration standard, then plays a pretend store against it: no license, a valid, ended or revoked one, a store that can\'t be reached, forged answers and local sites. Run it on a test site or in the plugin\'s CI.', 'cielo-license-server' ), esc_url( self::KIT_URL ) ) ); ?></p>
+		<textarea class="large-text code" rows="2" readonly onclick="this.select()"><?php echo esc_textarea( "php test-kit/check-files.php path/to/{$slug}\nphp test-kit/play-store.php --wp=path/to/test-site --plugin={$slug} --test-site" ); ?></textarea>
+		<p><?php echo esc_html( sprintf( /* translators: 1: version, 2: version */ __( 'This store hands out SDK %1$s. Plugins should ship %2$s or later; older ones keep working, but should move to a newer SDK in their next release.', 'cielo-license-server' ), $now, self::SDK_MIN ) ); ?></p>
+		<?php if ( ! $use ) : ?>
+			<p><em><?php esc_html_e( 'No site has reported this plugin yet.', 'cielo-license-server' ); ?></em></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped cls-sdk-use" style="max-width:720px">
+			<thead><tr><th><?php esc_html_e( 'Plugin version', 'cielo-license-server' ); ?></th><th><?php esc_html_e( 'SDK it ships', 'cielo-license-server' ); ?></th><th><?php esc_html_e( 'Sites', 'cielo-license-server' ); ?></th></tr></thead>
+			<tbody>
+			<?php foreach ( $use as $version => $sdks ) : ?>
+				<?php foreach ( $sdks as $sdk => $sites ) : ?>
+					<?php
+					$sdk = (string) $sdk;
+					if ( '' === $sdk ) {
+						$text = __( 'Not reported (before 1.2.4, or the site sends only the minimum)', 'cielo-license-server' );
+					} elseif ( version_compare( $sdk, self::SDK_MIN, '<' ) ) {
+						/* translators: %s: version */
+						$text = sprintf( __( '%s: too old, ship a newer SDK', 'cielo-license-server' ), $sdk );
+					} elseif ( '' !== $now && version_compare( $sdk, $now, '<' ) ) {
+						/* translators: %s: version */
+						$text = sprintf( __( '%s: fine, a newer one is available', 'cielo-license-server' ), $sdk );
+					} else {
+						/* translators: %s: version */
+						$text = sprintf( __( '%s: current', 'cielo-license-server' ), $sdk );
+					}
+					?>
+					<tr><td><?php echo esc_html( (string) $version ); ?></td><td><?php echo esc_html( $text ); ?></td><td><?php echo esc_html( number_format_i18n( $sites ) ); ?></td></tr>
+				<?php endforeach; ?>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
 	}
 
 	/** The JSON text of a product's cielo-license.json. */
@@ -227,6 +312,13 @@ cielo_license_register( __FILE__ );</textarea>
 			<p><?php esc_html_e( 'Paste under "External services" in readme.txt:', 'cielo-license-server' ); ?></p>
 			<textarea class="large-text" rows="5" readonly onclick="this.select()"><?php echo esc_textarea( self::readme_text( $products[ $slug ] ) ); ?></textarea>
 
+			<h2><?php esc_html_e( '5. Ask before every premium feature', 'cielo-license-server' ); ?></h2>
+			<?php $keys = cls_clean_feature_keys( $products[ $slug ]['premium_features'] ); ?>
+			<p><?php echo wp_kses_post( sprintf( /* translators: %s: link to Settings */ __( 'Only for a plugin with premium features. List their keys on the <a href="%s">product\'s card</a> (they go into cielo-license.json), then ask both where the feature is shown and where it runs. This store decides the answer, with no plugin release.', 'cielo-license-server' ), esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings#cls-products' ) ) ) ); ?></p>
+			<textarea class="large-text code" rows="3" readonly onclick="this.select()"><?php echo esc_textarea( "if ( cielo_license_allowed( '" . $slug . "', '" . ( $keys ? $keys[0] : 'export-pdf' ) . "' ) ) {\n\t// Show it, and run it.\n}" ); ?></textarea>
+
+			<?php self::check_section( $slug ); ?>
+
 			<h2><?php esc_html_e( 'Optional', 'cielo-license-server' ); ?></h2>
 			<ul style="list-style:disc;margin-left:2em">
 				<li><?php echo wp_kses_post( sprintf( /* translators: %s: code */ __( 'Unlock what a plan includes: %s (true only while a valid license that includes it is active here).', 'cielo-license-server' ), '<code>cielo_license( \'' . esc_html( $slug ) . '\' )->includes( \'templates\' )</code>' ) ); ?></li>
@@ -243,7 +335,7 @@ cielo_license_register( __FILE__ );</textarea>
 		$host  = (string) wp_parse_url( cls_api_url(), PHP_URL_HOST );
 		$text  = sprintf(
 			/* translators: 1: store name, 2: host name */
-			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain, the plugin\'s slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site\'s administrator chooses "Send only the minimum" in the plugin\'s License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-server' ),
+			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain, the plugin\'s slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site\'s administrator chooses "Send only the minimum" in the plugin\'s License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-server' ),
 			cls_store_name(),
 			$host
 		);

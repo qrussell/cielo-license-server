@@ -218,6 +218,16 @@ What the plugin does on a site with no license. These sites are counted under Li
 
 A copy that has never heard from the store always works fully. A site on the [Full access list](#full-access-allow-list) always gets *Work fully* and *Can update*.
 
+### Premium features
+
+What the plugin's developer declares about the features that can need a license. The store keeps it so that the `cielo-license.json` from **Licenses > Integrate** has it (and *Set up a product from GitHub* reads it from the plugin's repo). A change here reaches sites with the plugin's **next release**; whether the features need a license is *Features without a license* above, which reaches every site at its next check.
+
+| Field | What it is |
+| --- | --- |
+| **Feature keys** | The keys the plugin asks about with `cielo_license_allowed()`, separated by commas: `export-pdf, templates`. |
+| **What "off" means** | One sentence the License box shows while they are off, such as "PDF export is hidden; files already made stay available." |
+| **Local sites that never reached this store** | **Work fully** (default) or **Premium features off**: what the plugin does on a developer's local site that has never reached the store. |
+
 ### Full access (allow list)
 
 Licenses > Settings > *Full access* lists sites that get a product in full without any license: their answers say *Work fully* and *Can update*, whatever the product says. One line each:
@@ -378,6 +388,16 @@ Working with Claude? The [cielo-license-integration skill](../skills/cielo-licen
 
 The plugin now has an **Add license** link on the Plugins screen (a License page with Get license, Activate, Check now and Deactivate) and updates through Dashboard > Updates, as the store decides. Use `cielo_license( 'acme-widgets' )` (after `plugins_loaded`) for `includes( 'templates' )`, `is_active()` or `render_box()` on your own page; `cielo_license_register( __FILE__, array( 'license_page' => false ) )` drops the SDK's own page. Several plugins can ship the SDK without renaming anything: every copy registers itself and only the newest is loaded. Details: [sdk/README.md](../sdk/README.md).
 
+**Premium features:** list their keys on the product's card (*Premium features*) and ask before each one, both where it is shown and where it runs:
+
+```php
+if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) {
+	// Show it, and run it.
+}
+```
+
+**Check it before each release** with the [conformance test kit](../test-kit/README.md): it checks the plugin's files against the [integration standard](STANDARD.md) and plays a pretend store against it on a test site. **Licenses > Integrate** also shows which SDK versions your sites run.
+
 The SDK is the drop-in client below plus a loader; everything in the rest of this section (client rules, what it sends) applies to it too. Use the steps below instead when you want the class inside your own code with your own prefix.
 
 ### Without the SDK
@@ -452,7 +472,7 @@ $acme_license->deactivate();
 
 #### Step 5: say what it sends
 
-In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme and other active plugins), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
+In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme, the version of the license code and other active plugins), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
 
 If your plugin can be network-activated on a multisite, say that the network's main domain is sent too (SDK 1.2.2 or later).
 
@@ -469,6 +489,7 @@ The version is in `cielo-license/cielo-license.php`. Store settings that need so
 | 1.2.1 | Tells the administrator to enter the new key when theirs was replaced |
 | 1.2.2 | Sends the network's main site, so a [multisite network](#multisite-networks) can count as one site |
 | 1.2.3 | **Check for updates** link on the Plugins page |
+| 1.2.4 | `cielo_license_allowed()` for [premium features](#premium-features), and update checks in the background, so no page waits for the store |
 
 To upgrade, replace the `cielo-license/` folder with a new download from Licenses > Integrate, and ship it in your next release. If you download `cielo-license.json` again too, put your own `release_keys` back into its `client` block: the store doesn't know them.
 

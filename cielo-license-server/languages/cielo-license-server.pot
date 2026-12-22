@@ -904,6 +904,36 @@ msgstr ""
 msgid "the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working."
 msgstr ""
 
+msgid "Premium features"
+msgstr ""
+
+msgid "What the plugin's developer declares in cielo-license.json. Kept here so the file from Licenses > Integrate has it; a change reaches sites with the plugin's next release."
+msgstr ""
+
+msgid "Feature keys"
+msgstr ""
+
+msgid "The features the plugin asks about with cielo_license_allowed(), separated by commas. Lower case letters, digits and -. Never change what a key means once released."
+msgstr ""
+
+msgid "What \"off\" means"
+msgstr ""
+
+msgid "One sentence for the site's administrator, shown in the License box while the premium features are off."
+msgstr ""
+
+msgid "PDF export is hidden; files already made stay available."
+msgstr ""
+
+msgid "Local sites that never reached this store"
+msgstr ""
+
+msgid "the default. Everything works while developing on a local site."
+msgstr ""
+
+msgid "the plugin behaves as without a license there."
+msgstr ""
+
 msgid "Ending support"
 msgstr ""
 
@@ -1956,6 +1986,46 @@ msgstr ""
 msgid "Integrate"
 msgstr ""
 
+msgid "6. Check it before each release"
+msgstr ""
+
+#. translators: %s: link to the test kit
+#, php-format
+msgid "The <a href=\"%s\">conformance test kit</a> checks the plugin's files against the integration standard, then plays a pretend store against it: no license, a valid, ended or revoked one, a store that can't be reached, forged answers and local sites. Run it on a test site or in the plugin's CI."
+msgstr ""
+
+#. translators: 1: version, 2: version
+#, php-format
+msgid "This store hands out SDK %1$s. Plugins should ship %2$s or later; older ones keep working, but should move to a newer SDK in their next release."
+msgstr ""
+
+msgid "No site has reported this plugin yet."
+msgstr ""
+
+msgid "Plugin version"
+msgstr ""
+
+msgid "SDK it ships"
+msgstr ""
+
+msgid "Not reported (before 1.2.4, or the site sends only the minimum)"
+msgstr ""
+
+#. translators: %s: version
+#, php-format
+msgid "%s: too old, ship a newer SDK"
+msgstr ""
+
+#. translators: %s: version
+#, php-format
+msgid "%s: fine, a newer one is available"
+msgstr ""
+
+#. translators: %s: version
+#, php-format
+msgid "%s: current"
+msgstr ""
+
 #. translators: %s: link to Settings
 #, php-format
 msgid "Add a product first under <a href=\"%s\">Licenses &gt; Settings</a>."
@@ -2009,6 +2079,14 @@ msgstr ""
 msgid "Paste under \"External services\" in readme.txt:"
 msgstr ""
 
+msgid "5. Ask before every premium feature"
+msgstr ""
+
+#. translators: %s: link to Settings
+#, php-format
+msgid "Only for a plugin with premium features. List their keys on the <a href=\"%s\">product's card</a> (they go into cielo-license.json), then ask both where the feature is shown and where it runs. This store decides the answer, with no plugin release."
+msgstr ""
+
 msgid "Optional"
 msgstr ""
 
@@ -2031,7 +2109,7 @@ msgstr ""
 
 #. translators: 1: store name, 2: host name
 #, php-format
-msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain, the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent."
+msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain, the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent."
 msgstr ""
 
 msgid "Update downloads come from GitHub (api.github.com, github.com), which receives only an ordinary download request."
@@ -2798,6 +2876,9 @@ msgid "Work fully"
 msgstr ""
 
 msgid "Need a license"
+msgstr ""
+
+msgid "Premium features off"
 msgstr ""
 
 msgid "No one"

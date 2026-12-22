@@ -67,12 +67,12 @@ Signature helpers for non-PHP clients and tests are in `scripts/`: `verify_answe
    ```
 
 4. `readme.txt`: paste the Integrate page's **External services** text under `== External services ==`.
-5. Gate premium features (only if the product has any) by asking the client at the point of use, both where the feature is shown and where it runs:
+5. Gate premium features (only if the product has any) by listing their keys in `client.premium_features` and asking at the point of use, both where the feature is shown and where it runs:
 
    ```php
-   $license = cielo_license( 'acme-widgets' ); // null before plugins_loaded priority 2: treat as "no answer yet" = allowed
-   $can_use_premium = ! $license || $license->features_unlocked();
-   $has_templates   = $license && $license->includes( 'templates' );
+   if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) { // SDK 1.2.4; makes no request, so ask every time
+   	// Show it, and run it.
+   }
    ```
 
 6. Release: zip's top folder = plugin folder; tag `vX.Y.Z` matching `Version:`; zip is the **first asset** of a public GitHub release; betas/RCs (`-beta.N`, `-rc.N`) marked as pre-releases.

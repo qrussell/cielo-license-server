@@ -1114,6 +1114,7 @@ class CLS_Admin {
 		$features     = cls_features_choices();
 		$signed       = cls_signed_choices();
 		$multisite    = cls_multisite_choices();
+		$local_mode   = cls_local_mode_choices();
 		return array(
 			'basics'     => array(
 				__( 'Basics', 'cielo-license-server' ),
@@ -1187,6 +1188,19 @@ class CLS_Admin {
 					'features'   => array( __( 'Features without a license', 'cielo-license-server' ), 'select', '', array(
 						'full'     => array( $features['full'], __( 'the default. Every feature works.', 'cielo-license-server' ) ),
 						'licensed' => array( $features['licensed'], __( 'the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working.', 'cielo-license-server' ) ),
+					) ),
+				),
+			),
+			'premium'    => array(
+				__( 'Premium features', 'cielo-license-server' ),
+				'premium-features',
+				__( 'What the plugin\'s developer declares in cielo-license.json. Kept here so the file from Licenses > Integrate has it; a change reaches sites with the plugin\'s next release.', 'cielo-license-server' ),
+				array(
+					'premium_features' => array( __( 'Feature keys', 'cielo-license-server' ), 'text', __( 'The features the plugin asks about with cielo_license_allowed(), separated by commas. Lower case letters, digits and -. Never change what a key means once released.', 'cielo-license-server' ), 'export-pdf, templates' ),
+					'premium_off'      => array( __( 'What "off" means', 'cielo-license-server' ), 'text', __( 'One sentence for the site\'s administrator, shown in the License box while the premium features are off.', 'cielo-license-server' ), __( 'PDF export is hidden; files already made stay available.', 'cielo-license-server' ) ),
+					'local_mode'       => array( __( 'Local sites that never reached this store', 'cielo-license-server' ), 'select', '', array(
+						'full' => array( $local_mode['full'], __( 'the default. Everything works while developing on a local site.', 'cielo-license-server' ) ),
+						'free' => array( $local_mode['free'], __( 'the plugin behaves as without a license there.', 'cielo-license-server' ) ),
 					) ),
 				),
 			),
@@ -1618,6 +1632,9 @@ class CLS_Admin {
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
 				'signed'         => cls_clean_signed( isset( $row['signed'] ) ? sanitize_key( $row['signed'] ) : '' ),
 				'multisite'      => cls_clean_multisite( isset( $row['multisite'] ) ? sanitize_key( $row['multisite'] ) : '' ),
+				'premium_features' => implode( ', ', cls_clean_feature_keys( isset( $row['premium_features'] ) && is_string( $row['premium_features'] ) ? $row['premium_features'] : '' ) ),
+				'premium_off'    => isset( $row['premium_off'] ) && is_string( $row['premium_off'] ) ? sanitize_text_field( $row['premium_off'] ) : '',
+				'local_mode'     => cls_clean_local_mode( isset( $row['local_mode'] ) ? sanitize_key( $row['local_mode'] ) : '' ),
 			);
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.
