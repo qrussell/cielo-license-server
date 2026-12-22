@@ -106,6 +106,18 @@ class CLS_Privacy {
 				}
 			}
 		}
+		// Emails sent to this address (the email log; no text is kept).
+		foreach ( CLS_Emails::entries_for( $email ) as $n => $entry ) {
+			$items[] = array(
+				'group_id'    => 'cielo-license-emails',
+				'group_label' => __( 'Emails sent', 'cielo-license-server' ),
+				'item_id'     => 'cielo-license-email-' . $n,
+				'data'        => array(
+					array( 'name' => __( 'When', 'cielo-license-server' ), 'value' => gmdate( 'Y-m-d H:i', (int) $entry['at'] ) . ' UTC' ),
+					array( 'name' => __( 'Email', 'cielo-license-server' ), 'value' => $entry['template'] ),
+				),
+			);
+		}
 		// What administrators changed on these licenses (the audit log).
 		$items = array_merge( $items, CLS_Audit::export_items( wp_list_pluck( self::licenses_for( $email ), 'id' ) ) );
 		// News consent: on the license since 1.4.2 (free licenses have no account), on the account before.
@@ -162,6 +174,9 @@ class CLS_Privacy {
 			);
 			$removed = true;
 		}
+		if ( CLS_Emails::erase( $email ) ) {
+			$removed = true;
+		}
 		$user = get_user_by( 'email', $email );
 		if ( $user && get_user_meta( $user->ID, 'cls_news_consent', true ) ) {
 			delete_user_meta( $user->ID, 'cls_news_consent' );
@@ -182,7 +197,7 @@ class CLS_Privacy {
 		}
 		wp_add_privacy_policy_content(
 			__( 'Cielo License Server', 'cielo-license-server' ),
-			wp_kses_post( wpautop( sprintf( /* translators: %d: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site\'s administrator chose "Send only the minimum" in the plugin\'s License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ) )
+			wp_kses_post( wpautop( sprintf( /* translators: 1: days, 2: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site\'s administrator chose "Send only the minimum" in the plugin\'s License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS, CLS_MAIL_LOG_DAYS ) ) )
 		);
 	}
 }

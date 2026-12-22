@@ -303,8 +303,20 @@ class CLS_Claims {
 			'',
 			cls_terms_text(),
 		);
-		/* translators: 1: product name, 2: store name */
-		return wp_mail( $claim['email'], sprintf( __( 'Confirm your email for your %1$s license from %2$s', 'cielo-license-server' ), $product['name'], $store ), implode( "\n", $lines ) );
+		return CLS_Emails::send(
+			'verify',
+			$claim['email'],
+			/* translators: 1: product name, 2: store name */
+			sprintf( __( 'Confirm your email for your %1$s license from %2$s', 'cielo-license-server' ), $product['name'], $store ),
+			implode( "\n", $lines ),
+			array(
+				'product' => $product['name'],
+				'store'   => $store,
+				'site'    => $claim['domain'],
+				'link'    => $link,
+				'terms'   => cls_terms_text(),
+			)
+		);
 	}
 
 	/* ---------- POST claim/status ---------- */

@@ -513,7 +513,20 @@ function cls_send_end_notices( $slug ) {
 		/* translators: 1: product name, 2: store name */
 		$subject = sprintf( __( 'Notice: %2$s will stop updates for %1$s', 'cielo-license-server' ), $product['name'], cls_store_name() );
 		$body    = cls_updates_end_text( $product ) . "\n\n" . sprintf( /* translators: %s: license key */ __( 'Your license key: %s', 'cielo-license-server' ), $license['key'] ) . "\n" . cls_account_url() . "\n\n" . cls_terms_text();
-		wp_mail( $license['email'], $subject, $body );
+		CLS_Emails::send(
+			'end_notice',
+			$license['email'],
+			$subject,
+			$body,
+			array(
+				'product'     => $product['name'],
+				'store'       => cls_store_name(),
+				'key'         => $license['key'],
+				'account_url' => cls_account_url(),
+				'end_text'    => cls_updates_end_text( $product ),
+				'terms'       => cls_terms_text(),
+			)
+		);
 	}
 	if ( count( $batch ) >= 50 ) {
 		wp_schedule_single_event( time() + 60, 'cls_send_end_notices', array( $slug ) );
@@ -2010,5 +2023,19 @@ function cls_send_license_email( $license_id ) {
 		'',
 		cls_terms_text(),
 	);
-	return wp_mail( $license['email'], $subject, implode( "\n", $lines ) );
+	return CLS_Emails::send(
+		'license_key',
+		$license['email'],
+		$subject,
+		implode( "\n", $lines ),
+		array(
+			'key'         => $license['key'],
+			'email'       => $license['email'],
+			'product'     => $name,
+			'store'       => $store,
+			'expires'     => cls_expiry_text( $license['expires'] ),
+			'account_url' => cls_account_url(),
+			'terms'       => cls_terms_text(),
+		)
+	);
 }

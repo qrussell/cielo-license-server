@@ -162,15 +162,27 @@ class CLS_Reminders {
 		 * @param array $mail    { to, subject, lines }.
 		 * @param array $license The license.
 		 */
+		$vars = array(
+			'product'     => $name,
+			'store'       => $store,
+			'expires'     => $license['expires'],
+			'days'        => $days_left,
+			'renew_url'   => self::renew_url( $license ),
+			'key_end'     => substr( $license['key'], -4 ),
+			'account_url' => cls_account_url(),
+		);
+		$text = CLS_Emails::render( 'reminder', $subject, implode( "\n", $lines ), $vars );
 		$mail = apply_filters(
 			'cls_renewal_reminder',
 			array(
 				'to'      => $license['email'],
-				'subject' => $subject,
-				'lines'   => $lines,
+				'subject' => $text['subject'],
+				'lines'   => explode( "\n", $text['body'] ),
 			),
 			$license
 		);
-		return wp_mail( $mail['to'], $mail['subject'], implode( "\n", (array) $mail['lines'] ) );
+		$ok = (bool) wp_mail( $mail['to'], $mail['subject'], implode( "\n", (array) $mail['lines'] ) );
+		CLS_Emails::log( 'reminder', $mail['to'], $ok, $text['custom'] );
+		return $ok;
 	}
 }

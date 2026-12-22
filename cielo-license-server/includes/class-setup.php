@@ -560,7 +560,7 @@ class CLS_Setup {
 		self::guard( 'cls_test_email' );
 		$user = wp_get_current_user();
 		/* translators: %s: store name */
-		wp_mail( $user->user_email, sprintf( __( 'Test email from %s', 'cielo-license-server' ), cls_store_name() ), __( 'This site can send email. License keys and password links will reach your customers the same way.', 'cielo-license-server' ) );
+		CLS_Emails::send( 'test', $user->user_email, sprintf( __( 'Test email from %s', 'cielo-license-server' ), cls_store_name() ), __( 'This site can send email. License keys and password links will reach your customers the same way.', 'cielo-license-server' ) );
 		update_option( 'cls_test_email_at', time(), false );
 		self::back( 'email' );
 	}

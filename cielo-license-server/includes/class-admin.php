@@ -942,6 +942,7 @@ class CLS_Admin {
 				</table>
 				<?php submit_button(); ?>
 			</form>
+			<?php CLS_Emails::section(); ?>
 			<?php self::cloudflare_help(); ?>
 			<script>
 			( function () {
