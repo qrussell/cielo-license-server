@@ -710,6 +710,7 @@ class CLS_Admin {
 						</td></tr>
 					</tbody>
 				</table>
+				<?php CLS_Trends::section( $slug ); ?>
 			<?php endforeach; ?>
 			<?php self::reports_section(); ?>
 		</div>

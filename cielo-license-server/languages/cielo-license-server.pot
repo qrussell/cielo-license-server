@@ -2568,6 +2568,56 @@ msgstr ""
 msgid " and "
 msgstr ""
 
+msgid "Trends (last 90 days)"
+msgstr ""
+
+msgid "Trends appear after two daily snapshots."
+msgstr ""
+
+msgid "Show as a table"
+msgstr ""
+
+msgid "Day"
+msgstr ""
+
+msgid "Active (30 days)"
+msgstr ""
+
+msgid "Active (7 days)"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "Lost"
+msgstr ""
+
+msgid "Week"
+msgstr ""
+
+msgid "New sites"
+msgstr ""
+
+msgid "Lost sites"
+msgstr ""
+
+msgid "New: first check-in (or back after more than 30 days). Lost: no check-in for 30 days."
+msgstr ""
+
+msgid "WordPress versions (sites that send a system report)"
+msgstr ""
+
+msgid "PHP versions (sites that send a system report)"
+msgstr ""
+
+msgid "Active sites over the last 90 days"
+msgstr ""
+
+#. translators: 1: day, 2: active sites over 30 days, 3: over 7 days, 4: new sites, 5: lost sites
+#, php-format
+msgid "%1$s: %2$s active (30 days), %3$s active (7 days), %4$s new, %5$s lost"
+msgstr ""
+
 msgid "License made"
 msgstr ""
 

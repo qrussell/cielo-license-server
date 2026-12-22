@@ -467,6 +467,8 @@ Licenses > Installations shows, per plugin, how many sites checked in during the
 - Sites without a license are forgotten 90 days after their last check.
 - **By server address:** when an old License API address has no sites left, it can be retired.
 
+**Trends** (1.4.5): under each product, a chart of active sites over the last 90 days (hover a day for its numbers, or *Show as a table*), new and lost sites by week (new: first check-in, or back after 30 days; lost: no check-in for 30 days), and the WordPress and PHP versions of sites that send a system report. A snapshot is taken once a day, so the chart starts after two days.
+
 ### System report
 
 The **Sites** list under Installations holds the last system report from each site (plugins with SDK 1.1.2 or later send one with their update check): WordPress and PHP versions, web server, database, theme and parent theme, and the other active plugins, so you can reproduce a customer's problem. Search it by site address.

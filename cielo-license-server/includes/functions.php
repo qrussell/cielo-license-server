@@ -1447,6 +1447,9 @@ KEY seen (seen)
 	);
 	dbDelta( CLS_Audit::schema( $charset ) );
 	dbDelta( CLS_Webhooks::schema( $charset ) );
+	foreach ( CLS_Trends::schema( $charset ) as $sql ) {
+		dbDelta( $sql );
+	}
 }
 
 /**
@@ -1531,16 +1534,17 @@ function cls_license_seen( $license_id ) {
  * both count; free_d7 and free_d30 are the part without a license. Local and
  * test sites are counted apart.
  *
+ * @param callable|null $each Called as ( slug, domain, entry { t, version, host }, free ) for every counted site (not local or test).
  * @return array product slug => { d7, d30, free_d7, free_d30, dev, versions: [v => n], hosts: [h => n] } (versions and hosts over 30 days).
  */
-function cls_install_stats() {
+function cls_install_stats( $each = null ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A report over every license; nothing to cache.
 	$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish'", '_license_seen', 'cielo_license' ) );
 	$stats    = array();
 	$now      = time();
 	$licensed = array(); // plugin|domain counted as licensed, so a site is never counted twice.
-	$count    = function ( $slug, $domain, $entry, $free ) use ( &$stats, $now ) {
+	$count    = function ( $slug, $domain, $entry, $free ) use ( &$stats, $now, $each ) {
 		if ( ! isset( $stats[ $slug ] ) ) {
 			$stats[ $slug ] = array(
 				'd7'       => 0,
@@ -1555,6 +1559,9 @@ function cls_install_stats() {
 		if ( cls_is_dev_domain( $domain ) ) {
 			++$stats[ $slug ]['dev'];
 			return;
+		}
+		if ( $each ) {
+			call_user_func( $each, $slug, $domain, $entry, $free );
 		}
 		$recent = $entry['t'] >= $now - 7 * DAY_IN_SECONDS;
 		++$stats[ $slug ]['d30'];
@@ -1810,7 +1817,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 8 );
+define( 'CLS_DATA_VERSION', 9 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1878,6 +1885,9 @@ function cls_upgrade() {
 			}
 		}
 		update_option( 'cls_grandfathered_ips', array_values( array_unique( $ips ) ), false );
+	}
+	if ( $from < 9 ) {
+		cls_create_tables(); // 1.4.5: install trends.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }
