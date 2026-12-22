@@ -28,14 +28,25 @@ class CLS_Store {
 	/** Meta kept in columns or in cls_activations / cls_old_keys; the rest goes in data. */
 	const COLUMNS = array( '_license_key', '_license_email', '_license_plugin', '_license_plan', '_license_kind', '_license_status', '_license_expires', '_license_max_domains', '_license_domains', '_license_seen', '_license_networks', '_license_old_keys' );
 
-	/** Posts changed in this request, copied at its end. */
+	/** Posts changed in this request: id => true when their sites must be copied from the post too. */
 	private static $dirty = array();
+
+	/** True while this class writes the post's site meta itself (the tables already have it). */
+	private static $mirroring = false;
+
+	/** Site meta whose change (from outside this class) replaces the license's activation rows. */
+	const SITE_META = array( '_license_domains', '_license_networks' );
 
 	public static function init() {
 		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
 			add_action( $hook, array( __CLASS__, 'meta_changed' ), 10, 3 );
 		}
-		add_action( 'save_post_cielo_license', array( __CLASS__, 'mark' ) );
+		add_action(
+			'save_post_cielo_license',
+			function ( $post_id ) {
+				self::mark( $post_id );
+			}
+		);
 		add_action( 'transition_post_status', array( __CLASS__, 'status_changed' ), 10, 3 );
 		add_action( 'deleted_post', array( __CLASS__, 'deleted' ) );
 		add_action( 'shutdown', array( __CLASS__, 'flush' ), 0 );
@@ -121,6 +132,7 @@ last_seen bigint(20) unsigned NOT NULL DEFAULT 0,
 plugin varchar(64) NOT NULL DEFAULT '',
 version varchar(40) NOT NULL DEFAULT '',
 host varchar(190) NOT NULL DEFAULT '',
+added bigint(20) unsigned NOT NULL DEFAULT 0,
 PRIMARY KEY  (license_id,site),
 KEY site (site),
 KEY last_seen (last_seen)
@@ -137,13 +149,20 @@ KEY license_id (license_id)
 
 	/* ---------- Keeping the copy current ---------- */
 
-	public static function mark( $post_id ) {
-		self::$dirty[ (int) $post_id ] = true;
+	public static function mark( $post_id, $sites = null ) {
+		$post_id = (int) $post_id;
+		if ( null === $sites ) {
+			$sites = ! self::live();
+		}
+		self::$dirty[ $post_id ] = ! empty( self::$dirty[ $post_id ] ) || $sites;
 	}
 
 	public static function meta_changed( $meta_ids, $post_id, $meta_key ) {
 		if ( ( 0 === strpos( (string) $meta_key, '_license_' ) || 0 === strpos( (string) $meta_key, '_cls_' ) ) && 'cielo_license' === get_post_type( $post_id ) ) {
-			self::mark( $post_id );
+			// Once the tables are the source, a site list written by other code
+			// (an import, the edit screen) still replaces the rows; the class's own
+			// copies to the post do not.
+			self::mark( $post_id, ! self::live() || ( ! self::$mirroring && in_array( $meta_key, self::SITE_META, true ) ) );
 		}
 	}
 
@@ -158,13 +177,29 @@ KEY license_id (license_id)
 		self::remove( $post_id );
 	}
 
-	/** End of request: copies the licenses that changed. */
+	/** Copies the licenses that changed (at the end of a request, and before any read from the tables). */
 	public static function flush() {
-		$ids         = array_keys( self::$dirty );
+		$dirty       = self::$dirty;
 		self::$dirty = array();
-		foreach ( $ids as $id ) {
-			self::sync( $id );
+		foreach ( $dirty as $id => $sites ) {
+			self::sync( $id, $sites );
 		}
+	}
+
+	/**
+	 * Whether licenses are read from the tables: the tables exist and every
+	 * license has been copied. Until then the posts are read.
+	 */
+	public static function live() {
+		static $live = null;
+		if ( true === $live ) {
+			return true;
+		}
+		$now = self::ready() && 'done' === self::progress()['state'];
+		if ( $now ) {
+			$live = true;
+		}
+		return $now;
 	}
 
 	/** Whether the tables exist (data version 10 or later). */
@@ -213,7 +248,7 @@ KEY license_id (license_id)
 		$seen        = cls_license_seen( $id );
 		$networks    = isset( $meta['_license_networks'] ) && is_array( $meta['_license_networks'] ) ? $meta['_license_networks'] : array();
 		$activations = array();
-		foreach ( array_unique( array_map( 'strval', $domains ) ) as $site ) {
+		foreach ( array_values( array_unique( array_map( 'strval', $domains ) ) ) as $position => $site ) {
 			if ( '' === $site ) {
 				continue;
 			}
@@ -226,6 +261,7 @@ KEY license_id (license_id)
 				'plugin'     => substr( $entry['plugin'], 0, 64 ),
 				'version'    => substr( $entry['version'], 0, 40 ),
 				'host'       => substr( $entry['host'], 0, 190 ),
+				'added'      => $position,
 			);
 		}
 		$old = array();
@@ -239,8 +275,14 @@ KEY license_id (license_id)
 		return array( $license, $activations, $old );
 	}
 
-	/** Copies one license post into the tables (or removes its rows if it is gone). */
-	public static function sync( $id ) {
+	/**
+	 * Copies one license post into the tables (or removes its rows if it is gone).
+	 *
+	 * @param bool $sites Also replace its activation rows with the post's sites. Once
+	 *                    the tables are the source, only a site list written by other
+	 *                    code does; the sites' last check-ins are always copied.
+	 */
+	public static function sync( $id, $sites = true ) {
 		global $wpdb;
 		if ( ! self::ready() ) {
 			return false;
@@ -252,9 +294,27 @@ KEY license_id (license_id)
 		}
 		list( $license, $activations, $old ) = $rows;
 		$wpdb->replace( self::table(), $license ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
-		$wpdb->delete( self::table( 'activations' ), array( 'license_id' => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
-		foreach ( $activations as $row ) {
-			$wpdb->insert( self::table( 'activations' ), $row ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+		if ( $sites ) {
+			$wpdb->delete( self::table( 'activations' ), array( 'license_id' => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			foreach ( $activations as $row ) {
+				$wpdb->insert( self::table( 'activations' ), $row ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			}
+		} else {
+			foreach ( cls_license_seen( $id ) as $site => $entry ) {
+				$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+					self::table( 'activations' ),
+					array(
+						'last_seen' => (int) $entry['t'],
+						'plugin'    => substr( $entry['plugin'], 0, 64 ),
+						'version'   => substr( $entry['version'], 0, 40 ),
+						'host'      => substr( $entry['host'], 0, 190 ),
+					),
+					array(
+						'license_id' => (int) $id,
+						'site'       => substr( $site, 0, 190 ),
+					)
+				);
+			}
 		}
 		$wpdb->delete( self::table( 'old_keys' ), array( 'license_id' => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 		foreach ( $old as $row ) {
@@ -272,6 +332,134 @@ KEY license_id (license_id)
 		foreach ( array( 'licenses' => 'id', 'activations' => 'license_id', 'old_keys' => 'license_id' ) as $name => $column ) {
 			$wpdb->delete( self::table( $name ), array( $column => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 		}
+	}
+
+	/* ---------- Reading and writing (once live) ---------- */
+
+	/** A license's row, or null. */
+	public static function row( $id ) {
+		global $wpdb;
+		self::flush();
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE id = %d', $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table.
+		if ( ! $row ) {
+			return null;
+		}
+		$data        = json_decode( (string) $row['data'], true );
+		$row['data'] = is_array( $data ) ? $data : array();
+		return $row;
+	}
+
+	/** A license's activation rows, oldest first: site => row. */
+	public static function sites( $id ) {
+		global $wpdb;
+		self::flush();
+		$out = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'activations' ) . ' WHERE license_id = %d ORDER BY added, site', $id ), ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table.
+			$out[ $row['site'] ] = $row;
+		}
+		return $out;
+	}
+
+	/** License id for a key (exact, case-sensitive; not trashed), or 0. */
+	public static function find_key( $key ) {
+		global $wpdb;
+		self::flush();
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, license_key FROM ' . self::table() . " WHERE license_key = %s AND post_status NOT IN ('trash', 'auto-draft') ORDER BY id LIMIT 5", $key ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table.
+		foreach ( $rows as $row ) {
+			if ( $row['license_key'] === $key ) { // The column may compare without case.
+				return (int) $row['id'];
+			}
+		}
+		return 0;
+	}
+
+	/** License ids active on a site (any plugin). */
+	public static function ids_on_site( $site ) {
+		global $wpdb;
+		self::flush();
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT license_id FROM ' . self::table( 'activations' ) . ' WHERE site = %s ORDER BY license_id', $site ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table.
+	}
+
+	/**
+	 * Activates a license on a site as one row insert. The row's key (license,
+	 * site) is unique, so two requests for the same site can't both add it, and
+	 * the limit is checked after the insert, against every row then present: of
+	 * two requests racing for the last free site, at most one keeps it.
+	 *
+	 * @param int      $id      License id.
+	 * @param string   $site    Normalized domain.
+	 * @param string   $network The network's main site, or ''.
+	 * @param callable $fits    Gets ( sites, networks ) as they are with the new row; false undoes it.
+	 * @return string added, exists or full.
+	 */
+	public static function add_site( $id, $site, $network, $fits ) {
+		global $wpdb;
+		self::flush();
+		$added = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(added) FROM ' . self::table( 'activations' ) . ' WHERE license_id = %d', $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- The plugin's own table.
+		$wpdb->suppress_errors( true );
+		$ok = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			self::table( 'activations' ),
+			array(
+				'license_id' => (int) $id,
+				'site'       => substr( $site, 0, 190 ),
+				'network'    => substr( (string) $network, 0, 190 ),
+				'added'      => max( $added + 1, time() ),
+			)
+		);
+		$wpdb->suppress_errors( false );
+		if ( ! $ok ) {
+			return 'exists';
+		}
+		$rows     = self::sites( $id );
+		$networks = array();
+		foreach ( $rows as $s => $row ) {
+			if ( '' !== $row['network'] ) {
+				$networks[ $s ] = $row['network'];
+			}
+		}
+		if ( ! call_user_func( $fits, array_keys( $rows ), $networks ) ) {
+			$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+				self::table( 'activations' ),
+				array(
+					'license_id' => (int) $id,
+					'site'       => substr( $site, 0, 190 ),
+				)
+			);
+			return 'full';
+		}
+		self::mirror( $id );
+		return 'added';
+	}
+
+	/** Deactivates a license on a site. */
+	public static function remove_site( $id, $site ) {
+		global $wpdb;
+		self::flush();
+		$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			self::table( 'activations' ),
+			array(
+				'license_id' => (int) $id,
+				'site'       => substr( $site, 0, 190 ),
+			)
+		);
+		self::mirror( $id );
+	}
+
+	/** Writes a license's sites from the tables back to its post (kept as the backup). */
+	private static function mirror( $id ) {
+		$rows     = self::sites( $id );
+		$networks = array();
+		foreach ( $rows as $site => $row ) {
+			if ( '' !== $row['network'] ) {
+				$networks[ $site ] = $row['network'];
+			}
+		}
+		self::$mirroring = true;
+		update_post_meta( $id, '_license_domains', array_keys( $rows ) );
+		if ( $networks || get_post_meta( $id, '_license_networks', true ) ) {
+			update_post_meta( $id, '_license_networks', $networks );
+		}
+		self::$mirroring = false;
 	}
 
 	/* ---------- Copying existing licenses ---------- */
@@ -296,6 +484,19 @@ KEY license_id (license_id)
 	public static function start() {
 		global $wpdb;
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s", 'cielo_license' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Once, on update.
+		if ( 0 === $total ) {
+			// Nothing to copy (a new install): the tables are the source at once.
+			update_option(
+				'cls_store_migration',
+				array(
+					'state'    => 'done',
+					'started'  => time(),
+					'finished' => time(),
+				),
+				false
+			);
+			return;
+		}
 		update_option(
 			'cls_store_migration',
 			array(
@@ -356,6 +557,7 @@ KEY license_id (license_id)
 				$out = array();
 				foreach ( $list as $a ) {
 					$a = array_map( 'strval', (array) $a );
+					unset( $a['added'] ); // Order only.
 					ksort( $a );
 					$out[ $a['site'] ] = $a;
 				}

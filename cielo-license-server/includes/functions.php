@@ -645,6 +645,9 @@ function cls_find_license( $key ) {
 	if ( '' === $key || strlen( $key ) > 64 ) {
 		return 0;
 	}
+	if ( CLS_Store::live() ) {
+		return CLS_Store::find_key( $key );
+	}
 	$ids = get_posts(
 		array(
 			'post_type'        => 'cielo_license',
@@ -756,6 +759,12 @@ function cls_find_replaced_key( $key ) {
 
 /** A license as an array. */
 function cls_license( $id ) {
+	if ( CLS_Store::live() ) {
+		$row = CLS_Store::row( $id );
+		if ( $row ) {
+			return cls_license_from_row( $row );
+		}
+	}
 	$domains = get_post_meta( $id, '_license_domains', true );
 	$max     = get_post_meta( $id, '_license_max_domains', true );
 	return array(
@@ -773,6 +782,30 @@ function cls_license( $id ) {
 		'owner'       => (int) get_post_field( 'post_author', $id ),
 		// Staging copies: domain => time their 14 days end (see cls_license_has_site()).
 		'staging'     => cls_staging_sites( $id ),
+	);
+}
+
+/**
+ * cls_license() from the license tables.
+ *
+ * @param array $row From CLS_Store::row().
+ */
+function cls_license_from_row( $row ) {
+	$id      = (int) $row['id'];
+	$staging = isset( $row['data']['_license_staging'] ) && is_array( $row['data']['_license_staging'] ) ? array_map( 'intval', $row['data']['_license_staging'] ) : array();
+	return array(
+		'id'          => $id,
+		'key'         => (string) $row['license_key'],
+		'plugin'      => (string) $row['plugin'],
+		'status'      => '' !== (string) $row['status'] ? (string) $row['status'] : 'active',
+		'expires'     => (string) $row['expires'],
+		'domains'     => array_map( 'strval', array_keys( CLS_Store::sites( $id ) ) ),
+		'max_domains' => (int) $row['max_sites'] < 0 ? 0 : (int) $row['max_sites'],
+		'email'       => (string) $row['email'],
+		'kind'        => '' !== (string) $row['kind'] ? (string) $row['kind'] : 'manual',
+		'plan'        => '' !== (string) $row['plan'] ? (string) $row['plan'] : ( 'free' === $row['kind'] ? 'free' : 'paid' ),
+		'owner'       => (int) $row['owner'],
+		'staging'     => $staging,
 	);
 }
 
@@ -1321,6 +1354,15 @@ function cls_network_has_room( $networks, $domain, $network ) {
 
 /** A license's networks map: subsite domain => the network's main site (multisite, 1.4.5). */
 function cls_license_networks( $license_id ) {
+	if ( CLS_Store::live() ) {
+		$map = array();
+		foreach ( CLS_Store::sites( $license_id ) as $site => $row ) {
+			if ( '' !== $row['network'] ) {
+				$map[ (string) $site ] = $row['network'];
+			}
+		}
+		return $map;
+	}
 	$map = get_post_meta( $license_id, '_license_networks', true );
 	return is_array( $map ) ? $map : array();
 }
@@ -1890,7 +1932,7 @@ function cls_upgrade() {
 		cls_create_tables(); // 1.4.5: install trends.
 	}
 	if ( $from < 10 ) {
-		// 1.4.5: license tables. Copied in the background; posts stay the source for now.
+		// 1.4.5: license tables. Copied in the background; posts are read until the copy is done.
 		cls_create_tables();
 		update_option( 'cls_data_version', 10 );
 		CLS_Store::start();
