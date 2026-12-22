@@ -3,6 +3,7 @@
 ## 1.4.4 (unreleased)
 
 ### New
+- **Webhooks** (Licenses > Settings > Webhooks, docs/API.md): signed JSON deliveries when a license is made, changed, revoked or given a new key and when a site is activated or freed, retried for about 15 hours, with a delivery log (30 days, in the privacy eraser) and a Send a test button. Keys are left out unless an address asks for them. New actions `cls_license_created` and `cls_license_changed`; data version 7 adds the table `{prefix}cls_webhooks`. New `tests/webhooks_test.py` (33 checks).
 - **Management API** (`cielo-licenses/v1/admin/...`, docs/API.md): find, read, make, change, revoke and re-key licenses, email keys, and read counts, for administrators signed in with an application password. Its own rate limit per user; every change is in the audit log. New `tests/admin_api_test.py` (22 checks).
 - **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
 - **Site Health checks**: daily tasks on time, GitHub reachable, WooCommerce active for priced plans, email working, and products not yet requiring signed releases (next to the signing key check).

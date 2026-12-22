@@ -167,6 +167,24 @@ For the store's own tools and scripts, never for client plugins. Every call need
 
 A license is answered as `{ id, key, email, plugin, plan, kind, status, ended, expires, max_sites, sites, staging, old_keys, notes, created, trashed }`. Errors are WordPress REST errors (`{ code, message, data: { status } }`).
 
+## Webhooks (1.4.4)
+
+Licenses > Settings > Webhooks sends license and site events to the store's other systems. Each address has its own secret (`whsec_...`) and chooses its events:
+
+| Event | When | `data` |
+|---|---|---|
+| `license.created` | A license is made (by hand, order, claim, sign-up form or management API) | `license` |
+| `license.updated` | An administrator, a bulk action or the management API changed it | `license`, `changes` (field => [before, after]), `by` |
+| `license.revoked` | Its status became `revoked` (sent with `license.updated`) | `license` |
+| `license.key_replaced` | A new key was issued | `license` |
+| `site.activated` | A site was activated | `license`, `site` |
+| `site.deactivated` | A site was freed | `license`, `site` |
+| `ping` | Send a test, on the settings screen | `message` |
+
+Each delivery is a `POST` with a JSON body `{ id, event, created, store, data }`, where `license` has the fields of the management API without `notes`, and without `key` and `old_keys` unless the address is set to *Include license keys*. Headers: `X-Cielo-Event`, `X-Cielo-Delivery` (the body's `id`, the same on retries, so a receiver can drop repeats) and `X-Cielo-Signature: t=<unix time>,v1=<hex>`, where `v1` is HMAC-SHA256 of `<t>.<raw body>` with the address secret. Check it with a constant-time comparison and refuse a `t` more than 5 minutes off.
+
+Events raised in one request are queued when it ends, with the license as it is then, and sent by WP-Cron. An answer other than 2xx is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then given up. Redirects are not followed. Only public `https` addresses are called (`http` and local addresses also on sites whose environment type is `local` or `development`). The delivery log (table `{prefix}cls_webhooks`) keeps deliveries for 30 days (`CLS_WEBHOOK_LOG_DAYS`). Filter `cls_webhook_payload` changes a body; action `cls_webhook_delivered` fires after each attempt.
+
 ## Rules for client plugins
 
 1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
