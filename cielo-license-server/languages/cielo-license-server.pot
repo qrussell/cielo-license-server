@@ -1113,6 +1113,9 @@ msgstr ""
 msgid "Licenses backup downloaded"
 msgstr ""
 
+msgid "Licenses downloaded as CSV"
+msgstr ""
+
 msgid "Database copy of the signing key removed"
 msgstr ""
 
@@ -1373,6 +1376,9 @@ msgid "This site already has a free license for this plugin under another email 
 msgstr ""
 
 msgid "Something went wrong. Please try again later."
+msgstr ""
+
+msgid "This CSV file has no license key column (for example \"key\" or \"license_key\")."
 msgstr ""
 
 msgid "Customer"
@@ -1933,6 +1939,18 @@ msgstr ""
 msgid "Adds licenses from a licenses backup (the JSON file above) to this site, for example after a site was rebuilt or when moving the store. You see what would happen before anything changes. Licenses whose key is already here are never changed."
 msgstr ""
 
+msgid "A CSV file works too: the CSV download above, or an export from another license plugin (Easy Digital Downloads Software Licensing, License Manager for WooCommerce, or any file with a key column). Columns are matched by name; choose the plugin and plan for rows that name none of this store's plugins."
+msgstr ""
+
+msgid "CSV rows without a plugin:"
+msgstr ""
+
+msgid "Leave them out"
+msgstr ""
+
+msgid "plan"
+msgstr ""
+
 msgid "Check the backup"
 msgstr ""
 
@@ -1945,8 +1963,15 @@ msgstr ""
 msgid "Already here, but different here: left as they are (check them by hand)"
 msgstr ""
 
-msgid "Unreadable (no key, or a key twice in the file): left out"
+msgid "Unreadable (no key, a key twice in the file, or a CSV row without a plugin): left out"
 msgstr ""
+
+#. translators: %d: number of rows
+#, php-format
+msgid "CSV file with %d license."
+msgid_plural "CSV file with %d licenses."
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: 1: site address, 2: date, 3: version
 #, php-format
@@ -2190,6 +2215,9 @@ msgid "Download the signing key backup"
 msgstr ""
 
 msgid "Download a backup of all licenses"
+msgstr ""
+
+msgid "Download licenses as CSV"
 msgstr ""
 
 msgid "I keep the key backup somewhere safe, outside this site."

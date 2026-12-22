@@ -32,6 +32,7 @@ class CLS_Audit {
 			'cls_settings'           => __( 'Settings saved', 'cielo-license-server' ),
 			'cls_backup_key'         => __( 'Signing key backup downloaded', 'cielo-license-server' ),
 			'cls_backup_licenses'    => __( 'Licenses backup downloaded', 'cielo-license-server' ),
+			'cls_export_csv'         => __( 'Licenses downloaded as CSV', 'cielo-license-server' ),
 			'cls_drop_db_key'        => __( 'Database copy of the signing key removed', 'cielo-license-server' ),
 			'cls_key_prepare'        => __( 'Next signing key prepared', 'cielo-license-server' ),
 			'cls_key_switch'         => __( 'Switched to the next signing key', 'cielo-license-server' ),

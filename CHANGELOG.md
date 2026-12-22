@@ -4,6 +4,7 @@
 
 ### New
 - **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
+- **CSV download and import** (Licenses > Setup): download all licenses as CSV; *Restore licenses* also reads CSV files from this store or other license plugins (Easy Digital Downloads Software Licensing, License Manager for WooCommerce, or similar columns), through the same dry run.
 - **Customer view** (Customer under a license on the list): all licenses of an email, also trashed ones, with keys, sites and notes, plus WooCommerce orders, the account, links to the privacy tools, and the audit trail.
 - **Internal notes** on a license, for administrators only (audit-logged, in the personal data export, removed by the eraser).
 - **Bulk actions** on the license list: revoke, turn back on, extend by a term, change plan, and email the key. A confirm screen lists the licenses first; every license changed is in the audit log (up to 500 at a time).
