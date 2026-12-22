@@ -112,6 +112,23 @@ rows = acts(ids[4])
 check('eight sites racing for one free site: at most one gets it', got.count('valid') <= 1 and len(rows) <= 1 and len(rows) == got.count('valid'), (got, rows))
 check('verify still finds nothing to fix', php("echo wp_json_encode(CLS_Store::verify());") == '[]')
 
+# The license list: filters, search and sorting on the tables.
+php("update_post_meta(%d, '_license_expires', '2030-01-01'); update_post_meta(%d, '_license_expires', '2020-01-01'); update_post_meta(%d, '_license_status', 'active');" % (ids[3], ids[2], ids[0]))
+lst = lambda q: s.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&post_status=all&posts_per_page=100&' + q).text
+def order(page):
+    import re
+    return [int(x) for x in re.findall(r'id="post-(\d+)"', page)]
+o = order(lst('cls_plugin=storey&orderby=cls_expires&order=asc'))
+check('the list filters by plugin and sorts by end date (ended first, no end date last)', o[:2] == [ids[2], ids[3]] and set(o) == {ids[0], ids[2], ids[3], ids[4]}, o)
+o = order(lst('cls_plugin=storey&cls_state=ended'))
+check('the Ended filter runs on the table', o == [ids[2]], o)
+o = order(lst('s=store3%40example.com'))
+check('search by email finds the license', o == [ids[3]], o)
+php("update_post_meta(%d, '_license_domains', array('x-sort.com', 'y-sort.com'));" % ids[3])
+o = order(lst('cls_plugin=storey&orderby=cls_sites&order=desc'))
+check('sorting by sites puts the license with most sites first', o and o[0] == ids[3], o)
+check('the sortable column headers are links', 'orderby=cls_expires' in lst('cls_plugin=storey'))
+
 php("foreach (array(%s) as $i) { wp_delete_post($i, true); }" % ','.join(str(i) for i in ids))
 check('test licenses removed with their rows', php("global $wpdb; echo $wpdb->get_var(\"SELECT COUNT(*) FROM \" . CLS_Store::table() . \" WHERE plugin = 'storey'\");") == '0')
 passed = sum(1 for _, ok in results if ok)

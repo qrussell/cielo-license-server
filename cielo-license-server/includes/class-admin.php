@@ -21,6 +21,8 @@ class CLS_Admin {
 		add_action( 'restrict_manage_posts', array( __CLASS__, 'list_filters' ), 10, 2 );
 		add_action( 'pre_get_posts', array( __CLASS__, 'list_query' ) );
 		add_filter( 'posts_search', array( __CLASS__, 'list_search_sql' ), 10, 2 );
+		add_filter( 'posts_clauses', array( __CLASS__, 'list_clauses' ), 10, 2 );
+		add_filter( 'manage_edit-cielo_license_sortable_columns', array( __CLASS__, 'sortable_columns' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_cls_settings', array( __CLASS__, 'save_settings' ) );
 	}
@@ -504,6 +506,24 @@ class CLS_Admin {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
+		if ( CLS_Store::live() ) {
+			// Filters, sorting and search run on the license tables (indexed).
+			$query->set(
+				'cls_table',
+				array(
+					'plugin' => isset( $_GET['cls_plugin'] ) ? sanitize_key( wp_unslash( $_GET['cls_plugin'] ) ) : '',
+					'kind'   => isset( $_GET['cls_kind'] ) ? sanitize_key( wp_unslash( $_GET['cls_kind'] ) ) : '',
+					'state'  => isset( $_GET['cls_state'] ) ? sanitize_key( wp_unslash( $_GET['cls_state'] ) ) : '',
+				)
+			);
+			$search = trim( (string) $query->get( 's' ) );
+			if ( '' !== $search ) {
+				$ids = self::search_ids( $search );
+				$query->set( 'post__in', $ids ? $ids : array( 0 ) );
+				$query->set( 'cls_search', 1 );
+			}
+			return;
+		}
 		$meta   = array();
 		$plugin = isset( $_GET['cls_plugin'] ) ? sanitize_key( wp_unslash( $_GET['cls_plugin'] ) ) : '';
 		if ( '' !== $plugin ) {
@@ -622,6 +642,9 @@ class CLS_Admin {
 			return array();
 		}
 		$term   = strtolower( $search );
+		if ( CLS_Store::live() ) {
+			return CLS_Store::search( $search );
+		}
 		$by     = function ( $key ) use ( $search, $term ) {
 			return get_posts(
 				array(
@@ -660,6 +683,66 @@ class CLS_Admin {
 			)
 		);
 		return array_values( array_unique( array_map( 'intval', $ids ) ) );
+	}
+
+	/** Columns the license list can be sorted by (from the license tables). */
+	public static function sortable_columns( $columns ) {
+		if ( CLS_Store::live() ) {
+			$columns['cls_plugin']  = 'cls_plugin';
+			$columns['cls_kind']    = 'cls_kind';
+			$columns['cls_updates'] = 'cls_expires';
+			$columns['cls_domains'] = 'cls_sites';
+		}
+		return $columns;
+	}
+
+	/**
+	 * The license list's filters and sorting as SQL on the license tables.
+	 *
+	 * @param array    $clauses Query clauses.
+	 * @param WP_Query $query   The query.
+	 */
+	public static function list_clauses( $clauses, $query ) {
+		global $wpdb;
+		$f = $query->get( 'cls_table' );
+		if ( ! is_array( $f ) ) {
+			return $clauses;
+		}
+		$l                 = CLS_Store::table();
+		$clauses['join']  .= " INNER JOIN {$l} cls_l ON cls_l.id = {$wpdb->posts}.ID";
+		$today             = gmdate( 'Y-m-d' );
+		$where             = array();
+		if ( '' !== $f['plugin'] ) {
+			$where[] = $wpdb->prepare( 'cls_l.plugin = %s', $f['plugin'] );
+		}
+		if ( 'manual' === $f['kind'] ) {
+			$where[] = "cls_l.kind IN ('manual', '')";
+		} elseif ( in_array( $f['kind'], array( 'free', 'paid' ), true ) ) {
+			$where[] = $wpdb->prepare( 'cls_l.kind = %s', $f['kind'] );
+		}
+		if ( 'revoked' === $f['state'] ) {
+			$where[] = "cls_l.status = 'revoked'";
+		} elseif ( 'ended' === $f['state'] ) {
+			$where[] = $wpdb->prepare( "( cls_l.status = 'expired' OR ( cls_l.status <> 'revoked' AND cls_l.expires <> '' AND cls_l.expires < %s ) )", $today );
+		} elseif ( 'active' === $f['state'] ) {
+			$where[] = $wpdb->prepare( "cls_l.status IN ('active', '') AND ( cls_l.expires = '' OR cls_l.expires >= %s )", $today );
+		}
+		if ( $where ) {
+			$clauses['where'] .= ' AND ' . implode( ' AND ', $where );
+		}
+		$order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
+		$sorts = array(
+			'cls_plugin'  => 'cls_l.plugin',
+			'cls_kind'    => 'cls_l.kind',
+			// No end date sorts last going up.
+			'cls_expires' => "CASE WHEN cls_l.expires = '' THEN '9999-99-99' ELSE cls_l.expires END",
+			'cls_sites'   => '( SELECT COUNT(*) FROM ' . CLS_Store::table( 'activations' ) . ' cls_a WHERE cls_a.license_id = cls_l.id )',
+		);
+		$by    = (string) $query->get( 'orderby' );
+		if ( isset( $sorts[ $by ] ) ) {
+			$clauses['orderby'] = $sorts[ $by ] . ' ' . $order . ", {$wpdb->posts}.ID DESC";
+		}
+		return $clauses;
 	}
 
 	/** The license list's search is done by list_query(): no title search on top. */
