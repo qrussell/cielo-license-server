@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Cielo License Server 1.4.2\n"
+"Project-Id-Version: Cielo License Server 1.4.3\n"
 "Report-Msgid-Bugs-To: https://github.com/qrussell/cielo-license-server/issues\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -751,6 +751,18 @@ msgid "every site is offered betas."
 msgstr ""
 
 msgid "only normal releases."
+msgstr ""
+
+msgid "Release signatures"
+msgstr ""
+
+msgid "Only for GitHub releases and Another host. Turn on once every release has a .sig file and the plugin carries your release key."
+msgstr ""
+
+msgid "the default. The plugin checks the zip against the SHA-256 this server pinned."
+msgstr ""
+
+msgid "the plugin also checks the release signature with its built-in release key, and refuses a zip without one. Plugin versions from before signatures are offered no updates."
 msgstr ""
 
 msgid "Sites without a license"
@@ -2161,6 +2173,12 @@ msgid "Sites running a beta"
 msgstr ""
 
 msgid "Every site"
+msgstr ""
+
+msgid "Not required"
+msgstr ""
+
+msgid "Required"
 msgstr ""
 
 msgid "Templates and content"

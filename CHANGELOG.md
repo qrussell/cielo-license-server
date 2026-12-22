@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.4.3 (unreleased)
+## 1.4.3 (2026-12-22)
+
+Safer updates and store upkeep: pinned and signed release zips, a two-step signing key change, restore from a backup, versioned license terms and an audit log of admin changes.
 
 ### New
 - **Change the signing key without cutting plugins off** (Licenses > Setup > Change the signing key): **Prepare the next signing key** makes a second key; the `public-key` address (new `keys` map) and Licenses > Integrate then give client plugins both public keys, while answers stay signed with the current key. Once most sites run plugin releases that carry both, **Switch to the next key** (key in the database) or replacing the `CLS_SIGNING_SECRET` line with the next key backup (key in wp-config.php, finished on the next admin page) changes the key. The old key is kept so the change can be undone (**Switch back**). Plugins with only the old key keep their last answer and show a notice after 30 days, as when the store is unreachable. Client plugins need no change: they already accept a map of keys.
@@ -15,6 +17,7 @@
 ### Upgrading
 - Data version 5: the terms text in use becomes version 0, and every existing license gets version 0 dated the day it was made.
 - Data version 6: adds the table `{prefix}cls_audit`.
+- Client plugins should ship the new SDK copy (1.2.0) for pinned zips and release signatures; older copies keep working.
 
 ## 1.4.2 (2026-12-21)
 
