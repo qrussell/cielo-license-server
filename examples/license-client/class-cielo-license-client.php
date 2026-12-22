@@ -542,9 +542,15 @@ class Cielo_License_Client {
 		return isset( $keys[ $kid ] ) ? (string) $keys[ $kid ] : '';
 	}
 
-	/** License API addresses to try, in order. Filter: "<option>_servers". */
+	/**
+	 * License API addresses to try, in order: those in the store's signed terms (its
+	 * server, then its backups), then the plugin's own, which are always kept as a
+	 * last resort. Filter for the plugin's own: "<option>_servers".
+	 */
 	protected function servers() {
 		$servers = (array) apply_filters( $this->args['option'] . '_servers', $this->args['servers'] );
+		$terms   = $this->terms();
+		$servers = array_merge( isset( $terms['servers'] ) ? $terms['servers'] : array(), $servers );
 		foreach ( $this->moves() as $move ) {
 			if ( $move['at'] <= time() ) {
 				array_unshift( $servers, $move['url'] ); // The store has moved: its new address first, the old ones after it.
@@ -769,6 +775,7 @@ class Cielo_License_Client {
 			'plans'      => array(),
 			'addons'     => array(),
 			'library'    => isset( $got['library'] ) && is_string( $got['library'] ) ? substr( sanitize_key( $got['library'] ), 0, 40 ) : '',
+			'servers'    => array_values( array_filter( array_map( array( __CLASS__, 'https_url' ), isset( $got['servers'] ) && is_array( $got['servers'] ) ? array_slice( $got['servers'], 0, 6 ) : array() ) ) ),
 			'account'    => isset( $got['account'] ) && is_string( $got['account'] ) ? esc_url_raw( $got['account'], array( 'https' ) ) : '',
 		);
 		foreach ( isset( $got['plans'] ) && is_array( $got['plans'] ) ? array_slice( $got['plans'], 0, 10 ) : array() as $plan ) {
@@ -807,6 +814,11 @@ class Cielo_License_Client {
 		if ( ! $kept || array_merge( $kept, $terms ) !== $kept ) {
 			update_option( $this->args['option'] . '_terms', array_merge( $terms, array( 'ts' => $ts ) ), false );
 		}
+	}
+
+	/** An https address, or "". */
+	protected static function https_url( $url ) {
+		return is_string( $url ) ? esc_url_raw( $url, array( 'https' ) ) : '';
 	}
 
 	/**

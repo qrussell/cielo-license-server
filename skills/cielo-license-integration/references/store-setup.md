@@ -89,6 +89,7 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 - **My licenses** (customer page): free a site, email the key, see notices. Customers sign in with an emailed link or a password. Set its https address in Settings, so paid licenses show **Manage my subscription** in the License box.
 - **Changing plans** (My licenses, needs WooCommerce; server 1.4.7): the customer keeps the key; unused days count toward the new plan, the rest stays as account credit (on the user's profile) and pays renewals. Plugins need no code: the next check brings the new plan.
 - **Library** (Licenses > Library, server 1.4.7): templates and content (JSON, never PHP) and add-ons (plugin zips) for licenses whose plan includes them. Same ID with a higher version = an update. Files are private in `uploads/cls-library`; on nginx deny that folder or set `CLS_LIBRARY_DIR`.
+- **Several stores** (Licenses > Nodes, server 1.4.7): other WooCommerce sites can sell this server's licenses, and a second site can be its backup. The plugin needs nothing for it: keys work the same wherever they were sold, and SDK 1.2.5 learns the backup's address from signed answers. Never add a shop's address or key to the plugin by hand.
 - **Refunds**: customers can ask for one within 30 days of first buying the product; the store pays back in WooCommerce, newest order first, which turns the license off.
 - **Plans on sale**: a plan shows in the License box with its price and a Buy button once its WooCommerce product is published (a draft is not on sale).
 

@@ -65,6 +65,7 @@ python3 tests/closing_test.py # 33 checks: closing a product or the store, movin
 python3 tests/portal_test.py # 21 checks: signing in to My licenses with an emailed link, plans and prices on sale
 python3 tests/switch_test.py # 43 checks with WooCommerce: changing plans, credit, renewals, refund requests, grace days
 python3 tests/library_test.py # 41 checks: the library (adding, private files, catalog, fetch and signed links), add-on products
+python3 tests/nodes_test.py # 75 checks with WooCommerce: a shop on a second site and a backup on a third (joining, sales, refunds, waiting orders, signed requests, passing calls on, the copy, taking over)
 python3 tests/sites_test.py # 40 checks: the Sites list, filters and CSV, a site's page, blocking, plugins turned off or removed
 tests/conformance_test.sh    # 25 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
 tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)

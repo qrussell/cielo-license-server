@@ -37,6 +37,9 @@ class CLS_Reminders {
 	 * @param int $now Unix time (for tests).
 	 */
 	public static function ended( $now = 0 ) {
+		if ( CLS_Backup::on() ) {
+			return 0; // The master says so.
+		}
 		$now   = $now ? (int) $now : time();
 		$ids   = get_posts(
 			array(
@@ -109,7 +112,7 @@ class CLS_Reminders {
 	 */
 	public static function run( $now = 0 ) {
 		$setting = self::setting();
-		if ( 'off' === $setting ) {
+		if ( 'off' === $setting || CLS_Backup::on() ) {
 			return 0;
 		}
 		$now   = $now ? (int) $now : time();
@@ -172,11 +175,15 @@ class CLS_Reminders {
 	}
 
 	/**
-	 * Where to renew: the plan's or product's Buy page, else My licenses.
+	 * Where to renew: the shop that sold it, the plan's or product's Buy page, else My licenses.
 	 *
 	 * @param array $license From cls_license().
 	 */
 	public static function renew_url( $license ) {
+		$shop = CLS_Nodes::shop_url( $license['id'] );
+		if ( '' !== $shop ) {
+			return $shop;
+		}
 		$product = cls_product( $license['plugin'] );
 		return $product && '' !== $product['buy_url'] ? $product['buy_url'] : cls_account_url();
 	}

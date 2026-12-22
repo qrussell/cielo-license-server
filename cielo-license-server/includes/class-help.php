@@ -89,6 +89,10 @@ class CLS_Help {
 			'cls-library'      => array(
 				array( 'library-templates-content-and-add-ons', __( 'Library', 'cielo-license-server' ), __( 'Templates, content and add-ons for licensed sites, and how a plugin uses them.', 'cielo-license-server' ) ),
 			),
+			'cls-nodes'        => array(
+				array( 'sell-from-several-stores', __( 'Sell from several stores', 'cielo-license-server' ), __( 'Shops on other sites that sell this server\'s licenses, their prices, and orders that wait.', 'cielo-license-server' ) ),
+				array( 'keep-a-backup-server', __( 'Keep a backup server', 'cielo-license-server' ), __( 'A second site that answers your plugins while this one is down, and can take over.', 'cielo-license-server' ) ),
+			),
 			'cls-installs'     => array(
 				array( 'active-installations', __( 'Active installations', 'cielo-license-server' ), __( 'How sites are counted, with and without a license, and what the system report holds.', 'cielo-license-server' ) ),
 				array( '8-day-to-day', __( 'Day to day', 'cielo-license-server' ), __( 'Common customer requests and what to do.', 'cielo-license-server' ) ),

@@ -388,6 +388,15 @@ switch ( getenv( 'STEP' ) ) {
 		sleep( 1 ); $c->check( true );
 		ok( 'move: an answer that no longer names it does not undo a finished move', 1 === count( get_option( 'notebook_license_moves' ) ) && null === $c->closing(), get_option( 'notebook_license_moves' ) );
 		delete_option( 'cls_closing' );
+		// A backup server, named in the signed terms.
+		$spare = 'https://spare.example.com/wp-json/cielo-licenses/v1/';
+		update_option( 'cls_nodes', array( 'spare' => array( 'name' => 'Spare', 'role' => 'backup', 'status' => 'active', 'listed' => true, 'url' => $spare ) ) );
+		$GLOBALS['wpdb']->insert( CLS_Nodes::table(), array( 'node' => 'spare', 'request' => 'first-copy', 'action' => 'copy', 'at' => time(), 'result' => 'ok' ) );
+		update_option( 'notebook_license_moves', array() );
+		sleep( 1 ); $c->check( true );
+		ok( 'backup: the signed address comes first, the plugin\'s own stay, no plain http', array( $spare, 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/', 'http://localhost:8098/wp-json/cielo-licenses/v1/' ) === $c->server_list(), $c->server_list() );
+		delete_option( 'cls_nodes' ); sleep( 1 ); $c->check( true );
+		ok( 'backup: no longer named, back to the plugin\'s own', ! in_array( 'https://spare.example.com/wp-json/cielo-licenses/v1/', $c->server_list(), true ), $c->server_list() );
 		update_option( 'cls_products', $saved_products );
 		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
 		$no_cache();

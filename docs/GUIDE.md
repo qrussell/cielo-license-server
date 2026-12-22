@@ -648,7 +648,51 @@ The License box shows the day, the result and your message from the site's next 
 3. Put the new server's `cielo-license.json` (Licenses > Integrate) in the next release of every plugin.
 4. From that day sites ask the new address first. Setup on the old server shows how many installs still check in there; turn it off once none do.
 
+If you have a backup server (below), there is a shorter way: turn the old server off and make the backup the master.
+
 Licenses made or changed on the old server after you took the backup are not on the new one: restore a fresh backup on the day (it only adds what is missing).
+
+### Sell from several stores
+
+One license server, the **master**, can have other WooCommerce sites sell its licenses. The master stays the only one that makes licenses, signs answers and is asked by your plugins, so the plugins need no change. Each **shop** has a key of its own that is good only for asking the master about the plans you allow; a stolen one can never forge an answer to a plugin.
+
+**Add a shop.**
+
+1. On the master, open Licenses > **Nodes**, choose *Shop*, give it a name, tick the plans it may sell and click **Add and make a code**. Copy the code: it is shown once, works once, and for 48 hours.
+2. On the shop, install WooCommerce and this plugin, open Licenses > **Nodes**, enter the master's address and the code under **Work for another license server**, and click **Connect**.
+3. The shop gets a WooCommerce product for every plan, as a draft, with the master's name and price. Write its description and publish the ones you want to sell. To use a product you already have, enter its ID in the table there. With WooCommerce Subscriptions, make it a simple subscription; price and period follow the plan.
+
+**Prices.** The plan's price on the master counts, and a price typed in the shop gives way to it. For another price at one shop, fill it in next to the plan under Nodes on the master. A shop in another currency gets no price until you fill one in there; until then the shop sets its own in WooCommerce. Changes reach the shop within an hour, or with **Get the plans again**.
+
+**What happens on a sale.** When the order is paid, the shop asks the master for the license. The key is on the receipt, in the order email and on the order. It is a normal license on the master, with the shop's name and order number in its title and history. A buyer whose license from this shop has ended, or ends within 30 days on the same plan, keeps the key and gets a new term. Renewals and plan switches of WooCommerce Subscriptions go to the license they belong to. (Subscriptions were checked against that plugin's public code, not with a live subscription: try one before you rely on it.)
+
+**Refunds.** Refund or cancel the order in the shop: new licenses are revoked and their sites freed, renewals go back to how they were. For a chargeback without a refund, choose **Turn off this order's licenses** under *Order actions*. My licenses on the master tells these customers to renew, change or refund at the shop that sold it, and renewal reminders link there. Credit for unused time works only for licenses the master sold itself.
+
+**When the master is down**, the shop keeps selling. The order waits, the buyer reads that the key follows by email, and the shop asks again after 1, 2, 4 minutes and so on, up to every 6 hours. The key then goes out by email. Nodes on the shop lists what waits, why, and has **Try now**; after an hour administrators see a notice. An order is never given two licenses, however often it is asked for.
+
+**Pass on what plugins ask** (off by default): the shop's own License API address then also works for the products it sells. It hands the master's signed answers over unchanged. Useful as one more address in `cielo-license.json` when some networks can't reach the master.
+
+**End a shop.** *End access* on the master stops it at once; its products can't be bought any more after its next check, and the licenses it sold keep working. *New code* does the same until the new code is entered, for a shop that was rebuilt or whose key may have leaked. The shop's key is in its database, or in `wp-config.php` as `CLS_NODE_SECRET`. Nodes shows each shop's sales per currency and the latest requests.
+
+### Keep a backup server
+
+A second site can hold a copy of the license server. While the server is down it answers your plugins, and if the server is lost it takes over with every license and the same signing key.
+
+**Set it up.**
+
+1. Install this plugin on another site, at another host, with no licenses on it.
+2. On the license server, download the signing key under Licenses > Setup and put its `CLS_SIGNING_SECRET` line in the other site's `wp-config.php`. The key is never sent between the sites. Protect this site as well as the first: it has the key and your customers' emails.
+3. On the license server, open Licenses > **Nodes**, choose *Backup*, tick **Tell your plugins to try this backup** and make a code. Enter it on the other site under Licenses > Nodes.
+
+**What it does.** It copies licenses, products, plans, terms, blocked sites and the list of shops every 15 minutes, and undoes changes made on it by hand once a day. It answers checks and updates, and activation on a site where the license is active already. New activations, deactivations, sign-ups and library downloads wait for the license server. Not copied: the library's files, the GitHub token, webhooks, email texts, proxy settings and WooCommerce products. Set those that matter there yourself, such as the token when a product's repo is private.
+
+**How plugins find it.** The signed answers name the license server first and the backup second (SDK 1.2.5). A plugin always asks in that order, and its built-in addresses stay the last resort. The backup's address must start with `https://`. Older plugins find it only when you also put it in `cielo-license.json` as a second address.
+
+**If the license server is lost.** Make sure it is off and stays off: two masters would give different answers. Then tick the box on the backup's Nodes page and click **Make this site the master**. Plugins and shops go on by themselves, waiting orders included. Changes since the last copy are gone. After that: set up WooCommerce there if you sold on the old server, add the GitHub token and library files, and add a new backup. If you own the old address (such as `licenses.example.com`), point it at the new server and set it as *License API address*, so plugins that never heard of the backup find it too.
+
+**If the copy looks wrong.** A copy that would delete more than half of the licenses is not taken, because that is what a license server that lost its data looks like. Nodes on the backup says so, and lets you take it if you did delete them.
+
+After you change the signing key (see above), put the new one on the backup as well.
 
 ### Audit log
 
@@ -695,6 +739,9 @@ What the License box shows, why, and what to do:
 | Subdomain: "This site can't be reached" | The DNS record is missing, misspelled or not spread yet. | Check the CNAME (name only, target the store's domain, no path); wait a few minutes. |
 | Subdomain: certificate warning | The certificate doesn't cover the new name. | Issue one on the host (Let's Encrypt), or keep the record proxied on Cloudflare with SSL mode *Full*. |
 | Setup says the address check failed | The address doesn't answer, or answers with another key (another site or an old copy). | Open `<address>public-key` in a browser and compare `kid` with Licenses > Setup. |
+| An order says the key follows by email | This shop sells for another license server, which did not answer or refused. | Licenses > Nodes on the shop says why. **Try now** once it is fixed. |
+| Nodes says this site's clock is off | A request may be 10 minutes old at most. | Set the server's time (NTP). |
+| A plugin says the store is away for a moment, or `read_only` (HTTP 503) | A backup server answered: it can't activate or free sites. | Wait for the license server, or make the backup the master if it is lost. |
 | No emails arrive | The store's mail isn't delivered. | Set up SMTP on the store and test with a password reset. |
 | Restore says the backup was changed or cut short | The file's checksum doesn't match its licenses: edited by hand, or not fully downloaded. | Download the backup again from the old site. Backups from before 1.4.3 have no checksum and are read as they are. |
 
@@ -704,5 +751,5 @@ What the License box shows, why, and what to do:
 - **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their colors follow **Settings > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
 - **Actions:** `cls_license_created`, `cls_license_changed`, `cls_license_ended`, `cls_license_refunded`, `cls_key_replaced`, `cls_license_activated` and `cls_license_deactivated`: for example to notify yourself or a CRM (or use webhooks, which need no code).
 - **Filters:** `cls_answer` (add to answers before they are signed), `cls_create_license_args`, `cls_expiry_date`, `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`. Every hook is listed in API.md under Hooks.
-- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
+- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). Requests from shops and backups are rows of `{prefix}cls_node_log`, a shop's waiting requests of `{prefix}cls_node_queue`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.

@@ -208,6 +208,29 @@ KEY domain (domain)
 		return $row;
 	}
 
+	/** Every version as it is kept, for a backup's copy. */
+	public static function rows() {
+		global $wpdb;
+		$table = self::table();
+		return array_map( array( __CLASS__, 'clean' ), (array) $wpdb->get_results( "SELECT * FROM {$table} ORDER BY id", ARRAY_A ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+	}
+
+	/** On a backup: the list is the master's. The files are not copied, so only the list is answered. */
+	public static function set_rows( array $rows ) {
+		global $wpdb;
+		if ( self::rows() === $rows ) {
+			return;
+		}
+		$table = self::table();
+		$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		$columns = array_flip( array( 'id', 'plugin', 'slug', 'version', 'kind', 'title', 'needs', 'file', 'size', 'sha256', 'added' ) );
+		foreach ( $rows as $row ) {
+			if ( is_array( $row ) ) {
+				$wpdb->insert( $table, array_intersect_key( $row, $columns ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			}
+		}
+	}
+
 	/** Every version with its downloads: product, item and newest version first. */
 	public static function all( $plugin = '' ) {
 		global $wpdb;

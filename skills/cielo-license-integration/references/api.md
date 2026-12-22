@@ -149,11 +149,13 @@ Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
 | `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
 | `plans` | plans on sale: `[{ id, name, price, sites, includes }]`; show `price` as it is; `id` is the `plan` for `claim`; left out when nothing is on sale |
 | `account` | the store's page to manage licenses and subscriptions ("Manage my subscription") |
+| `servers` | the store's License API addresses in the order to ask them, six at most: its server, then its backups. Left out when it has no backup. |
 | `successor` | the server that takes over: `{ at, url, keys }`; ask `url` first from `at` on; `keys` (key id => base64) only when it signs with another key |
 
 Ignore keys you don't know. Never replace saved terms with ones signed earlier (`ts`), and keep them when an answer has none.
 
 - **Closing:** show the date, the result and the text as soon as it is announced. On the day apply it from the saved terms, whatever the license or trial says, and keep to it until newer signed terms come without it. Then ask once a week, offer no updates, and show no "can't reach the store" notice. Keep a **Check now** action.
+- **Servers:** ask the addresses in `servers` first, in order, then your built-in ones (never drop those); `https://` only. A backup signs with the same key; its HTTP 503 `read_only` means "try later", like a server that is down.
 - **Successor:** save it apart from the terms, with the id of the key that signed it; the new server's answers don't repeat it. Before `at`, an answer without it cancels the move. After `at`, keep the new address first and the earlier ones as fallbacks, trust its `keys`, and when it has `keys` refuse answers dated `at` or later that are signed with the old key. Accept only an `https` address, and only keys whose id matches.
 
 Reference implementations: `scripts/verify_answer.py`, `scripts/verify-answer.mjs`.

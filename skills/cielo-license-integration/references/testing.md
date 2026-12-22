@@ -58,6 +58,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | `terms.plans` / none; `terms.account` with a paid license | Plans listed with price and Buy; none: no Buy button. *Manage my subscription* link |
 | `terms.grace` with status `expired`, before and after those days | Premium features on, and the box names the last day; then as after the end |
 | `terms.library` changes, then `catalog` and `fetch` | The list is asked for once; a file or list with another hash is refused; what is installed stays after the license ends |
+| `terms.servers` with a second address, first one down | The second is asked; built-in addresses still tried last; an `http://` address ignored |
 | `terms.successor`, same key / another key, before / after `at` | New address first from that day; its key trusted; the old key refused |
 | `notice` / `updates_end` | Notice shown; no package after the date |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |

@@ -1333,6 +1333,30 @@ msgstr ""
 msgid "Move to another server announced"
 msgstr ""
 
+msgid "Node added"
+msgstr ""
+
+msgid "Node changed"
+msgstr ""
+
+msgid "New code made for a node"
+msgstr ""
+
+msgid "Node connected"
+msgstr ""
+
+msgid "Node's access ended"
+msgstr ""
+
+msgid "Node removed"
+msgstr ""
+
+msgid "Disconnected from the license server"
+msgstr ""
+
+msgid "Backup made the master"
+msgstr ""
+
 msgid "Move to another server cancelled"
 msgstr ""
 
@@ -1399,6 +1423,82 @@ msgid "Nothing yet."
 msgstr ""
 
 msgid "Older"
+msgstr ""
+
+msgid "License server backup, every 15 minutes"
+msgstr ""
+
+msgid "A backup needs the license server's own signing key. On that server, download it under Licenses > Setup, and put its CLS_SIGNING_SECRET line in this site's wp-config.php. Then connect again."
+msgstr ""
+
+msgid "This site already has licenses of its own. A backup must start empty: use another site."
+msgstr ""
+
+msgid "This site is not a backup."
+msgstr ""
+
+msgid "The copy was not complete."
+msgstr ""
+
+#. translators: 1: licenses that would go, 2: licenses here
+#, php-format
+msgid "The license server's copy is missing %1$d of the %2$d licenses kept here, so this backup keeps what it has. If the license server lost its data, don't take the copy: make this site the master."
+msgstr ""
+
+msgid "The store's main server is away for a moment. Please try again later."
+msgstr ""
+
+#. translators: %s: address
+#, php-format
+msgid "This is a backup of the license server at %s. Change licenses and settings there: changes made here are overwritten by the next copy."
+msgstr ""
+
+msgid "The copy is up to date."
+msgstr ""
+
+msgid "This site is now the license server. It makes, changes and answers for every license, and the shops ask it from now on."
+msgstr ""
+
+msgid "Nothing was changed: tick the box first."
+msgstr ""
+
+#. translators: %s: store
+#, php-format
+msgid "This site is a backup of %s"
+msgstr ""
+
+#. translators: 1: address, 2: number of licenses, 3: time, such as "5 minutes"
+#, php-format
+msgid "License server: %1$s. This copy has %2$s licenses and is %3$s old."
+msgstr ""
+
+#. translators: %s: address
+#, php-format
+msgid "License server: %s. There is no copy yet."
+msgstr ""
+
+msgid "Copy now"
+msgstr ""
+
+msgid "The missing licenses were deleted on purpose."
+msgstr ""
+
+msgid "Take the copy anyway"
+msgstr ""
+
+msgid "The license server is lost?"
+msgstr ""
+
+msgid "While it is only down for a while, do nothing: your plugins ask this site, and shops keep their orders waiting. If it does not come back, make this site the master. Changes made there since the last copy are gone."
+msgstr ""
+
+msgid "The old license server is off and stays off. Two masters would give different answers."
+msgstr ""
+
+msgid "Make this site the master"
+msgstr ""
+
+msgid "This site stops copying and answers on its own from the copy it has."
 msgstr ""
 
 msgid "Revoke"
@@ -1788,6 +1888,9 @@ msgstr ""
 msgid "None."
 msgstr ""
 
+msgid "License keys that came after the order (a shop selling for another license server)"
+msgstr ""
+
 msgid "Renewal reminder"
 msgstr ""
 
@@ -2171,6 +2274,18 @@ msgstr ""
 msgid "Templates, content and add-ons for licensed sites, and how a plugin uses them."
 msgstr ""
 
+msgid "Sell from several stores"
+msgstr ""
+
+msgid "Shops on other sites that sell this server's licenses, their prices, and orders that wait."
+msgstr ""
+
+msgid "Keep a backup server"
+msgstr ""
+
+msgid "A second site that answers your plugins while this one is down, and can take over."
+msgstr ""
+
 msgid "How sites are counted, with and without a license, and what the system report holds."
 msgstr ""
 
@@ -2548,6 +2663,440 @@ msgstr ""
 msgid "Add to the library"
 msgstr ""
 
+msgid "The license server did not answer."
+msgstr ""
+
+msgid "The answer was not signed by the license server this site joined."
+msgstr ""
+
+msgid "That is not a one-time code from a license server. Copy all of it."
+msgstr ""
+
+msgid "The license server's address must start with https://."
+msgstr ""
+
+msgid "This server's PHP has no sodium extension."
+msgstr ""
+
+msgid "That is this site's own address."
+msgstr ""
+
+msgid "A shop needs WooCommerce. Turn it on first."
+msgstr ""
+
+#. translators: %s: reason
+#, php-format
+msgid "The license server could not be asked yet: %s It is tried again by itself."
+msgstr ""
+
+#. translators: %s: license key
+#, php-format
+msgid "License renewed: %s"
+msgstr ""
+
+#. translators: %s: license key
+#, php-format
+msgid "License made: %s"
+msgstr ""
+
+#. translators: %s: license keys
+#, php-format
+msgid "Licenses taken back: %s"
+msgstr ""
+
+#. translators: %s: order number
+#, php-format
+msgid "Here are the license keys of your order #%s."
+msgstr ""
+
+#. translators: %s: license key
+#, php-format
+msgid "License key: %s"
+msgstr ""
+
+#. translators: %s: email address
+#, php-format
+msgid "License email: %s"
+msgstr ""
+
+msgid "Enter the email and the key on the plugin's settings page in WordPress, and click Activate."
+msgstr ""
+
+#. translators: %s: store name
+#, php-format
+msgid "Your license keys from %s"
+msgstr ""
+
+msgid "Turn off this order's licenses"
+msgstr ""
+
+msgid "The license of this order was turned off or put back as it was."
+msgstr ""
+
+msgid "License keys:"
+msgstr ""
+
+msgid "License key:"
+msgstr ""
+
+msgid "Activate it in the plugin's settings with your order email."
+msgstr ""
+
+msgid "Your license key follows by email shortly."
+msgstr ""
+
+msgid "The license server did not answer. Please try again later."
+msgstr ""
+
+#. translators: %d: requests
+#, php-format
+msgid "%d license request has waited for the license server for more than an hour."
+msgid_plural "%d license requests have waited for the license server for more than an hour."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "See why"
+msgstr ""
+
+msgid "This site already works for a license server. Disconnect it first."
+msgstr ""
+
+msgid "Connected. The first copy is here."
+msgstr ""
+
+msgid "Connected. Each plan has a WooCommerce product, as a draft: publish the ones you want to sell."
+msgstr ""
+
+msgid "Disconnected. This site keeps the copy it has, and now works as a license server of its own."
+msgstr ""
+
+msgid "Disconnected. The WooCommerce products are still here, but no longer give out licenses."
+msgstr ""
+
+msgid "The plans and prices are up to date."
+msgstr ""
+
+#. translators: %d: requests
+#, php-format
+msgid "%d request still waits."
+msgid_plural "%d requests still wait."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: requests
+msgid "Nothing waits any more."
+msgstr ""
+
+msgid "Saved."
+msgstr ""
+
+msgid "Nothing was changed."
+msgstr ""
+
+msgid "Disconnect"
+msgstr ""
+
+msgid "Work for another license server"
+msgstr ""
+
+msgid "Sell another server's licenses in this site's WooCommerce, or be its backup. On that server, add this site under Licenses > Nodes to get a code."
+msgstr ""
+
+msgid "License server's address"
+msgstr ""
+
+msgid "One-time code"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+#. translators: %s: store
+#, php-format
+msgid "This site sells for %s"
+msgstr ""
+
+#. translators: 1: address, 2: time, such as "5 minutes"
+#, php-format
+msgid "License server: %1$s. Plans last fetched %2$s ago."
+msgstr ""
+
+#. translators: %s: address
+#, php-format
+msgid "License server: %s. Its plans have not been fetched yet."
+msgstr ""
+
+msgid "Get the plans again"
+msgstr ""
+
+msgid "What it sells"
+msgstr ""
+
+msgid "Price"
+msgstr ""
+
+msgid "WooCommerce product"
+msgstr ""
+
+msgid "Set it on the WooCommerce product: the license server has no price in this shop's currency."
+msgstr ""
+
+msgid "WooCommerce product ID"
+msgstr ""
+
+msgid "Not found"
+msgstr ""
+
+msgid "Also pass on what plugins ask: this site's License API address then works for these products too, with the license server's own signed answers."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Waiting for the license server"
+msgstr ""
+
+msgid "Nothing waits."
+msgstr ""
+
+msgid "Since"
+msgstr ""
+
+msgid "Tried"
+msgstr ""
+
+msgid "Why it waits"
+msgstr ""
+
+msgid "Try now"
+msgstr ""
+
+msgid "This shop stops selling for the license server. Requests that still wait are not sent."
+msgstr ""
+
+#. translators: %s: date and time
+#, php-format
+msgid "This site's clock is off: the license server has %s UTC."
+msgstr ""
+
+msgid "This request was already used."
+msgstr ""
+
+msgid "The license server has ended this site's access."
+msgstr ""
+
+msgid "This site may not ask for this."
+msgstr ""
+
+msgid "This site did not sell that license."
+msgstr ""
+
+msgid "The sale has no order or no email."
+msgstr ""
+
+msgid "This order was refunded."
+msgstr ""
+
+msgid "This sale is being worked on."
+msgstr ""
+
+msgid "This site may not sell this plan. Allow it on the license server under Licenses > Nodes."
+msgstr ""
+
+msgid "This license was turned off."
+msgstr ""
+
+#. translators: 1: email, 2: shop, 3: order number
+#, php-format
+msgid "%1$s (%2$s order #%3$s)"
+msgstr ""
+
+msgid "The license server makes no new licenses now."
+msgstr ""
+
+msgid "No order was named."
+msgstr ""
+
+msgid "Nodes"
+msgstr ""
+
+msgid "Give the site a name."
+msgstr ""
+
+msgid "Saved. A shop picks this up within the hour, or with \"Get the plans again\" there."
+msgstr ""
+
+#. translators: %d: hours
+#, php-format
+msgid "Added. Copy this code now: it is shown once, works once and for %d hours. Enter it on the other site under Licenses > Nodes."
+msgstr ""
+
+msgid "That site is no longer here."
+msgstr ""
+
+#. translators: %d: hours
+#, php-format
+msgid "Copy this new code now: it is shown once, works once and for %d hours. The site's old connection has ended."
+msgstr ""
+
+msgid "Access ended. The licenses it sold keep working."
+msgstr ""
+
+msgid "Removed from the list. The licenses it sold keep working."
+msgstr ""
+
+msgid "Several sites can work together with one license server, the master. Shops sell its licenses in their own WooCommerce; a backup answers your products while the master is down. Your plugins need no change."
+msgstr ""
+
+msgid "Waiting for its code"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Access ended"
+msgstr ""
+
+msgid "Sites that work for this server"
+msgstr ""
+
+msgid "None yet. This server works on its own."
+msgstr ""
+
+msgid "Site"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Last heard from"
+msgstr ""
+
+msgid "Sells"
+msgstr ""
+
+msgid "Sold"
+msgstr ""
+
+msgid "Backup"
+msgstr ""
+
+msgid "Shop"
+msgstr ""
+
+#. translators: %s: time, such as "5 minutes"
+#. translators: %s: time
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#. translators: %s: time, such as "5 minutes"
+msgid "Never"
+msgstr ""
+
+msgid "Told to your plugins as a second address"
+msgstr ""
+
+msgid "Not told to your plugins"
+msgstr ""
+
+#. translators: 1: number of sales, 2: amount, 3: currency code
+#, php-format
+msgid "%1$s sale, %2$s %3$s"
+msgid_plural "%1$s sales, %2$s %3$s"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "New code"
+msgstr ""
+
+msgid "The site's connection ends until the new code is entered there. Go on?"
+msgstr ""
+
+msgid "End access"
+msgstr ""
+
+msgid "This site can no longer ask for anything. The licenses it sold keep working. Go on?"
+msgstr ""
+
+msgid "Remove this site from the list?"
+msgstr ""
+
+#. translators: %s: site
+#, php-format
+msgid "Edit %s"
+msgstr ""
+
+#. translators: %s: site
+msgid "Add a site"
+msgstr ""
+
+msgid "For you, and in the title of the licenses it sells."
+msgstr ""
+
+msgid "Shop: a WooCommerce site that sells licenses made here"
+msgstr ""
+
+msgid "Backup: keeps a copy of this server and answers your plugins while this one is down. It gets every license and customer email, and needs this server's signing key."
+msgstr ""
+
+msgid "May sell"
+msgstr ""
+
+#. translators: %s: plan
+#, php-format
+msgid "Price of %s at this shop"
+msgstr ""
+
+#. translators: %s: currency code
+#, php-format
+msgid "The price is optional: fill it in when this shop charges another price, or another currency than %s. Left empty, a shop in the same currency uses the plan's price."
+msgstr ""
+
+msgid "Backup address"
+msgstr ""
+
+msgid "Tell your plugins to try this backup when this server does not answer (SDK 1.2.5 and later)"
+msgstr ""
+
+msgid "For a backup only. Its address must start with https://, and it is told once it has its first copy."
+msgstr ""
+
+msgid "Add and make a code"
+msgstr ""
+
+msgid "Asked for its plans"
+msgstr ""
+
+msgid "Sold a license"
+msgstr ""
+
+msgid "Sold a renewal or another plan"
+msgstr ""
+
+msgid "Refunded an order"
+msgstr ""
+
+msgid "Turned off an order's licenses"
+msgstr ""
+
+msgid "Asked for a copy"
+msgstr ""
+
+msgid "Latest requests"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+#. translators: %s: reason code
+#, php-format
+msgid "Refused: %s"
+msgstr ""
+
 #. translators: %s: price
 #, php-format
 msgid "%s once"
@@ -2641,9 +3190,6 @@ msgstr ""
 msgid "System reports"
 msgstr ""
 
-msgid "Site"
-msgstr ""
-
 msgid "Report"
 msgstr ""
 
@@ -2668,6 +3214,11 @@ msgstr ""
 #. translators: %d: license id
 #, php-format
 msgid "Erased license #%d"
+msgstr ""
+
+#. translators: %s: address
+#, php-format
+msgid "When you buy a license here, we send your email address, the order number, the plan and the amount to the license server at %s, which makes your license and keeps it."
 msgstr ""
 
 #. translators: 1: days, 2: days, 3: days, 4: days
@@ -3241,11 +3792,6 @@ msgstr ""
 msgid "Turned off %s"
 msgstr ""
 
-#. translators: %s: time
-#, php-format
-msgid "%s ago"
-msgstr ""
-
 msgid "Every site that checked in with one of your products, with or without a license, the last one first. Open a site to see its setup, for example to reproduce a problem."
 msgstr ""
 
@@ -3447,6 +3993,11 @@ msgstr ""
 #. translators: %s: date
 #, php-format
 msgid "The new plan starts today and runs through %s. Your key stays the same."
+msgstr ""
+
+#. translators: %s: shop
+#, php-format
+msgid "Bought at %s. Renew, change or refund it there."
 msgstr ""
 
 #. translators: %s: plan
@@ -3710,17 +4261,6 @@ msgstr ""
 msgid "No license was made: Cielo License Server needs its own license on this store first."
 msgstr ""
 
-#. translators: %s: license keys
-#, php-format
-msgid "Licenses taken back: %s"
-msgstr ""
-
-msgid "License keys:"
-msgstr ""
-
-msgid "License key:"
-msgstr ""
-
 #. translators: %s: link to the My licenses page
 #, php-format
 msgid "Activate it in the plugin's settings with your order email. Manage it under <a href=\"%s\">My licenses</a>."
@@ -3829,16 +4369,6 @@ msgstr ""
 #. translators: %s: product name
 #, php-format
 msgid "Here is your license for %s."
-msgstr ""
-
-#. translators: %s: license key
-#, php-format
-msgid "License key: %s"
-msgstr ""
-
-#. translators: %s: email address
-#, php-format
-msgid "License email: %s"
 msgstr ""
 
 #. translators: %s: product name

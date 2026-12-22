@@ -99,7 +99,7 @@ class CLS_Woo {
 					}
 				}
 				foreach ( ( $id || ! $user ) ? array() : cls_user_licenses( $user ) as $license ) {
-					if ( $license['plugin'] !== $slug || 'revoked' === $license['status'] || in_array( $license['id'], $ids, true ) || '' === $license['expires'] ) {
+					if ( $license['plugin'] !== $slug || 'revoked' === $license['status'] || in_array( $license['id'], $ids, true ) || '' === $license['expires'] || '' !== CLS_Nodes::sold_by( $license['id'] ) ) {
 						continue;
 					}
 					if ( cls_is_past( $license['expires'] ) || ( $license['plan'] === $plan_slug && $license['expires'] <= $renew_by ) ) {
@@ -109,34 +109,13 @@ class CLS_Woo {
 				}
 				$was_paid = $id && 'paid' === get_post_meta( $id, '_license_kind', true );
 				$changes = $switch && cls_license( $id )['plan'] !== $plan_slug;
-				$from    = ( $id && ! $changes && ! cls_is_past( get_post_meta( $id, '_license_expires', true ) ) ) ? strtotime( get_post_meta( $id, '_license_expires', true ) . ' 12:00:00 UTC' ) : time();
+				$from    = $id && ! $changes ? self::renews_from( $id ) : time();
 				$expires = cls_expiry_from_rule( $plan['term'], $from );
 				if ( $id ) {
-					$renewed = get_post_meta( $id, '_cls_renewed', true );
-					$renewed = is_array( $renewed ) ? $renewed : array();
-					// Kept so a refund can put the license back as it was.
-					$renewed[ $order->get_id() ] = array(
-						'expires' => (string) get_post_meta( $id, '_license_expires', true ),
-						'kind'    => (string) get_post_meta( $id, '_license_kind', true ),
-						'plan'    => (string) get_post_meta( $id, '_license_plan', true ),
-						'status'  => (string) get_post_meta( $id, '_license_status', true ),
-						'sites'   => (int) get_post_meta( $id, '_license_max_domains', true ),
-						'terms'   => CLS_Switch::terms( $id ),
-					);
-					update_post_meta( $id, '_cls_renewed', $renewed );
-					cls_terms_accept( $id ); // Accepted again at checkout.
-					update_post_meta( $id, '_license_kind', 'paid' );
-					update_post_meta( $id, '_license_plan', $plan_slug );
-					update_post_meta( $id, '_license_status', 'active' );
+					$orders = self::renew( $id, $order->get_id(), $plan_slug, $plan, $expires, $changes );
 					if ( $changes ) {
-						update_post_meta( $id, '_license_max_domains', (int) $plan['max_domains'] );
-						$old_orders = array_merge( wp_list_pluck( CLS_Switch::terms( $id ), 'order' ), array_keys( $renewed ) );
+						$old_orders = array_merge( wp_list_pluck( CLS_Switch::terms( $id ), 'order' ), $orders );
 						CLS_Switch::stop_subscription( array_diff( $old_orders, array( $order->get_id() ) ), $order );
-					}
-					if ( '' === $expires ) {
-						delete_post_meta( $id, '_license_expires' );
-					} else {
-						update_post_meta( $id, '_license_expires', $expires );
 					}
 				} else {
 					$id = cls_create_license(
@@ -184,6 +163,86 @@ class CLS_Woo {
 				do_action( 'cls_order_licenses', $order, $slug, $ids );
 			}
 		}
+	}
+
+	/** When a renewal's new term starts: the day the license ends, or now when it has ended. */
+	public static function renews_from( $id ) {
+		$ends = (string) get_post_meta( $id, '_license_expires', true );
+		return cls_is_past( $ends ) ? time() : strtotime( $ends . ' 12:00:00 UTC' );
+	}
+
+	/**
+	 * Puts a license on a paid plan for a new term, keeping its key, and remembers
+	 * how it was so a refund can put it back.
+	 *
+	 * @param int        $id        The license.
+	 * @param int|string $ref       What paid for it: an order here, or a node's order ("node:order:...").
+	 * @param string     $plan_slug The plan.
+	 * @param array      $plan      cls_plan().
+	 * @param string     $expires   The new end date, or "" for lifetime.
+	 * @param bool       $changes   Whether the plan is another one than before.
+	 * @return array The refs of everything that has renewed this license, this one included.
+	 */
+	public static function renew( $id, $ref, $plan_slug, array $plan, $expires, $changes ) {
+		$renewed         = get_post_meta( $id, '_cls_renewed', true );
+		$renewed         = is_array( $renewed ) ? $renewed : array();
+		$renewed[ $ref ] = array(
+			'expires' => (string) get_post_meta( $id, '_license_expires', true ),
+			'kind'    => (string) get_post_meta( $id, '_license_kind', true ),
+			'plan'    => (string) get_post_meta( $id, '_license_plan', true ),
+			'status'  => (string) get_post_meta( $id, '_license_status', true ),
+			'sites'   => (int) get_post_meta( $id, '_license_max_domains', true ),
+			'terms'   => CLS_Switch::terms( $id ),
+		);
+		update_post_meta( $id, '_cls_renewed', $renewed );
+		cls_terms_accept( $id ); // Accepted again at checkout.
+		update_post_meta( $id, '_license_kind', 'paid' );
+		update_post_meta( $id, '_license_plan', $plan_slug );
+		update_post_meta( $id, '_license_status', 'active' );
+		if ( $changes ) {
+			update_post_meta( $id, '_license_max_domains', (int) $plan['max_domains'] );
+		}
+		if ( '' === $expires ) {
+			delete_post_meta( $id, '_license_expires' );
+		} else {
+			update_post_meta( $id, '_license_expires', $expires );
+		}
+		return array_keys( $renewed );
+	}
+
+	/**
+	 * Undoes what an order did to a license: a renewed one goes back to how it was,
+	 * a new one is revoked and its sites are freed.
+	 *
+	 * @param int        $id  The license.
+	 * @param int|string $ref As given to renew().
+	 * @return array For a revoked license, the refs of what renewed it later.
+	 */
+	public static function put_back( $id, $ref ) {
+		$renewed = get_post_meta( $id, '_cls_renewed', true );
+		$renewed = is_array( $renewed ) ? $renewed : array();
+		if ( ! isset( $renewed[ $ref ] ) ) {
+			foreach ( cls_license( $id )['domains'] as $domain ) {
+				cls_remove_domain( $id, $domain, 'refunded' );
+			}
+			update_post_meta( $id, '_license_status', 'revoked' );
+			return array_keys( $renewed );
+		}
+		$before = $renewed[ $ref ];
+		update_post_meta( $id, '_license_kind', $before['kind'] ? $before['kind'] : 'paid' );
+		update_post_meta( $id, '_license_expires', $before['expires'] );
+		if ( ! empty( $before['plan'] ) ) {
+			update_post_meta( $id, '_license_plan', $before['plan'] );
+		} else {
+			delete_post_meta( $id, '_license_plan' );
+		}
+		if ( isset( $before['sites'], $before['terms'] ) ) {
+			update_post_meta( $id, '_license_max_domains', $before['sites'] );
+			update_post_meta( $id, '_cls_paid_terms', $before['terms'] );
+		}
+		// Back to how it was: ended, or still running until its old end date.
+		update_post_meta( $id, '_license_status', cls_is_past( $before['expires'] ) ? 'expired' : ( ! empty( $before['status'] ) ? $before['status'] : 'active' ) );
+		return array();
 	}
 
 	/**
@@ -239,33 +298,11 @@ class CLS_Woo {
 				if ( 'cielo_license' !== get_post_type( $id ) || 'revoked' === get_post_meta( $id, '_license_status', true ) ) {
 					continue;
 				}
-				$renewed = get_post_meta( $id, '_cls_renewed', true );
-				if ( is_array( $renewed ) && isset( $renewed[ $order->get_id() ] ) ) {
-					$before = $renewed[ $order->get_id() ];
-					update_post_meta( $id, '_license_kind', $before['kind'] ? $before['kind'] : 'paid' );
-					update_post_meta( $id, '_license_expires', $before['expires'] );
-					if ( ! empty( $before['plan'] ) ) {
-						update_post_meta( $id, '_license_plan', $before['plan'] );
-					} else {
-						delete_post_meta( $id, '_license_plan' );
-					}
-					if ( isset( $before['sites'], $before['terms'] ) ) {
-						update_post_meta( $id, '_license_max_domains', $before['sites'] );
-						update_post_meta( $id, '_cls_paid_terms', $before['terms'] );
-					}
-					// Back to how it was: ended, or still running until its old end date.
-					update_post_meta( $id, '_license_status', cls_is_past( $before['expires'] ) ? 'expired' : ( ! empty( $before['status'] ) ? $before['status'] : 'active' ) );
-				} else {
-					foreach ( cls_license( $id )['domains'] as $domain ) {
-						cls_remove_domain( $id, $domain, 'refunded' );
-					}
-					update_post_meta( $id, '_license_status', 'revoked' );
+				foreach ( self::put_back( $id, $order->get_id() ) as $later ) {
 					// Credit that later plan changes made from this order goes too.
-					foreach ( is_array( $renewed ) ? array_keys( $renewed ) : array() as $later ) {
-						$later = wc_get_order( $later );
-						if ( $later ) {
-							CLS_Switch::order_reversed( $later );
-						}
+					$later = is_numeric( $later ) ? wc_get_order( $later ) : null;
+					if ( $later ) {
+						CLS_Switch::order_reversed( $later );
 					}
 				}
 				cls_log( $id, 'refunded', '#' . $order->get_order_number() );
@@ -274,7 +311,7 @@ class CLS_Woo {
 				 * (revoked, or put back as it was before a renewal).
 				 *
 				 * @param int      $id    The license.
-				 * @param WC_Order $order The order.
+				 * @param WC_Order $order The order, or null for a sale by another store (Licenses > Nodes).
 				 */
 				do_action( 'cls_license_refunded', (int) $id, $order );
 				$keys[] = (string) get_post_meta( $id, '_license_key', true );

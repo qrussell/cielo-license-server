@@ -35,6 +35,10 @@ class CLS_Emails {
 				'label'        => __( 'License key', 'cielo-license-server' ),
 				'placeholders' => array( 'key', 'email', 'product', 'store', 'expires', 'account_url', 'terms' ),
 			),
+			'node_keys'   => array(
+				'label'        => __( 'License keys that came after the order (a shop selling for another license server)', 'cielo-license-server' ),
+				'placeholders' => array( 'order', 'keys', 'email', 'store', 'terms' ),
+			),
 			'reminder'    => array(
 				'label'        => __( 'Renewal reminder', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'expires', 'days', 'renew_url', 'key_end', 'account_url' ),

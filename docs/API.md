@@ -164,9 +164,12 @@ cls-sig-v2
 | `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
 | `plans` | the plans on sale, cheapest first, ten at most: `[{ id, name, price, sites, includes }]`. `price` is words to show as they are ("$20.00 for 1 year"); `sites` 0 means no limit; `id` is the `plan` for `claim`. Left out when nothing is on sale. |
 | `account` | the store's https page where a customer manages licenses and subscriptions. Left out when the store has not set one. |
+| `servers` | the store's License API addresses in the order to ask them, six at most: its server, then its backups. Left out when it has no backup. |
 | `successor` | the server that takes over: `{ at, url, keys }`, the License API address to ask first from `at` on, and its public keys (key id => base64) when it signs with another key. Left out when no move is announced. |
 
 A client applies a `closing` on its day by itself and keeps to it, whatever its license or trial says, until newer signed terms come without it; it then asks once a week and offers no updates. It remembers a `successor` apart from the terms, because the new server's own answers don't repeat it: before `at` an answer without it cancels the move, after `at` the new address stays first and the earlier ones are fallbacks. When `successor.keys` is there, answers dated `at` or later that are signed with the key that announced the move are refused.
+
+A client with `servers` asks those first, in order, and then its own built-in addresses, which it never drops. It ignores addresses that are not `https://`. When a later answer has no `servers`, it is back to its own. A backup answers with the store's key, so nothing else changes; what it can't do (a new activation, `deactivate`, `claim`, `fetch`) it answers with HTTP 503 and `read_only`, which a client treats as a server that is down.
 
 A client ignores keys it does not know: later settings are added here. The third signature, `signature3` (`"v": 3`), covers the same lines as v2 with `<terms>` between `<features>` and `<ts>`, and starts with `cls-sig-v3`. Keep the terms only when it checks out, never replace them with terms signed earlier (`ts`), and keep the last ones when an answer has none. Use `terms.features` rather than the answer's own `features`: that one is for older clients, and says `full` during a trial, and after an ended license when `ended` is `full`. Filter `cls_signed_terms` changes them.
 
@@ -232,6 +235,7 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 | `cls_products`, `cls_plans` | filter | Add or change products and plans in code. |
 | `cls_product_offers` | filter | The offers sent with `signature2`. |
 | `cls_signed_terms` (terms, product, domain) | filter | The `terms` sent with `signature3` (1.4.7). |
+| `cls_node_sale` (id, node, data) | action | Another store's sale made or renewed a license here (1.4.7). `cls_license_refunded` runs for its refunds, with `null` for the order. |
 | `cls_closing_changed` (all) | action | A closing or a move was announced, changed or cancelled (1.4.7). |
 | `cls_download_url` (zip, license, product) | filter | Where a licensed download is sent; serve private zips yourself. |
 | `cls_license_capability` | filter | The capability that may manage licenses (default `manage_options`). |
@@ -260,3 +264,26 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 A client must check the signature, the list against `package_sha256`, and the file against that item's `sha256` **in the list**, so one item can't be passed off as another. It keeps templates and content as data and never runs them, installs only what someone clicked, and keeps what is installed when a license ends. It needs to ask for the list only when `terms.library` or its own license has changed.
 
 Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.
+
+## Nodes: other stores and backups (1.4.7)
+
+For servers that work for this one (Licenses > Nodes); client plugins don't need any of it. Every call is `POST node/<action>` with
+
+```json
+{"node":"acme-shop-x1y2z3","time":"1893456000","id":"<a new UUID>","kid":"<the store's key id>","data":"{\"ref\":\"1042:17:0\",…}","signature":"<base64>"}
+```
+
+`data` is a JSON **text**. The Ed25519 signature, with the node's own key, covers these lines joined with `\n`: `cls-node-v1`, the action, `node`, `time`, `id`, `kid`, and the SHA-256 (hex) of `data`. A request is refused when its signature doesn't match (HTTP 403), its time is more than 10 minutes off (`clock`), or its `id` was used before (`replayed`). The answer is `{ data, signature }`: a JSON text again, signed with the store's key over `cls-node-answer-v1`, the action, `node`, `id` and the SHA-256 of `data`.
+
+| Action | `data` | Answer |
+| --- | --- | --- |
+| `enroll` | `code` (one-time), `key` (the node's public key, base64; the request is signed with it and `node` is empty), `url`, `currency` | `node`, `role` (`shop` or `backup`), `name`, `store`, `keys` |
+| `catalog` | `currency` | `products` (id => `{ name, plans: id => { name, term, sites, price } }`), `terms`, `account`, `store`, `keys`, `servers` |
+| `issue` | `ref` (`order:item:unit`, numbers), `order` (its number), `product`, `plan`, `email`, `amount`, `currency` | `key`, `email`, `plan`, `expires` (empty: lifetime), `sites`, `renewed` |
+| `renew` | as `issue`, with `license` (the key): a new term, or another `plan`, for a license this node sold | as `issue` |
+| `refund`, `revoke` | `sale` (the order in `ref`) | `keys` that were taken back |
+| `copy` | `have` (the last `hash`) | `hash`, `servers`, `keys` and, when it changed, `copy` (backups only) |
+
+Asking twice with the same `ref` gives the same license. Refusals: `not_allowed` (plan or action), `not_yours` (another seller's license), `taken_back` (refunded before), `node_revoked`, `locked`, `busy` (try again). A backup answers every node call with HTTP 503.
+
+A shop that passes client calls on adds the header `X-Cielo-Relay: <node>;<time>;<visitor's address>;<signature>`, signed over `cls-relay-v1`, `node`, `time`, the address and the SHA-256 of the body, so rate limits count the visitor and not the shop.

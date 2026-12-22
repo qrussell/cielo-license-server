@@ -649,7 +649,7 @@ function cls_product_offers( $slug, $domain = '', $since = 0, $status = '', $exp
 	if ( cls_free_window_open( $product ) ) {
 		$offers[] = 'free';
 	}
-	if ( CLS_Prices::on_sale( $slug ) ) {
+	if ( null !== CLS_Backup::copied( $slug, 'plans' ) ? CLS_Backup::copied( $slug, 'plans' ) : CLS_Prices::on_sale( $slug ) ) {
 		$offers[] = 'buy';
 	}
 	$closing = CLS_Closing::closed( $slug ) ? CLS_Closing::of( $slug ) : null;
@@ -975,8 +975,8 @@ function cls_create_license( $args ) {
 	 * @param array $args The arguments.
 	 */
 	$args = apply_filters( 'cls_create_license_args', $args );
-	if ( CLS_Self_License::locked() ) {
-		return 0; // This store needs its own license before it makes new ones.
+	if ( CLS_Self_License::locked() || CLS_Backup::on() ) {
+		return 0; // This store needs its own license before it makes new ones; a backup makes none.
 	}
 	$id = wp_insert_post(
 		array(
@@ -1281,6 +1281,9 @@ function cls_trusted_proxies() {
  * anyone else is ignored, so it cannot be faked.
  */
 function cls_client_ip() {
+	if ( '' !== CLS_Nodes::relayed_ip() ) {
+		return CLS_Nodes::relayed_ip(); // A shop passed the call on and signed whose it is.
+	}
 	$remote  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	$header  = (string) get_option( 'cls_ip_header', '' );
 	$headers = cls_ip_headers();
@@ -1566,7 +1569,7 @@ KEY seen (seen)
 	dbDelta( CLS_Audit::schema( $charset ) );
 	dbDelta( CLS_Webhooks::schema( $charset ) );
 	dbDelta( CLS_Product_Terms::schema( $charset ) );
-	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ), CLS_Library::schema( $charset ) ) as $sql ) {
+	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ), CLS_Library::schema( $charset ), CLS_Nodes::schema( $charset ), CLS_Node::schema( $charset ) ) as $sql ) {
 		dbDelta( $sql );
 	}
 }
@@ -1961,7 +1964,7 @@ function cls_get_or_create_customer( $email, $name = '', $notify = true ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 13 );
+define( 'CLS_DATA_VERSION', 14 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -2048,6 +2051,9 @@ function cls_upgrade() {
 	}
 	if ( $from < 13 ) {
 		cls_create_tables(); // 1.4.7: the library.
+	}
+	if ( $from < 14 ) {
+		cls_create_tables(); // 1.4.7: other stores that sell for this one.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

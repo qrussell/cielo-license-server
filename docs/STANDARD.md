@@ -182,7 +182,7 @@ The SDK does all of this; a product **must not** work around it.
 
 | Situation | What happens | Status |
 | --- | --- | --- |
-| One address down | The SDK tries the fallback addresses in order, on network errors, 5xx and bad signatures only, never on a refusal | **Now** |
+| One address down | The SDK tries the other addresses in order (the store's signed list, then those in `cielo-license.json`), on network errors, 5xx and bad signatures only, never on a refusal | **Now** (signed list: SDK 1.2.5) |
 | Had a signed answer, now unreachable | Keeps that answer: licensed stays licensed; signed end dates still apply on their day | **Now** |
 | Unreachable for more than 30 days | Same, plus a notice in the License box with **Check now**; features never switch off for this reason | **Now** |
 | Updates while unreachable | No new update is offered (nothing can be verified); the installed version keeps working | **Now** |
@@ -192,6 +192,13 @@ The SDK does all of this; a product **must not** work around it.
 | Store closes, a product is retired, or the server moves | The closing protocol (section 8a) | **Now** (SDK 1.2.5) |
 
 Local mode, as the SDK applies it: the site's address is a local domain (`localhost`, an IP address, or a name ending in `.localhost`, `.local`, `.test`, `.example`, `.invalid`, `.lan`, `.internal` or `.home.arpa`), the site runs on a private or loopback IP address, its last call to the store failed, and it has never had a signed answer. The first signed answer ends local mode for good; after that the outage rules above apply. `cielo_license( 'slug' )->local_mode()` says `full`, `free` or `''` (not in local mode), and `features_unlocked()` already follows it.
+
+### Addresses, backups and other stores
+
+- Products trust the store's **signing key**, never an address. Any address that gives an answer signed with that key is the store. **Now**
+- The store's signed `servers` list (its server first, then its backups) updates the addresses a site asks, without a release. The addresses in `cielo-license.json` stay as the last resort, and a list without a signature is ignored. **Now** (SDK 1.2.5)
+- A license key is not tied to where it was sold. One store can have several shops on other sites sell its licenses; a product **must not** show, check or assume which one, and **must** link customers only to what the store sends (`plans`, `buy_url`, `account`). **Now**
+- A server that passes calls on **must** hand the store's signed answers over unchanged. It never signs for the store. **Now**
 
 ## 8a. Closing protocol
 

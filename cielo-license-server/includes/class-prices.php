@@ -125,6 +125,10 @@ class CLS_Prices {
 
 	/** The plans on sale for the signed terms (docs/API.md): [ { id, name, price, sites, includes } ], ten at most. */
 	public static function signed( $slug ) {
+		$out = CLS_Backup::copied( $slug, 'plans' );
+		if ( null !== $out ) {
+			return $out;
+		}
 		$out = array();
 		foreach ( array_slice( self::on_sale( $slug ), 0, 10, true ) as $plan_slug => $sale ) {
 			$out[] = array(
@@ -144,6 +148,10 @@ class CLS_Prices {
 	 * sale, or "" when there is none; only add-ons with a Buy page are listed.
 	 */
 	public static function addons( $slug ) {
+		$out = CLS_Backup::copied( $slug, 'addons' );
+		if ( null !== $out ) {
+			return $out;
+		}
 		$out = array();
 		foreach ( cls_products() as $id => $product ) {
 			if ( $product['addon_of'] !== $slug || (string) $id === (string) $slug || CLS_Closing::closed( $id ) ) {

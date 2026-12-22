@@ -35,7 +35,7 @@ Product code calls only these. Nothing else talks to the server or reads the sto
 11. **Disclosure.** Document the license server, what is sent and when, the update host, and link the store's terms and privacy policy.
 12. **Get license** (`claim`, `claim/status`) answers are unsigned: only activate the handed-over key through signed `activate`. Open checkout links only on a click.
 13. **Never on the hot path.** No user-facing request, page load or app start waits for the server. Run checks in the background (scheduler, worker, after start-up).
-14. **Closing and moving.** Follow a signed `closing` and `successor` (api.md, "Terms"): a closed product keeps its announced final state without the store, and a moved store is asked at its new address first.
+14. **Closing and moving.** Follow a signed `closing` and `successor` (api.md, "Terms"): a closed product keeps its announced final state without the store, and a moved store is asked at its new address first. Ask the addresses in the signed `servers` first, then the built-in ones.
 
 ## What "domain" means outside WordPress
 

@@ -55,6 +55,14 @@ class CLS_Audit {
 			'closing'                => __( 'Closing announced', 'cielo-license-server' ),
 			'reopened'               => __( 'Closing cancelled', 'cielo-license-server' ),
 			'move'                   => __( 'Move to another server announced', 'cielo-license-server' ),
+			'node_added'             => __( 'Node added', 'cielo-license-server' ),
+			'node_changed'           => __( 'Node changed', 'cielo-license-server' ),
+			'node_code'              => __( 'New code made for a node', 'cielo-license-server' ),
+			'node_joined'            => __( 'Node connected', 'cielo-license-server' ),
+			'node_ended'             => __( 'Node\'s access ended', 'cielo-license-server' ),
+			'node_removed'           => __( 'Node removed', 'cielo-license-server' ),
+			'node_left'              => __( 'Disconnected from the license server', 'cielo-license-server' ),
+			'node_promoted'          => __( 'Backup made the master', 'cielo-license-server' ),
 			'stay'                   => __( 'Move to another server cancelled', 'cielo-license-server' ),
 		);
 	}

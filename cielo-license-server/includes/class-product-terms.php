@@ -303,7 +303,7 @@ class CLS_Product_Terms {
 		/**
 		 * Filters a product's terms in a signed answer.
 		 *
-		 * @param array  $terms  features, ended, free, trial_ends, grace, text, plans, addons, library, account, closing, successor (see docs/API.md).
+		 * @param array  $terms  features, ended, free, trial_ends, grace, text, plans, addons, library, account, closing, successor, servers (see docs/API.md).
 		 * @param string $slug   Product slug.
 		 * @param string $domain The site asking.
 		 */

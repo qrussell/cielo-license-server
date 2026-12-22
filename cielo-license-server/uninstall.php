@@ -19,7 +19,7 @@ if ( ! get_option( 'cls_remove_data', false ) ) {
 
 global $wpdb;
 
-foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate' ) as $cls_hook ) {
+foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate', 'cls_node_hourly', 'cls_node_work', 'cls_backup_copy' ) as $cls_hook ) {
 	wp_clear_scheduled_hook( $cls_hook );
 }
 
@@ -41,7 +41,7 @@ if ( is_dir( $cls_library ) ) {
 }
 
 // The plugin's own tables.
-foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys', 'cls_items', 'cls_item_downloads' ) as $cls_table ) {
+foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys', 'cls_items', 'cls_item_downloads', 'cls_node_log', 'cls_node_queue' ) as $cls_table ) {
 	$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . $cls_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Uninstall; a fixed table name.
 }
 

@@ -292,6 +292,12 @@ class CLS_Signing {
 		return implode( "\n", $lines );
 	}
 
+	/** Signs a text with the current key, for answers to nodes (its first line says what it is). Base64, or "". */
+	public static function sign_text( $text ) {
+		$secret = self::secret();
+		return '' === $secret ? '' : base64_encode( sodium_crypto_sign_detached( (string) $text, $secret ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- A signature, not code.
+	}
+
 	/**
 	 * Adds `signature` to an answer.
 	 *

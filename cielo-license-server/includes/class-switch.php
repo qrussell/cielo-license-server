@@ -177,7 +177,7 @@ class CLS_Switch {
 	public static function quote( array $license, $plan_slug, $user_id ) {
 		$sale  = CLS_Prices::on_sale( $license['plugin'] );
 		$renew = $plan_slug === $license['plan'];
-		if ( ! isset( $sale[ $plan_slug ] ) || 'revoked' === $license['status'] || ( $renew && '' === $license['expires'] ) ) {
+		if ( ! isset( $sale[ $plan_slug ] ) || 'revoked' === $license['status'] || ( $renew && '' === $license['expires'] ) || '' !== CLS_Nodes::sold_by( $license['id'] ) ) {
 			return new WP_Error( 'cls_switch_plan', __( 'This plan can\'t be chosen for this license.', 'cielo-license-server' ) );
 		}
 		if ( '' === $license['expires'] && 'paid' === $license['kind'] ) {
@@ -245,6 +245,14 @@ class CLS_Switch {
 
 	/** Renew, Change plan and refund for one license (HTML). */
 	public static function panel( array $license, $user_id ) {
+		$shop = CLS_Nodes::sold_by( $license['id'] );
+		if ( '' !== $shop ) {
+			// Its money, renewals and refunds are at the shop that sold it.
+			$url  = CLS_Nodes::shop_url( $license['id'] );
+			/* translators: %s: shop */
+			$text = esc_html( sprintf( __( 'Bought at %s. Renew, change or refund it there.', 'cielo-license-server' ), $shop ) );
+			return '<p class="cls-small">' . $text . ( '' !== $url ? ' <a href="' . esc_url( $url ) . '">' . esc_html( (string) wp_parse_url( $url, PHP_URL_HOST ) ) . '</a>' : '' ) . '</p>';
+		}
 		$out  = '';
 		$sale = 'revoked' === $license['status'] ? array() : CLS_Prices::on_sale( $license['plugin'] );
 		foreach ( array_keys( $sale ) as $plan_slug ) {
