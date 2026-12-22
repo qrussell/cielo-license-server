@@ -45,6 +45,7 @@ require_once __DIR__ . '/includes/class-bulk.php';
 require_once __DIR__ . '/includes/class-customer.php';
 require_once __DIR__ . '/includes/class-csv.php';
 require_once __DIR__ . '/includes/class-emails.php';
+require_once __DIR__ . '/includes/class-health.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -66,6 +67,7 @@ CLS_Bulk::init();
 CLS_Customer::init();
 CLS_Csv::init();
 CLS_Emails::init();
+CLS_Health::init();
 CLS_Prices::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and

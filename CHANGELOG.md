@@ -4,6 +4,9 @@
 
 ### New
 - **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
+- **Site Health checks**: daily tasks on time, GitHub reachable, WooCommerce active for priced plans, email working, and products not yet requiring signed releases (next to the signing key check).
+- **Uninstall**: deleting the plugin keeps everything unless Settings > *Remove all license data when the plugin is deleted* is ticked; then licenses, tables, settings, logs and the database copy of the signing key are removed.
+- **Plugin Check in CI** (`bin/plugin-check.sh`): WordPress's Plugin Check runs on the release zip; it fails only on errors and is allowed to fail until its first clean run.
 - **Editable emails and an email log** (Licenses > Settings > Emails): templates with placeholders for the license key, renewal reminder, free-license confirmation and end-of-updates emails; a log of every email sent (no text), kept 90 days, in the privacy export and eraser.
 - **CSV download and import** (Licenses > Setup): download all licenses as CSV; *Restore licenses* also reads CSV files from this store or other license plugins (Easy Digital Downloads Software Licensing, License Manager for WooCommerce, or similar columns), through the same dry run.
 - **Customer view** (Customer under a license on the list): all licenses of an email, also trashed ones, with keys, sites and notes, plus WooCommerce orders, the account, links to the privacy tools, and the audit trail.

@@ -89,12 +89,33 @@ test:
     - python3 tests/csv_test.py
     - python3 tests/emails_test.py
     - python3 tests/look_test.py
+    # Last: its final part deletes the plugin's data, as Plugins > Delete would.
+    - python3 tests/health_test.py
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
   artifacts:
     when: always
     paths: [test-logs/]
     expire_in: 2 weeks
+
+plugin-check:
+  stage: test
+  image: php:8.3-cli
+  # WordPress's Plugin Check on the release zip. Fails only on errors; allowed to
+  # fail until its first clean run, then it guards every pipeline.
+  allow_failure: true
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git unzip zip curl > /dev/null
+    - curl -sSfL -o /tmp/wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
+  script:
+    - tests/setup-site.sh
+    - WP_CLI=/tmp/wp-cli.phar bin/plugin-check.sh
+  artifacts:
+    when: always
+    paths: [plugin-check.csv]
+    expire_in: 2 weeks
+  after_script:
+    - cp /tmp/plugin-check.csv plugin-check.csv 2>/dev/null || true
 
 build:
   stage: build

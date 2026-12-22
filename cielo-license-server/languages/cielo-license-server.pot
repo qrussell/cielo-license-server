@@ -664,6 +664,15 @@ msgstr ""
 msgid "Optional. A read-only token raises GitHub's limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets \"Fill in from GitHub\" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos)."
 msgstr ""
 
+msgid "When the plugin is deleted"
+msgstr ""
+
+msgid "Remove all license data when the plugin is deleted"
+msgstr ""
+
+msgid "Off by default: deleting the plugin keeps every license, setting and log, so installing it again brings them back. When ticked, deleting the plugin (Plugins > Delete, not Deactivate) removes all licenses, sites, reports, the audit and email logs, these settings and the signing key kept in the database, at once and without asking again. Download the signing key backup and a backup of all licenses (Licenses > Setup) first: client plugins cannot trust a new key."
+msgstr ""
+
 msgid "Copied"
 msgstr ""
 
@@ -1633,6 +1642,104 @@ msgid "Ends soon"
 msgstr ""
 
 msgid "This is not your license."
+msgstr ""
+
+msgid "License server scheduled tasks"
+msgstr ""
+
+msgid "License server can reach GitHub"
+msgstr ""
+
+msgid "WooCommerce for priced plans"
+msgstr ""
+
+msgid "License server email"
+msgstr ""
+
+msgid "Open the license settings"
+msgstr ""
+
+msgid "The license server's daily tasks run"
+msgstr ""
+
+msgid "Renewal reminders and log clean-up are scheduled and on time."
+msgstr ""
+
+#. translators: %s: task names
+#, php-format
+msgid "These daily tasks are missing or more than a day late: %s. Renewal reminders and log clean-up then do not happen. WordPress runs scheduled tasks when the site gets visits; on a quiet site, or with DISABLE_WP_CRON, add a server cron job that opens wp-cron.php every few minutes."
+msgstr ""
+
+msgid "The license server's daily tasks do not run on time"
+msgstr ""
+
+msgid "No product gets its updates from GitHub"
+msgstr ""
+
+msgid "Nothing to check."
+msgstr ""
+
+msgid "The license server can reach GitHub"
+msgstr ""
+
+msgid "Update answers can name the latest GitHub release of each product."
+msgstr ""
+
+msgid "The license server cannot reach GitHub"
+msgstr ""
+
+msgid "Products that get their updates from GitHub cannot find new releases: sites are offered the last release seen. Ask your host to allow outgoing connections to api.github.com and github.com."
+msgstr ""
+
+msgid "WooCommerce is ready for the plans that need it"
+msgstr ""
+
+msgid "Plans with a price or a WooCommerce product can be sold."
+msgstr ""
+
+msgid "No plan has a price or a WooCommerce product."
+msgstr ""
+
+#. translators: %s: plans
+msgid "Some plans need WooCommerce, which is not active"
+msgstr ""
+
+#. translators: %s: plans
+#, php-format
+msgid "These plans have a price or a WooCommerce product, but WooCommerce is not active, so they cannot be sold and paid licenses are not made: %s."
+msgstr ""
+
+msgid "The license server's last email was not sent"
+msgstr ""
+
+msgid "The mail server refused the last email (see Licenses > Settings > Emails sent). Customers may not get their keys. Check the site's email setup (an SMTP plugin helps), then send a test email from Licenses > Setup."
+msgstr ""
+
+msgid "The license server's email has not been tested"
+msgstr ""
+
+msgid "License keys are sent by email. Send a test email from Licenses > Setup and check that it arrives."
+msgstr ""
+
+msgid "The license server's email works"
+msgstr ""
+
+msgid "The mail server took the last email."
+msgstr ""
+
+msgid "Every product requires signed releases"
+msgstr ""
+
+msgid "Sites install only releases signed with the product's release key."
+msgstr ""
+
+#. translators: %s: product ids
+msgid "Some products do not require signed releases yet"
+msgstr ""
+
+#. translators: %s: product ids
+#, php-format
+msgid "Sites of these products accept a release whose zip matches the checksum this store pinned, signed or not: %s. Once the product's releases are signed and most of its sites run SDK 1.2.0 or later (Licenses > Installations), set its Release signatures to Required."
 msgstr ""
 
 msgid "Help"
