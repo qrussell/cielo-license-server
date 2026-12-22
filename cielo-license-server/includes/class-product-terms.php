@@ -277,11 +277,21 @@ class CLS_Product_Terms {
 		if ( '' !== $product['usage_terms'] ) {
 			$terms['text'] = $product['usage_terms'];
 		}
+		if ( ! CLS_Closing::closed( $slug ) ) {
+			$plans = CLS_Prices::signed( $slug );
+			if ( $plans ) {
+				$terms['plans'] = $plans;
+			}
+		}
+		$account = (string) get_option( 'cls_account_url', '' );
+		if ( 0 === strpos( $account, 'https://' ) ) {
+			$terms['account'] = $account; // The License box's "Manage my subscription".
+		}
 		$terms += CLS_Closing::signed( $slug ); // closing, successor.
 		/**
 		 * Filters a product's terms in a signed answer.
 		 *
-		 * @param array  $terms  features, ended, free, trial_ends, text, closing, successor (see docs/API.md).
+		 * @param array  $terms  features, ended, free, trial_ends, text, plans, account, closing, successor (see docs/API.md).
 		 * @param string $slug   Product slug.
 		 * @param string $domain The site asking.
 		 */

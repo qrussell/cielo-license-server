@@ -79,7 +79,7 @@ The client's **Get license** and **Buy a license** buttons. These calls are not 
 
 | Call | Body | Answer |
 | --- | --- | --- |
-| `claim` (POST) | `email`, `domain`, `plugin`, `version`, `plan` (`free` by default; `paid` or a plan slug to buy), `return_url` (optional, kept only when on `domain`) | free: `pending` + `claim`, `token` (32 characters, only in this answer), `email`; the store emails a confirm link. Paid: `checkout` + `claim`, `token`, `checkout_url` (the WooCommerce checkout with the plan in the cart). Refusals: `wrong_plugin`, `invalid` (no domain), `email`, `free_closed` (+ `buy_url`), `site_has_license`, `no_checkout` (+ `buy_url`), `rate_limited` (HTTP 429) |
+| `claim` (POST) | `email`, `domain`, `plugin`, `version`, `plan` (`free` by default; `paid`, the cheapest plan on sale unless one is called that, or a plan slug to buy), `return_url` (optional, kept only when on `domain`) | free: `pending` + `claim`, `token` (32 characters, only in this answer), `email`; the store emails a confirm link. Paid: `checkout` + `claim`, `token`, `checkout_url` (the WooCommerce checkout with the plan in the cart). Refusals: `wrong_plugin`, `invalid` (no domain), `email`, `free_closed` (+ `buy_url`), `site_has_license`, `no_checkout` (+ `buy_url`), `rate_limited` (HTTP 429) |
 | `claim/status` (POST) | `claim`, `token` | `pending` · `ready` + `license_key`, `email` · `expired` (unknown, wrong token or older than a day) |
 | `claim/verify` (GET) | `c`, `t` from the email | a page with a **Confirm** button; nothing happens on GET |
 | `claim/verify` (POST) | the Confirm button | makes (or finds) the free license; the link then stops working |
@@ -159,6 +159,8 @@ cls-sig-v2
 | `trial_ends` | when this site's free trial ends or ended (Unix time). Left out when the product has no trial. |
 | `text` | usage terms to show in the License box. Left out when empty. |
 | `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
+| `plans` | the plans on sale, cheapest first, ten at most: `[{ id, name, price, sites, includes }]`. `price` is words to show as they are ("$20.00 for 1 year"); `sites` 0 means no limit; `id` is the `plan` for `claim`. Left out when nothing is on sale. |
+| `account` | the store's https page where a customer manages licenses and subscriptions. Left out when the store has not set one. |
 | `successor` | the server that takes over: `{ at, url, keys }`, the License API address to ask first from `at` on, and its public keys (key id => base64) when it signs with another key. Left out when no move is announced. |
 
 A client applies a `closing` on its day by itself and keeps to it, whatever its license or trial says, until newer signed terms come without it; it then asks once a week and offers no updates. It remembers a `successor` apart from the terms, because the new server's own answers don't repeat it: before `at` an answer without it cancels the move, after `at` the new address stays first and the earlier ones are fallbacks. When `successor.keys` is there, answers dated `at` or later that are signed with the key that announced the move are refused.

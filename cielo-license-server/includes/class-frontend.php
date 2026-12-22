@@ -221,8 +221,7 @@ class CLS_Frontend {
 			echo '<div class="cls-ui cls-account"><div class="cls-panel-card">';
 			echo self::hero( __( 'Your licenses', 'cielo-license-server' ), __( 'Sign in to see your licenses.', 'cielo-license-server' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero().
 			echo '<div class="cls-panel-body">';
-			wp_login_form( array( 'redirect' => get_permalink() ) );
-			echo '<p class="cls-small"><a href="' . esc_url( wp_lostpassword_url( get_permalink() ) ) . '">' . esc_html__( 'Forgot or never chose a password?', 'cielo-license-server' ) . '</a></p>';
+			echo CLS_Signin::forms( (string) get_permalink() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in forms().
 			echo '</div></div></div>';
 			return ob_get_clean();
 		}
@@ -255,9 +254,11 @@ class CLS_Frontend {
 			echo '<p class="cls-notice"><span>' . esc_html__( 'Site freed. You can now activate this license on another site.', 'cielo-license-server' ) . '</span></p>';
 		} elseif ( 'sent' === $done ) {
 			echo '<p class="cls-notice"><span>' . esc_html__( 'License email sent.', 'cielo-license-server' ) . '</span></p>';
+		} elseif ( 'password' === $done ) {
+			echo '<p class="cls-notice"><span>' . esc_html__( 'Check your email for a link to choose your password. The sign-in link by email keeps working too.', 'cielo-license-server' ) . '</span></p>';
 		}
 		if ( ! $licenses ) {
-			echo '<div class="cls-blank"><p>' . esc_html__( 'You have no licenses yet.', 'cielo-license-server' ) . '</p></div></div>';
+			echo '<div class="cls-blank"><p>' . esc_html__( 'You have no licenses yet.', 'cielo-license-server' ) . '</p></div>' . CLS_Signin::password_form() . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in password_form().
 			return ob_get_clean();
 		}
 		$types = cls_include_types();
@@ -324,7 +325,7 @@ class CLS_Frontend {
 		}
 		echo '</div>';
 		echo '<div class="cls-foot"><p class="cls-small">' . esc_html__( 'Moving a site? Deactivate the license in the plugin\'s settings, or free the old site here, then activate it on the new site.', 'cielo-license-server' ) . '</p>';
-		echo '<p class="cls-small cls-terms">' . esc_html( cls_terms_text() ) . '</p></div></div>';
+		echo '<p class="cls-small cls-terms">' . esc_html( cls_terms_text() ) . '</p>' . CLS_Signin::password_form() . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in password_form().
 		return ob_get_clean();
 	}
 

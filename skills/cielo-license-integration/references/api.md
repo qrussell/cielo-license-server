@@ -144,6 +144,8 @@ Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
 | `trial_ends` | when this site's free trial ends or ended (Unix time); everything is on until then |
 | `text` | usage terms to show in the license screen |
 | `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
+| `plans` | plans on sale: `[{ id, name, price, sites, includes }]`; show `price` as it is; `id` is the `plan` for `claim`; left out when nothing is on sale |
+| `account` | the store's page to manage licenses and subscriptions ("Manage my subscription") |
 | `successor` | the server that takes over: `{ at, url, keys }`; ask `url` first from `at` on; `keys` (key id => base64) only when it signs with another key |
 
 Ignore keys you don't know. Never replace saved terms with ones signed earlier (`ts`), and keep them when an answer has none.

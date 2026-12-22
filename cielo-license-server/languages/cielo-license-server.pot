@@ -1765,6 +1765,9 @@ msgstr ""
 msgid "Confirm a free license (Get license button)"
 msgstr ""
 
+msgid "Sign-in link for My licenses"
+msgstr ""
+
 msgid "End of updates notice"
 msgstr ""
 
@@ -1899,9 +1902,6 @@ msgstr ""
 msgid "Sign in to see your licenses."
 msgstr ""
 
-msgid "Forgot or never chose a password?"
-msgstr ""
-
 msgid "Getting updates"
 msgstr ""
 
@@ -1919,6 +1919,9 @@ msgid "Site freed. You can now activate this license on another site."
 msgstr ""
 
 msgid "License email sent."
+msgstr ""
+
+msgid "Check your email for a link to choose your password. The sign-in link by email keeps working too."
 msgstr ""
 
 msgid "You have no licenses yet."
@@ -2353,6 +2356,54 @@ msgid "Unknown product."
 msgstr ""
 
 msgid "The SDK zip can't be made here."
+msgstr ""
+
+#. translators: %s: price
+#, php-format
+msgid "%s once"
+msgstr ""
+
+#. translators: 1: price, 2: date
+#, php-format
+msgid "%1$s through %2$s"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: weeks
+#, php-format
+msgid "%d week"
+msgid_plural "%d weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: months
+#, php-format
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: years
+#, php-format
+msgid "%d year"
+msgid_plural "%d years"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: price, 2: such as "1 year"
+#, php-format
+msgid "%1$s every %2$s"
+msgstr ""
+
+#. translators: 1: price, 2: such as "1 year"
+#, php-format
+msgid "%1$s for %2$s"
 msgstr ""
 
 #. translators: 1: price, 2: product name, 3: plan name
@@ -2904,6 +2955,61 @@ msgstr ""
 
 #. translators: %s: store name
 msgid "This site can send email. License keys and password links will reach your customers the same way."
+msgstr ""
+
+msgid "If that address has a license here, a sign-in link is on its way. It works once, for 15 minutes."
+msgstr ""
+
+msgid "Too many tries just now. Please try again in an hour, or use your password."
+msgstr ""
+
+msgid "License email"
+msgstr ""
+
+msgid "Email me a sign-in link"
+msgstr ""
+
+msgid "No password needed. Use the email your license key was sent to."
+msgstr ""
+
+msgid "Sign in with a password"
+msgstr ""
+
+msgid "Forgot or never chose a password?"
+msgstr ""
+
+msgid "Choose or change my password"
+msgstr ""
+
+msgid "Sign out"
+msgstr ""
+
+#. translators: %s: store name
+#, php-format
+msgid "Sign in to your licenses at %s"
+msgstr ""
+
+msgid "Open this link and click Sign in to see your licenses:"
+msgstr ""
+
+msgid "The link works once, for 15 minutes."
+msgstr ""
+
+msgid "If you did not ask for this, ignore this email: nobody can sign in without the link."
+msgstr ""
+
+msgid "Sign-in links work once, for 15 minutes. Ask for a new one on the My licenses page."
+msgstr ""
+
+msgid "My licenses"
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+#. translators: %s: email address
+#, php-format
+msgid "Sign in as %s to see your licenses."
 msgstr ""
 
 msgid "No license"

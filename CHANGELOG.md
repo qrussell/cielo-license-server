@@ -11,18 +11,21 @@ The shared integration standard is built: every plugin asks about its features t
 - **Licenses > Sites**: every site that uses your products, with or without a license, with its WordPress, PHP, theme and products. Filter by product, version, theme, license and more, search by address or key, and download as CSV. A site's page shows each product's license and check, and its setup with **Copy setup**, to reproduce a problem.
 - **Block a site** from its page: no activation, free license or updates from your store; the plugin on it keeps working as without a license.
 - **Plugins say when they are turned off or deleted** (SDK 1.2.5), so Installations counts only plugins in use. It never changes a license.
+- **Plans and prices in the License box** (SDK 1.2.5): what is on sale, with the shop's price in words and a Buy button for each plan. **Manage my subscription** links a paid license to My licenses.
+- **My licenses: sign in with an emailed link**, next to the password. The link works once, for 15 minutes. Customers can choose a password at any time.
 - **Restore** can also add a backup's products, plans and terms that are missing, and the day each site was first seen.
 - The terms travel in every answer under a third signature (`terms`, `signature3`); older plugins ignore them and get what fits best in `features`.
 - **SDK 1.2.5**: follows the terms; `cielo_license_stopped()` for a plugin with no free use; a new site that never reaches the store works fully for 7 days, then as the plugin's own `cielo-license.json` says (fully, by default), and asks again after 1 hour, at 6 hours, then every 12.
 - **`cielo_license_allowed( 'slug', 'feature' )`** (SDK 1.2.4): one call before every premium feature. It reads the last signed answer and follows the product's *Features without a license*; the keys `templates` and `addons` also need a plan that includes them.
 - **Premium features** on the product's card: the feature keys, one sentence on what "off" means (shown in the License box while they are off), and how local sites that never reached the store behave. Licenses > Integrate writes them into `cielo-license.json`; *Set up a product from GitHub* reads them back.
-- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 51 license states and outages against it on a test site. New `tests/conformance_test.sh` (25 checks), `tests/product_terms_test.py` (38 checks), `tests/closing_test.py` (33 checks) and `tests/sites_test.py` (40 checks).
+- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 51 license states and outages against it on a test site. New `tests/conformance_test.sh` (25 checks), `tests/product_terms_test.py` (38 checks), `tests/closing_test.py` (33 checks), `tests/sites_test.py` (40 checks) and `tests/portal_test.py` (21 checks).
 - **Licenses > Integrate** shows the test kit, and which SDK version each installed plugin version ships.
 
 ### Changes
 - **No page waits for the license server** (client/SDK 1.2.4). Checks run in WP-Cron, or after the page has been sent where WP-Cron does not run, with 5 seconds per address (15 before, 20 for several plugins). Pages show the last answer known. What an administrator clicks still waits, up to 15 seconds per address. The License box no longer asks while it is being shown; it picks up a confirmed license from the browser.
 - Licenses > Installations starts with a table that compares your products. Its Sites part moved to Licenses > Sites.
 - The External services text (Licenses > Integrate) also names the note a plugin sends when it is turned off or deleted, and the main site's address a multisite network sends. Paste the new text into each plugin's `readme.txt` with SDK 1.2.5.
+- *Buy a license* is offered only when a plan's WooCommerce product is published and can be bought. Before, a draft product also showed the button, and its checkout failed.
 - When no address answers the joint check for several plugins, they all ask again in an hour instead of each trying at once.
 - The full system report also names the SDK version the plugin ships. The disclosure in the License box and the External services text say so: paste the new text into each plugin's `readme.txt` with SDK 1.2.4. Sites that send only the minimum don't send it.
 

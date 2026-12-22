@@ -93,6 +93,7 @@ test:
     - python3 tests/product_terms_test.py
     - python3 tests/closing_test.py
     - python3 tests/sites_test.py
+    - python3 tests/portal_test.py
     - python3 tests/audit_test.py
     - python3 tests/find_test.py
     - python3 tests/bulk_test.py

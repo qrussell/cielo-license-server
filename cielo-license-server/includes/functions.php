@@ -645,13 +645,8 @@ function cls_product_offers( $slug, $domain = '', $since = 0, $status = '' ) {
 	if ( cls_free_window_open( $product ) ) {
 		$offers[] = 'free';
 	}
-	if ( function_exists( 'wc_get_checkout_url' ) ) {
-		foreach ( cls_plans( $slug ) as $plan ) {
-			if ( (int) $plan['woo_product_id'] > 0 ) {
-				$offers[] = 'buy';
-				break;
-			}
-		}
+	if ( CLS_Prices::on_sale( $slug ) ) {
+		$offers[] = 'buy';
 	}
 	$closing = CLS_Closing::closed( $slug ) ? CLS_Closing::of( $slug ) : null;
 	if ( $closing ) {
@@ -1924,7 +1919,7 @@ function cls_report_rows( $rows ) {
  * @param string $name  Display name, optional.
  * @return WP_User|null
  */
-function cls_get_or_create_customer( $email, $name = '' ) {
+function cls_get_or_create_customer( $email, $name = '', $notify = true ) {
 	$email = strtolower( sanitize_email( $email ) );
 	if ( ! is_email( $email ) ) {
 		return null;
@@ -1952,7 +1947,9 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 	if ( is_wp_error( $user_id ) ) {
 		return null;
 	}
-	wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
+	if ( $notify ) {
+		wp_new_user_notification( $user_id, null, 'user' ); // "Choose a password" email.
+	}
 	return get_userdata( $user_id );
 }
 

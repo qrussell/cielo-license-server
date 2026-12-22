@@ -55,6 +55,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | `features: licensed` in `signature2` | Gated features need a valid license; core still works |
 | `terms` with a trial running / over, `ended` `same` / `full` / `stop`, `free` features | On during the trial; after it as `ended` says; free features stay on |
 | `terms.closing` announced / in effect, then an answer without it | Notice; the final state on the day, also with the server down; back to normal |
+| `terms.plans` / none; `terms.account` with a paid license | Plans listed with price and Buy; none: no Buy button. *Manage my subscription* link |
 | `terms.successor`, same key / another key, before / after `at` | New address first from that day; its key trusted; the old key refused |
 | `notice` / `updates_end` | Notice shown; no package after the date |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |

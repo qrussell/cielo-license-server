@@ -341,6 +341,20 @@ switch ( getenv( 'STEP' ) ) {
 		$close( time() + 20 * DAY_IN_SECONDS, 'unusable' );
 		$b = $box();
 		ok( 'closing: the box says when, what happens and the store\'s message', false !== strpos( $b, 'closes for Acme Widgets on ' . wp_date( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) ) && false !== strpos( $b, 'without its premium features' ) && false !== strpos( $b, 'Thank you all.' ), $b );
+		// Plans on sale, and the account page.
+		$plans = array( array( 'id' => 'yearly', 'name' => 'Yearly', 'price' => '$20.00 for 1 year', 'sites' => 1, 'includes' => array( 'updates' ) ), array( 'id' => 'big', 'name' => '<b>Big</b>', 'price' => '$99.00 once', 'sites' => 0, 'includes' => array() ), array( 'id' => array() ) );
+		$sell  = function ( $t ) use ( $plans ) { return array( 'plans' => $plans, 'account' => 'https://shop.example.com/my-licenses/' ) + $t; };
+		$woo   = function ( $o ) { $o['offers'] = 'buy'; return $o; };
+		add_filter( 'cls_signed_terms', $sell ); add_filter( 'cls_product_offers', $woo );
+		$r = rest_do_request( ( function () use ( $domain ) { $q = new WP_REST_Request( 'POST', '/cielo-licenses/v1/update' ); $q->set_header( 'Content-Type', 'application/json' ); $q->set_body( wp_json_encode( array( 'plugin' => 'notebook', 'domain' => $domain ) ) ); return $q; } )() )->get_data();
+		remove_filter( 'cls_signed_terms', $sell ); remove_filter( 'cls_product_offers', $woo );
+		update_option( 'notebook_license_terms', array( 'ts' => 1 ) + $kept );
+		$c->take_update( $r ); $b = $box();
+		ok( 'plans: the box lists what is on sale with its price and a Buy button each', 2 === count( $c->plans() ) && false !== strpos( $b, '$20.00 for 1 year' ) && false !== strpos( $b, 'name="plan" value="big"' ) && false === strpos( $b, '<b>Big</b>' ) && false !== strpos( $b, 'No limit' ) && false === strpos( $b, 'Manage my subscription' ), $b );
+		$was = $c->get(); update_option( 'notebook_license', array( 'key' => 'K', 'email' => 'a@example.com', 'status' => 'valid', 'plan' => 'yearly', 'expires' => 'lifetime', 'site' => $domain, 'ok' => time() ) + $was );
+		$b = $box();
+		ok( 'plans: a paid license links to the account page and offers no Buy', false !== strpos( $b, 'href="https://shop.example.com/my-licenses/"' ) && false !== strpos( $b, 'Manage my subscription' ) && false === strpos( $b, 'name="plan"' ), $b );
+		update_option( 'notebook_license', $was );
 		$close( time() - 5, 'usable' );
 		$b = $box(); $o = $c->offers();
 		ok( 'closing: once closed, the box offers nothing but Check now', 'closed' === $c->state() && $c->features_unlocked( 'addons' ) && false !== strpos( $b, 'No license is needed' ) && false !== strpos( $b, 'value="check"' ) && false === strpos( $b, 'license_key' ) && ! $o['free'] && ! $o['buy'] && '' === $o['buy_url'], $b );

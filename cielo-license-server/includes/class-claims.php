@@ -245,17 +245,12 @@ class CLS_Claims {
 	}
 
 	private static function start_checkout( $product, $slug, $plan_slug, $email, $domain, $return ) {
-		$plan = cls_plan( $slug, $plan_slug );
-		if ( 'paid' === $plan_slug && ( ! $plan || (int) $plan['woo_product_id'] <= 0 ) ) {
-			// "paid" means the product's first plan sold in WooCommerce.
-			foreach ( cls_plans( $slug ) as $candidate_slug => $candidate ) {
-				if ( (int) $candidate['woo_product_id'] > 0 ) {
-					list( $plan_slug, $plan ) = array( $candidate_slug, $candidate );
-					break;
-				}
-			}
+		$sale = CLS_Prices::on_sale( $slug );
+		if ( 'paid' === $plan_slug && ! isset( $sale['paid'] ) && $sale ) {
+			$plan_slug = (string) key( $sale ); // "paid" means any plan on sale: the cheapest.
 		}
-		if ( ! $plan || (int) $plan['woo_product_id'] <= 0 || ! function_exists( 'wc_get_checkout_url' ) ) {
+		$plan = isset( $sale[ $plan_slug ] ) ? $sale[ $plan_slug ]['plan'] : null;
+		if ( ! $plan ) {
 			return self::answer(
 				array(
 					'status'  => 'no_checkout',
@@ -425,7 +420,7 @@ class CLS_Claims {
 	}
 
 	/** Prints a small page on the store and stops. */
-	private static function page( $title, $body ) {
+	public static function page( $title, $body ) {
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'X-Frame-Options: DENY' );

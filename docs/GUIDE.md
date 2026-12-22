@@ -246,6 +246,7 @@ Set each plan's price here, on the license server, and the server keeps its WooC
 - **Left to WooCommerce:** sale prices, coupons, taxes and the currency. A product with variations can't take a plan price (each variation has its own); link the plan to a simple product, or leave the price empty.
 - **Empty price:** WooCommerce's own price is used, as before. Clearing a price hands the product back to WooCommerce.
 - A price that isn't a number (such as `six`) is not saved; the earlier price is kept and a notice says so.
+- **In the plugin** (1.4.7, SDK 1.2.5): the License box lists the plans on sale with name, price, sites and what each includes, cheapest first, and a **Buy** button for each. A plan is on sale once its WooCommerce product is **published**, in stock and can be bought; a draft is not shown, and no Buy button appears for it. The price is the one your shop shows, sale prices included, with the term in words ("$20.00 for 1 year", "$99.00 once"; a WooCommerce subscription says "every 1 year"). A change reaches sites with their next check, within about 12 hours.
 - **cielo-license.json** can set `price` on the product and on each plan.
 
 ## 5. Give out licenses
@@ -308,7 +309,16 @@ Use this for reviewers, agencies, support cases, refunds outside WooCommerce, an
 
 ### What customers see
 
-**My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active site, any end-of-support notice and the terms, with two buttons: **Free this site** (to move to a new site when the old one is gone) and **Email it to me**. Signed out, it shows a sign-in form and a password-reset link.
+**My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active site, any end-of-support notice and the terms, with two buttons: **Free this site** (to move to a new site when the old one is gone) and **Email it to me**. 
+
+Signed out, it offers two ways in (1.4.7). Both always work:
+
+- **Email me a sign-in link**: the customer types the license email and gets a link that works once, for 15 minutes. No password or account is needed; a license holder without an account gets one the first time. The page answers the same for every address, so it says nothing about who is a customer. Change the email's wording under Settings > Emails.
+- **Sign in with a password**, chosen from the paid order's email, or at any time with *Choose or change my password* on the page.
+
+Accounts that can edit your site (authors, shop managers, administrators) get no sign-in link and use their password. The filter `cls_signin_link_allowed` changes who may.
+
+Set the page's address under Settings > Store > *My licenses page* (https): it then travels to every site, and the License box of a paid license shows **Manage my subscription** (SDK 1.2.5).
 
 ## 6. Add licensing to your plugin
 

@@ -149,7 +149,7 @@ Rules:
 ## 6. The License box
 
 - **Must** show the SDK's License box to administrators: either the SDK's own License page (the default, with a **License** / **Add license** link on the Plugins screen) or `cielo_license( 'slug' )->render_box()` on the product's settings page with `license_page => false`. **Now**
-- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (trial and usage terms: SDK 1.2.5; price and *Manage my subscription* in the box: **Planned (phase E)**)
+- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (trial, usage terms, plans with prices and *Manage my subscription*: SDK 1.2.5)
 - **Must** show it only to users who can `manage_options`. **Now** (the SDK does this)
 
 ## 7. Behaviour in each state

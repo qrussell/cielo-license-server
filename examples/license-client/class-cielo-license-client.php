@@ -764,7 +764,20 @@ class Cielo_License_Client {
 			'ended'      => isset( $got['ended'] ) && in_array( $got['ended'], array( 'full', 'stop' ), true ) ? $got['ended'] : 'same',
 			'text'       => isset( $got['text'] ) && is_scalar( $got['text'] ) ? sanitize_textarea_field( (string) $got['text'] ) : '',
 			'closing'    => null,
+			'plans'      => array(),
+			'account'    => isset( $got['account'] ) && is_string( $got['account'] ) ? esc_url_raw( $got['account'], array( 'https' ) ) : '',
 		);
+		foreach ( isset( $got['plans'] ) && is_array( $got['plans'] ) ? array_slice( $got['plans'], 0, 10 ) : array() as $plan ) {
+			if ( isset( $plan['id'], $plan['name'], $plan['price'] ) && is_string( $plan['id'] ) && is_string( $plan['name'] ) && is_string( $plan['price'] ) && '' !== sanitize_key( $plan['id'] ) ) {
+				$terms['plans'][] = array(
+					'id'       => sanitize_key( $plan['id'] ),
+					'name'     => sanitize_text_field( $plan['name'] ),
+					'price'    => sanitize_text_field( $plan['price'] ),
+					'sites'    => isset( $plan['sites'] ) && is_numeric( $plan['sites'] ) ? max( 0, (int) $plan['sites'] ) : 0,
+					'includes' => array_values( array_filter( array_map( 'sanitize_key', array_filter( isset( $plan['includes'] ) ? (array) $plan['includes'] : array(), 'is_string' ) ) ) ),
+				);
+			}
+		}
 		if ( isset( $got['closing']['at'] ) && is_numeric( $got['closing']['at'] ) && (int) $got['closing']['at'] > 0 ) {
 			$terms['closing'] = array(
 				'at'    => (int) $got['closing']['at'],
@@ -873,7 +886,7 @@ class Cielo_License_Client {
 		}
 	}
 
-	/** @return array|null The product's terms from the store: features, free, trial_ends, ended, text, closing, ts. */
+	/** @return array|null The product's terms from the store: features, free, trial_ends, ended, text, closing, plans, account, ts. */
 	protected function terms() {
 		$kept = get_option( $this->args['option'] . '_terms' );
 		return is_array( $kept ) && isset( $kept['features'], $kept['free'], $kept['trial_ends'], $kept['ended'], $kept['text'], $kept['ts'] ) ? $kept : null;
@@ -883,6 +896,18 @@ class Cielo_License_Client {
 	public function usage_terms() {
 		$terms = $this->terms();
 		return $terms ? $terms['text'] : '';
+	}
+
+	/** The plans on sale, as the store last sent them: [ { id, name, price (words), sites (0 = no limit), includes } ]. */
+	public function plans() {
+		$terms = $this->terms();
+		return $terms && ! empty( $terms['plans'] ) && ! $this->closed() ? $terms['plans'] : array();
+	}
+
+	/** The store's page where a customer manages licenses and subscriptions, or ''. */
+	public function account_url() {
+		$terms = $this->terms();
+		return $terms && ! empty( $terms['account'] ) ? $terms['account'] : '';
 	}
 
 	/** When this site's free trial ends or ended (Unix time), or 0 when there is none. */
@@ -1453,7 +1478,7 @@ class Cielo_License_Client {
 	 * @param string $return_url Where the store's pages link back to (this settings page).
 	 * @return array|WP_Error The server's answer: status pending (+ email) or checkout (+ checkout_url).
 	 */
-	public function claim( $kind, $email, $return_url = '' ) {
+	public function claim( $kind, $email, $return_url = '', $plan = '' ) {
 		$email = strtolower( sanitize_email( (string) $email ) );
 		if ( 'free' === $kind && ! is_email( $email ) ) {
 			return new WP_Error( 'license_input', __( 'Enter the email address the license should go to.', 'cielo-license-client' ) );
@@ -1465,7 +1490,7 @@ class Cielo_License_Client {
 				'domain'     => $this->site(),
 				'plugin'     => $this->args['product'],
 				'version'    => $this->version(),
-				'plan'       => 'buy' === $kind ? $this->args['buy_plan'] : 'free',
+				'plan'       => 'buy' === $kind ? ( '' !== $plan ? $plan : $this->args['buy_plan'] ) : 'free',
 				'return_url' => $return_url,
 			)
 		);
@@ -2018,6 +2043,51 @@ class Cielo_License_Client {
 		}
 	}
 
+	/**
+	 * In the License box: the plans on sale with their prices, each with a Buy
+	 * button when $buy; and, for a paid license, the link to manage it.
+	 */
+	protected function render_plans( $buy ) {
+		$license = $this->get();
+		if ( '' !== $license['key'] && ! in_array( $license['plan'], array( '', 'free' ), true ) && '' !== $this->account_url() ) {
+			echo '<p><a href="' . esc_url( $this->account_url() ) . '" target="_blank" rel="noopener">' . esc_html__( 'Manage my subscription', 'cielo-license-client' ) . '</a></p>';
+		}
+		if ( ! $buy || ! $this->plans() ) {
+			return;
+		}
+		$id = $this->args['option'];
+		?>
+		<table class="widefat striped" style="max-width:720px;margin:1em 0">
+			<thead><tr>
+				<th scope="col"><?php esc_html_e( 'Plan', 'cielo-license-client' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Price', 'cielo-license-client' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Sites', 'cielo-license-client' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Includes', 'cielo-license-client' ); ?></th>
+				<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Buy', 'cielo-license-client' ); ?></span></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $this->plans() as $plan ) : ?>
+				<tr>
+					<td><strong><?php echo esc_html( $plan['name'] ); ?></strong></td>
+					<td><?php echo esc_html( $plan['price'] ); ?></td>
+					<td><?php echo esc_html( $plan['sites'] ? number_format_i18n( $plan['sites'] ) : __( 'No limit', 'cielo-license-client' ) ); ?></td>
+					<td><?php echo esc_html( implode( ', ', $plan['includes'] ) ); ?></td>
+					<td>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>">
+							<input type="hidden" name="plan" value="<?php echo esc_attr( $plan['id'] ); ?>">
+							<?php wp_nonce_field( $id, $id . '_nonce', true ); ?>
+							<button class="button" name="do" value="buy" aria-label="<?php /* translators: %s: plan name */ echo esc_attr( sprintf( __( 'Buy %s', 'cielo-license-client' ), $plan['name'] ) ); ?>"><?php esc_html_e( 'Buy', 'cielo-license-client' ); ?></button>
+						</form>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'Buy opens the store\'s checkout, where you see the final price with any tax. The license turns on here by itself once it is paid.', 'cielo-license-client' ); ?></p>
+		<?php
+	}
+
 	/** The License box: put it on your settings page. Administrators only. */
 	public function render_box() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -2079,6 +2149,7 @@ class Cielo_License_Client {
 			<?php elseif ( '' !== $this->args['premium_off'] && ! $this->features_unlocked() ) : ?>
 				<p><strong><?php esc_html_e( 'Premium features are off on this site:', 'cielo-license-client' ); ?></strong> <?php echo esc_html( $this->args['premium_off'] ); ?></p>
 			<?php endif; ?>
+			<?php $this->render_plans( ! $active && ! $claim && $offers['buy'] ); ?>
 			<?php if ( '' !== $this->usage_terms() ) : ?>
 				<p class="description"><?php echo nl2br( esc_html( $this->usage_terms() ) ); ?></p>
 			<?php endif; ?>
@@ -2141,13 +2212,14 @@ class Cielo_License_Client {
 						<?php if ( $offers['free'] ) : ?>
 							<p><label><?php esc_html_e( 'Email for the license', 'cielo-license-client' ); ?><br><input type="email" name="claim_email" class="regular-text" value="<?php echo esc_attr( '' !== $license['email'] ? $license['email'] : get_option( 'admin_email' ) ); ?>"></label></p>
 						<?php endif; ?>
+						<?php if ( $offers['free'] || ! $this->plans() ) : ?>
 						<p>
 							<?php if ( $offers['free'] ) : ?>
 								<button class="button button-primary" name="do" value="get_free"><?php esc_html_e( 'Get license', 'cielo-license-client' ); ?></button>
 							<?php endif; ?>
-							<?php if ( $offers['buy'] ) : ?>
+							<?php if ( $offers['buy'] && ! $this->plans() ) : ?>
 								<button class="button<?php echo $offers['free'] ? '' : ' button-primary'; ?>" name="do" value="buy"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></button>
-							<?php elseif ( '' !== $offers['buy_url'] ) : ?>
+							<?php elseif ( '' !== $offers['buy_url'] && ! $offers['buy'] ) : ?>
 								<a class="button" href="<?php echo esc_url( $offers['buy_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></a>
 							<?php endif; ?>
 						</p>
@@ -2157,6 +2229,7 @@ class Cielo_License_Client {
 							echo esc_html( sprintf( __( 'Sends the email and this site\'s address (%s) to the license server. You get an email with a link to confirm; nothing else to copy or paste.', 'cielo-license-client' ), $this->site() ) );
 							?>
 						</p>
+						<?php endif; ?>
 						<details style="margin:1em 0"><summary><?php esc_html_e( 'Already have a key?', 'cielo-license-client' ); ?></summary>
 					<?php elseif ( '' !== $offers['buy_url'] ) : ?>
 						<p><a class="button" href="<?php echo esc_url( $offers['buy_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Buy a license', 'cielo-license-client' ); ?></a></p>
@@ -2217,8 +2290,9 @@ class Cielo_License_Client {
 		} elseif ( 'get_free' === $do || 'buy' === $do ) {
 			$result = $this->claim(
 				'buy' === $do ? 'buy' : 'free',
-				isset( $_POST['claim_email'] ) ? sanitize_email( wp_unslash( $_POST['claim_email'] ) ) : get_option( 'admin_email' ),
-				remove_query_arg( $id . '_msg', $back )
+				isset( $_POST['claim_email'] ) ? sanitize_email( wp_unslash( $_POST['claim_email'] ) ) : ( isset( $_POST['plan'] ) ? '' : get_option( 'admin_email' ) ), // The checkout asks for the email.
+				remove_query_arg( $id . '_msg', $back ),
+				isset( $_POST['plan'] ) ? sanitize_key( wp_unslash( $_POST['plan'] ) ) : ''
 			);
 			if ( ! is_wp_error( $result ) && 'checkout' === $result['status'] ) {
 				// The store's checkout, on another site: the address came from the license server.

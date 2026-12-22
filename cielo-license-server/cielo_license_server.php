@@ -53,6 +53,7 @@ require_once __DIR__ . '/includes/class-store.php';
 require_once __DIR__ . '/includes/class-product-terms.php';
 require_once __DIR__ . '/includes/class-closing.php';
 require_once __DIR__ . '/includes/class-sites.php';
+require_once __DIR__ . '/includes/class-signin.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -82,6 +83,7 @@ CLS_Store::init();
 CLS_Product_Terms::init();
 CLS_Closing::init();
 CLS_Sites::init();
+CLS_Signin::init();
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
 	CLS_CLI::register();

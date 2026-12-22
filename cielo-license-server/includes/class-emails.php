@@ -43,6 +43,10 @@ class CLS_Emails {
 				'label'        => __( 'Confirm a free license (Get license button)', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'site', 'link', 'terms' ),
 			),
+			'signin'      => array(
+				'label'        => __( 'Sign-in link for My licenses', 'cielo-license-server' ),
+				'placeholders' => array( 'store', 'link' ),
+			),
 			'end_notice'  => array(
 				'label'        => __( 'End of updates notice', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'key', 'account_url', 'end_text', 'terms' ),
