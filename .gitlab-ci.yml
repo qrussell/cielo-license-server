@@ -70,6 +70,7 @@ test:
   before_script:
     - apt-get update -qq && apt-get install -y -qq git unzip curl python3 python3-requests python3-cryptography > /dev/null
     - curl -sSfL -o /tmp/woocommerce.zip "https://github.com/woocommerce/woocommerce/releases/download/${WC_VERSION}/woocommerce.zip"
+    - curl -sSfL -o /tmp/wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
   script:
     - WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
     - python3 tests/api_test.py
@@ -91,6 +92,7 @@ test:
     - python3 tests/look_test.py
     - python3 tests/admin_api_test.py
     - python3 tests/webhooks_test.py
+    - WP_CLI=/tmp/wp-cli.phar python3 tests/cli_test.py
     # Last: its final part deletes the plugin's data, as Plugins > Delete would.
     - python3 tests/health_test.py
   after_script:

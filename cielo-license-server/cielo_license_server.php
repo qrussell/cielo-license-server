@@ -72,6 +72,10 @@ CLS_Emails::init();
 CLS_Health::init();
 CLS_Admin_API::init();
 CLS_Webhooks::init();
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once __DIR__ . '/includes/class-cli.php';
+	CLS_CLI::register();
+}
 CLS_Prices::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and

@@ -510,6 +510,14 @@ Licenses > Setup > **Download a backup of all licenses** saves every license (al
 
 Licenses > **Audit log** lists what administrators did and who did it, newest first, for a year: licenses made by hand, edits (each changed field, before and after, such as a status or freed sites), keys emailed, trash and delete, restores from a backup, and store actions such as downloading the key or licenses backup, changing the signing key and saving settings. Each license screen shows its own entries under **Changes by administrators**. Sign-ups, orders and plugin activations are not admin changes; they are in the license's history. No IP addresses are kept. The privacy tools include the entries about a person's licenses, and erasing removes what changed but keeps who did what and when.
 
+### Scripts and other systems
+
+Three ways to work with licenses from outside the admin screens (1.4.4). Each change is in the audit log.
+
+- **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, and `check-setup` (the Setup steps and Site Health tests). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
+- **Management API**, from other machines: the same actions over REST under `cielo-licenses/v1/admin/`, for an administrator signed in with an application password (Users > Profile > Application Passwords). See docs/API.md.
+- **Webhooks**, to tell other systems: Licenses > Settings > Webhooks sends a signed message to an address when a license is made, changed, revoked or given a new key, or a site is activated or freed. Copy each address's secret into the receiving system to check the `X-Cielo-Signature` header. *Send a test* checks the address; Deliveries shows what was sent and retried.
+
 ## 9. Test before you ship
 
 - **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.
