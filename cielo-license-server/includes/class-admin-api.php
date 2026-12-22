@@ -149,7 +149,7 @@ class CLS_Admin_API {
 			'fields'           => 'ids',
 			'orderby'          => 'ID',
 			'order'            => 'DESC',
-			'suppress_filters' => true,
+			'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- License lookups must not be changed by other plugins' query filters (or the license list's own search).
 		);
 		$meta  = array();
 		$terms = array(

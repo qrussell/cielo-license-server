@@ -72,8 +72,8 @@ class CLS_Setup {
 			(bool) $products,
 			__( 'Add your plugins', 'cielo-license-server' ),
 			sprintf(
-				/* translators: %s: link to Settings */
-				__( 'One row per plugin under <a href="%s">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %s.', 'cielo-license-server' ),
+				/* translators: 1: link to Settings, 2: list of product ids */
+				__( 'One row per plugin under <a href="%1$s">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %2$s.', 'cielo-license-server' ),
 				esc_url( $settings ),
 				$products ? esc_html( implode( ', ', array_keys( $products ) ) ) : esc_html__( 'none', 'cielo-license-server' )
 			),

@@ -16,6 +16,9 @@
 - **Bulk actions** on the license list: revoke, turn back on, extend by a term, change plan, and email the key. A confirm screen lists the licenses first; every license changed is in the audit log (up to 500 at a time).
 - **Issue a new key** (license screen) for a key that leaked or was shared: the license keeps its sites, plan and dates; the old key stops working at once and, for 30 days (`CLS_REPLACED_DAYS`), answers `replaced` without naming the new key. Logged in the audit log. The drop-in client and SDK 1.2.1 tell the admin to enter the new key; older copies show "key not found".
 
+### Fixes
+- **Plugin Check clean-up**: the sign-up page picker's "None" text is escaped, the customer page colors are escaped, and a Setup text has ordered placeholders. `bin/plugin-check.sh` no longer counts the two WordPress.org-only rules (no readme.txt, own updater), since this plugin is not hosted there.
+
 ## 1.4.3 (2026-12-22)
 
 Safer updates and store upkeep: pinned and signed release zips, a two-step signing key change, restore from a backup, versioned license terms and an audit log of admin changes.

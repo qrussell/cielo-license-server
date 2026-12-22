@@ -630,7 +630,7 @@ class CLS_Admin {
 					'posts_per_page'   => 500,
 					'fields'           => 'ids',
 					'no_found_rows'    => true,
-					'suppress_filters' => true,
+					'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- License lookups must not be changed by other plugins' query filters (or the license list's own search).
 					'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- An admin search.
 						array(
 							'key'     => $key,
@@ -654,7 +654,7 @@ class CLS_Admin {
 					'posts_per_page'   => 500,
 					'fields'           => 'ids',
 					'no_found_rows'    => true,
-					'suppress_filters' => true,
+					'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- License lookups must not be changed by other plugins' query filters (or the license list's own search).
 					's'                => $search,
 				)
 			)
@@ -886,7 +886,7 @@ class CLS_Admin {
 								'name'              => 'signup_page',
 								'id'                => 'cls-signup-page',
 								'selected'          => (int) get_option( 'cls_signup_page', 0 ),
-								'show_option_none'  => __( 'None (one page per product)', 'cielo-license-server' ),
+								'show_option_none'  => esc_html__( 'None (one page per product)', 'cielo-license-server' ),
 								'option_none_value' => '0',
 							)
 						);

@@ -420,7 +420,7 @@ class CLS_Claims {
 		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" );
 		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $title ) . '</title>'
 			. '<style>'
-			. ':root{' . CLS_Theme::css_vars() . '}'
+			. ':root{' . esc_html( CLS_Theme::css_vars() ) . '}'
 			. 'body{font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:3rem 1rem;color:#15211f;background:radial-gradient(80% 60% at 100% 0%,color-mix(in srgb,var(--cls-brass) 22%,#fff) 0%,transparent 60%),radial-gradient(70% 60% at 0% 100%,color-mix(in srgb,var(--cls-brand) 16%,#fff) 0%,transparent 60%),#f4f7f6;min-height:100vh;box-sizing:border-box}'
 			. '.card{max-width:34rem;margin:0 auto;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(15,40,35,.06),0 18px 40px -20px rgba(15,40,35,.35)}'
 			. '.top{padding:1.75rem 2rem;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(var(--cls-brass-rgb),.5) 0%,rgba(var(--cls-brass-rgb),0) 45%),radial-gradient(90% 120% at 0% 100%,rgba(var(--cls-brand-rgb),.7) 0%,rgba(var(--cls-brand-rgb),0) 55%),linear-gradient(135deg,var(--cls-brand-deep),var(--cls-brand-mid))}'

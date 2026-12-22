@@ -69,7 +69,7 @@ class CLS_Customer {
 				'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ),
 				'posts_per_page'   => 200,
 				'fields'           => 'ids',
-				'suppress_filters' => true,
+				'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- License lookups must not be changed by other plugins' query filters (or the license list's own search).
 				'meta_key'         => '_license_email', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One support lookup.
 				'meta_value'       => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- One support lookup.
 			)
@@ -84,7 +84,7 @@ class CLS_Customer {
 						'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ),
 						'posts_per_page'   => 200,
 						'fields'           => 'ids',
-						'suppress_filters' => true,
+						'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- License lookups must not be changed by other plugins' query filters (or the license list's own search).
 						'author'           => (int) $user->ID,
 					)
 				)
