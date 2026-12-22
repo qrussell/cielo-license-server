@@ -865,6 +865,14 @@ function cls_create_license( $args ) {
 		update_post_meta( $id, '_license_expires', $args['expires'] );
 	}
 	cls_terms_accept( $id );
+	/**
+	 * Fires when a license has been made (by hand, an order, a claim, the
+	 * sign-up form or the management API).
+	 *
+	 * @param int   $id   The license.
+	 * @param array $args What it was made with.
+	 */
+	do_action( 'cls_license_created', (int) $id, $args );
 	return (int) $id;
 }
 
@@ -1301,6 +1309,7 @@ KEY seen (seen)
 ) {$charset};"
 	);
 	dbDelta( CLS_Audit::schema( $charset ) );
+	dbDelta( CLS_Webhooks::schema( $charset ) );
 }
 
 /**
@@ -1664,7 +1673,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 6 );
+define( 'CLS_DATA_VERSION', 7 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1714,6 +1723,9 @@ function cls_upgrade() {
 	}
 	if ( $from < 6 ) {
 		cls_create_tables(); // 1.4.3: audit log.
+	}
+	if ( $from < 7 ) {
+		cls_create_tables(); // 1.4.4: webhook deliveries.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

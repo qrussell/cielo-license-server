@@ -90,6 +90,7 @@ test:
     - python3 tests/emails_test.py
     - python3 tests/look_test.py
     - python3 tests/admin_api_test.py
+    - python3 tests/webhooks_test.py
     # Last: its final part deletes the plugin's data, as Plugins > Delete would.
     - python3 tests/health_test.py
   after_script:

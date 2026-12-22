@@ -45,6 +45,8 @@ class CLS_Audit {
 			'cls_test_email'         => __( 'Test email sent', 'cielo-license-server' ),
 			'cls_import_product'     => __( 'Product set up from GitHub', 'cielo-license-server' ),
 			'cls_integrate_download' => __( 'Integrate file downloaded', 'cielo-license-server' ),
+			'cls_webhooks'           => __( 'Webhooks saved', 'cielo-license-server' ),
+			'cls_webhook_test'       => __( 'Webhook test sent', 'cielo-license-server' ),
 		);
 	}
 
@@ -197,6 +199,17 @@ KEY license_id (license_id)
 		}
 		if ( $changes || 'edit' !== $action ) {
 			self::log( $action, $id, $changes );
+		}
+		if ( $changes && 'create' !== $action ) {
+			/**
+			 * Fires after an administrator, a bulk action or the management API
+			 * changed a license.
+			 *
+			 * @param int    $id      The license.
+			 * @param array  $changes field => [ before, after ] (fields of CLS_Audit::snapshot()).
+			 * @param string $action  edit, bulk, or what the caller logged.
+			 */
+			do_action( 'cls_license_changed', (int) $id, $changes, $action );
 		}
 	}
 

@@ -47,6 +47,7 @@ require_once __DIR__ . '/includes/class-csv.php';
 require_once __DIR__ . '/includes/class-emails.php';
 require_once __DIR__ . '/includes/class-health.php';
 require_once __DIR__ . '/includes/class-admin-api.php';
+require_once __DIR__ . '/includes/class-webhooks.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -70,6 +71,7 @@ CLS_Csv::init();
 CLS_Emails::init();
 CLS_Health::init();
 CLS_Admin_API::init();
+CLS_Webhooks::init();
 CLS_Prices::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and

@@ -30,7 +30,8 @@ def save(lid, fields):
 
 # ---- The table ----
 php("global $wpdb; $wpdb->query('DROP TABLE IF EXISTS ' . CLS_Audit::table()); update_option('cls_data_version', 5); cls_upgrade();")
-check('updating adds the audit table (data version 6)', php("global $wpdb; echo $wpdb->get_var(\"SHOW TABLES LIKE '\" . CLS_Audit::table() . \"'\") ? get_option('cls_data_version') : 'none';") == '6', '')
+v = php("global $wpdb; echo $wpdb->get_var(\"SHOW TABLES LIKE '\" . CLS_Audit::table() . \"'\") ? get_option('cls_data_version') : 'none';")
+check('updating adds the audit table (data version 6 or later)', v.isdigit() and int(v) >= 6, v)
 
 # ---- License changes ----
 lid = int(php("$id = cls_create_license(array('plugin' => 'notebook', 'email' => 'audit-owner@example.com', 'max_domains' => 2)); update_post_meta($id, '_license_domains', array('one.example.com', 'two.example.com')); echo $id;"))
