@@ -8,9 +8,10 @@
  * HMAC-SHA256 over "<timestamp>.<body>" in the header
  * X-Cielo-Signature: t=<timestamp>,v1=<hex>, like the payment providers do, so
  * the receiver can check it came from this store and is fresh. Deliveries go out
- * in the background (WP-Cron) and are retried after 1 minute, 5 minutes, 30
- * minutes, 2 hours and 12 hours. The delivery log (table cls_webhooks) keeps the
- * last result of each for CLS_WEBHOOK_LOG_DAYS days.
+ * in the background (Action Scheduler when WooCommerce is there, WP-Cron
+ * otherwise) and are retried after 1 minute, 5 minutes, 30 minutes, 2 hours and
+ * 12 hours. The delivery log (table cls_webhooks) keeps the last result of each
+ * for CLS_WEBHOOK_LOG_DAYS days.
  *
  * License keys are left out of deliveries unless the address is set to include
  * them. Only https addresses on the public internet are called (http and local
@@ -41,6 +42,8 @@ class CLS_Webhooks {
 		add_action( 'cls_key_replaced', array( __CLASS__, 'on_key_replaced' ) );
 		add_action( 'cls_license_activated', array( __CLASS__, 'on_activated' ), 10, 2 );
 		add_action( 'cls_license_deactivated', array( __CLASS__, 'on_deactivated' ), 10, 2 );
+		add_action( 'cls_license_ended', array( __CLASS__, 'on_ended' ) );
+		add_action( 'cls_license_refunded', array( __CLASS__, 'on_refunded' ), 10, 2 );
 		add_action( 'shutdown', array( __CLASS__, 'flush' ), 1 );
 		add_action( 'cls_webhooks_send', array( __CLASS__, 'process' ) );
 		add_action( 'cls_webhooks_purge', array( __CLASS__, 'purge' ) );
@@ -56,6 +59,8 @@ class CLS_Webhooks {
 			'license.updated'      => __( 'License changed (dates, plan, sites allowed, status, owner)', 'cielo-license-server' ),
 			'license.revoked'      => __( 'License revoked', 'cielo-license-server' ),
 			'license.key_replaced' => __( 'New key issued', 'cielo-license-server' ),
+			'license.ended'        => __( 'License ended (end date passed)', 'cielo-license-server' ),
+			'license.refunded'     => __( 'Order refunded or cancelled', 'cielo-license-server' ),
 			'site.activated'       => __( 'Site activated', 'cielo-license-server' ),
 			'site.deactivated'     => __( 'Site freed', 'cielo-license-server' ),
 		);
@@ -131,6 +136,14 @@ KEY created (created)
 		self::raise( 'license.key_replaced', $id );
 	}
 
+	public static function on_ended( $id ) {
+		self::raise( 'license.ended', $id );
+	}
+
+	public static function on_refunded( $id, $order ) {
+		self::raise( 'license.refunded', $id, array( 'order' => is_object( $order ) && method_exists( $order, 'get_order_number' ) ? (string) $order->get_order_number() : '' ) );
+	}
+
 	public static function on_activated( $license, $domain ) {
 		self::raise( 'site.activated', $license['id'], array( 'site' => $domain ) );
 	}
@@ -187,8 +200,30 @@ KEY created (created)
 			}
 		}
 		self::$pending = array();
+		self::schedule_send( time() );
+	}
+
+	/** Whether a send is scheduled (Action Scheduler or WP-Cron). */
+	public static function scheduled() {
+		if ( function_exists( 'as_has_scheduled_action' ) && did_action( 'action_scheduler_init' ) && as_has_scheduled_action( 'cls_webhooks_send', array(), 'cielo-license-server' ) ) {
+			return true;
+		}
+		return (bool) wp_next_scheduled( 'cls_webhooks_send' );
+	}
+
+	/**
+	 * Runs process() at a time: with WooCommerce's Action Scheduler when it is
+	 * there (more reliable on busy stores), otherwise with WP-Cron.
+	 */
+	public static function schedule_send( $at ) {
+		if ( function_exists( 'as_schedule_single_action' ) && function_exists( 'as_has_scheduled_action' ) && did_action( 'action_scheduler_init' ) ) {
+			if ( ! as_has_scheduled_action( 'cls_webhooks_send', array(), 'cielo-license-server' ) ) {
+				as_schedule_single_action( $at, 'cls_webhooks_send', array(), 'cielo-license-server' );
+			}
+			return;
+		}
 		if ( ! wp_next_scheduled( 'cls_webhooks_send' ) ) {
-			wp_schedule_single_event( time(), 'cls_webhooks_send' );
+			wp_schedule_single_event( $at, 'cls_webhooks_send' );
 		}
 	}
 
@@ -236,8 +271,8 @@ KEY created (created)
 			self::deliver( $row, isset( $hooks[ $row->hook ] ) ? $hooks[ $row->hook ] : null );
 		}
 		$next = $wpdb->get_var( "SELECT MIN(next_at) FROM {$table} WHERE status = 'pending'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-		if ( $next && ! wp_next_scheduled( 'cls_webhooks_send' ) ) {
-			wp_schedule_single_event( max( time(), (int) $next ), 'cls_webhooks_send' );
+		if ( $next ) {
+			self::schedule_send( max( time(), (int) $next ) );
 		}
 		return count( (array) $rows );
 	}

@@ -19,7 +19,7 @@ if ( ! get_option( 'cls_remove_data', false ) ) {
 
 global $wpdb;
 
-foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge' ) as $cls_hook ) {
+foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends' ) as $cls_hook ) {
 	wp_clear_scheduled_hook( $cls_hook );
 }
 

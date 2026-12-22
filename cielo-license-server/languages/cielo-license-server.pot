@@ -2547,6 +2547,9 @@ msgstr ""
 msgid "New key issued"
 msgstr ""
 
+msgid "License ended (end date passed)"
+msgstr ""
+
 msgid "Site activated"
 msgstr ""
 

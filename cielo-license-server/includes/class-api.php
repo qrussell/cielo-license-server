@@ -92,6 +92,21 @@ class CLS_API {
 			if ( $offers ) {
 				$data = array_merge( $data, $offers );
 			}
+			/**
+			 * Filters a License API answer just before it is signed, so what is
+			 * added is covered by the signature (only the fields CLS_Signing
+			 * signs are; others travel unsigned). The status can't be changed here.
+			 *
+			 * @param array  $data   The answer.
+			 * @param string $action The call: activate, deactivate, verify, update, ...
+			 * @param string $site   The calling site's domain.
+			 * @param string $plugin The product.
+			 */
+			$status = isset( $data['status'] ) ? $data['status'] : null;
+			$data   = (array) apply_filters( 'cls_answer', $data, self::$call['action'], self::$call['site'], self::$call['plugin'] );
+			if ( null !== $status ) {
+				$data['status'] = $status;
+			}
 			$data = CLS_Signing::sign( $data, self::$call['action'], self::$call['site'], self::$call['plugin'] );
 		}
 		return new WP_REST_Response( $data, $code );

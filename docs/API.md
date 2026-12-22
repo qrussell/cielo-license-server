@@ -185,6 +185,32 @@ Each delivery is a `POST` with a JSON body `{ id, event, created, store, data }`
 
 Events raised in one request are queued when it ends, with the license as it is then, and sent by WP-Cron. An answer other than 2xx is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then given up. Redirects are not followed. Only public `https` addresses are called (`http` and local addresses also on sites whose environment type is `local` or `development`). The delivery log (table `{prefix}cls_webhooks`) keeps deliveries for 30 days (`CLS_WEBHOOK_LOG_DAYS`). Filter `cls_webhook_payload` changes a body; action `cls_webhook_delivered` fires after each attempt.
 
+## Hooks
+
+For code on the store's own site (a small plugin or mu-plugin). Arguments in brackets.
+
+| Hook | Kind | When, and what it can do |
+|---|---|---|
+| `cls_answer` (data, action, site, plugin) | filter | A License API answer just before it is signed (1.4.4). Add fields; only fields that `CLS_Signing` signs are covered by the signature, others travel unsigned. The status cannot be changed here. |
+| `cls_create_license_args` (args) | filter | What a new license is made with: plugin, email, kind, plan, expires, max_domains, owner, title (1.4.4). |
+| `cls_license_created` (id, args) | action | A license was made, by hand, order, claim, sign-up form, CLI or management API (1.4.4). |
+| `cls_expiry_date` (date, rule, from) | filter | The end date a rule such as `+1 year` gives, for new licenses, renewals, sign-ups and orders; `''` is lifetime (1.4.4). |
+| `cls_license_ended` (id, expires) | action | Once per end date, the day after a license's end date passed (daily task `cls_license_ends`; revoked licenses and ends older than 7 days are skipped) (1.4.4). |
+| `cls_license_changed` (id, changes, by) | action | An administrator, a bulk action, the CLI or the management API changed a license; `changes` is field => [before, after] (1.4.4). |
+| `cls_license_refunded` (id, order) | action | A full refund or cancellation took the license back (1.4.4). |
+| `cls_key_replaced` (id, old key) | action | A new key was issued. |
+| `cls_license_activated`, `cls_license_deactivated` (license, domain) | action | A site was activated or freed. |
+| `cls_order_licenses` (order, product, ids) | action | WooCommerce order licenses were made or renewed. |
+| `cls_licenses_restored` (ids, backup) | action | Licenses were restored from a backup. |
+| `cls_terms_changed` (version) | action | A new license terms version was saved. |
+| `cls_webhook_payload` (payload, event, id) | filter | A webhook body before it is queued (1.4.4). |
+| `cls_webhook_delivered` (delivery, ok, status) | action | After each webhook delivery attempt (1.4.4). |
+| `cls_products`, `cls_plans` | filter | Add or change products and plans in code. |
+| `cls_product_offers` | filter | The offers sent with `signature2`. |
+| `cls_download_url` (zip, license, product) | filter | Where a licensed download is sent; serve private zips yourself. |
+| `cls_license_capability` | filter | The capability that may manage licenses (default `manage_options`). |
+| `cls_rate_limits`, `cls_allow_list`, `cls_is_dev_domain`, `cls_cloudflare_ranges`, `cls_help_url` | filter | Limits, full-access sites, local and test domains, trusted proxy ranges, help links. |
+
 ## Rules for client plugins
 
 1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
