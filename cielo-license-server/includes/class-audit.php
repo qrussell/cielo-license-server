@@ -52,6 +52,7 @@ class CLS_Audit {
 		return array(
 			'create'  => __( 'Made by hand', 'cielo-license-server' ),
 			'edit'    => __( 'Edited', 'cielo-license-server' ),
+			'bulk'    => __( 'Changed in bulk', 'cielo-license-server' ),
 			'send'    => __( 'Key emailed to the owner', 'cielo-license-server' ),
 			'new_key' => __( 'New key issued (the old one was replaced)', 'cielo-license-server' ),
 			'trash'   => __( 'Moved to the trash', 'cielo-license-server' ),
