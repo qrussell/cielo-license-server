@@ -1581,6 +1581,72 @@ msgstr ""
 msgid "Your %1$s license from %2$s: updates end soon"
 msgstr ""
 
+msgid "This file is not a licenses backup from Cielo License Server."
+msgstr ""
+
+msgid "This backup was made by a newer version of Cielo License Server. Update this site first."
+msgstr ""
+
+msgid "This backup has been changed or cut short since it was made (its checksum does not match), so nothing was restored."
+msgstr ""
+
+msgid "Restore licenses"
+msgstr ""
+
+#. translators: 1: licenses added, 2: licenses left out
+#, php-format
+msgid "Restored %1$d licenses. %2$d were left out (already here, different here, or unreadable)."
+msgstr ""
+
+msgid "Adds licenses from a licenses backup (the JSON file above) to this site, for example after a site was rebuilt or when moving the store. You see what would happen before anything changes. Licenses whose key is already here are never changed."
+msgstr ""
+
+msgid "Check the backup"
+msgstr ""
+
+msgid "New: will be added"
+msgstr ""
+
+msgid "Already here, the same: left as they are"
+msgstr ""
+
+msgid "Already here, but different here: left as they are (check them by hand)"
+msgstr ""
+
+msgid "Unreadable (no key, or a key twice in the file): left out"
+msgstr ""
+
+#. translators: 1: site address, 2: date, 3: version
+#, php-format
+msgid "Backup of %1$s, made %2$s by version %3$s."
+msgstr ""
+
+msgid "It is from before 1.4.3 and has no checksum, so it can't be shown to be complete."
+msgstr ""
+
+#. translators: %s: key id
+#, php-format
+msgid "It was made on a server with another signing key (%s): restore that key too (wp-config.php), or client plugins will not trust this server's answers."
+msgstr ""
+
+#. translators: %s: license keys
+#, php-format
+msgid "Different here: %s"
+msgstr ""
+
+msgid "Settings in the backup (products, plans, texts) are not restored; set them under Licenses > Settings."
+msgstr ""
+
+#. translators: %d: number of licenses
+#, php-format
+msgid "Restore %d license"
+msgid_plural "Restore %d licenses"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Cancel"
+msgstr ""
+
 msgid "Cielo License Server needs a license on this site to make new licenses (sign-ups, Get license, WooCommerce orders, Add license). Licenses it already made keep working."
 msgstr ""
 
@@ -1743,6 +1809,15 @@ msgid "The prepared next key is forgotten."
 msgstr ""
 
 msgid "The copy of the signing key in the database is removed. The key now lives only in wp-config.php and your key backup."
+msgstr ""
+
+msgid "No backup file arrived, or it was too large. Choose the JSON file from \"Download a backup of all licenses\"."
+msgstr ""
+
+msgid "Backup checked. Nothing has changed yet: see below what a restore would do."
+msgstr ""
+
+msgid "Restore cancelled. Nothing changed."
 msgstr ""
 
 msgid "The database copy was kept: tick the box, and make sure CLS_SIGNING_SECRET in wp-config.php holds the same key."

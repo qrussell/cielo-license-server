@@ -80,6 +80,7 @@ test:
     - python3 tests/extras_test.py
     - python3 tests/allow_test.py
     - python3 tests/security_test.py
+    - python3 tests/restore_test.py
     - python3 tests/look_test.py
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true

@@ -272,6 +272,9 @@ class CLS_Setup {
 			'key_back'      => array( 'success', __( 'Answers are signed with the previous key again. The newer key is kept as the next key.', 'cielo-license-server' ) ),
 			'key_discarded' => array( 'success', __( 'The prepared next key is forgotten.', 'cielo-license-server' ) ),
 			'key_dropped' => array( 'success', __( 'The copy of the signing key in the database is removed. The key now lives only in wp-config.php and your key backup.', 'cielo-license-server' ) ),
+			'restore_no_file'   => array( 'error', __( 'No backup file arrived, or it was too large. Choose the JSON file from "Download a backup of all licenses".', 'cielo-license-server' ) ),
+			'restore_checked'   => array( 'info', __( 'Backup checked. Nothing has changed yet: see below what a restore would do.', 'cielo-license-server' ) ),
+			'restore_cancelled' => array( 'info', __( 'Restore cancelled. Nothing changed.', 'cielo-license-server' ) ),
 			'key_not_dropped' => array( 'error', __( 'The database copy was kept: tick the box, and make sure CLS_SIGNING_SECRET in wp-config.php holds the same key.', 'cielo-license-server' ) ),
 		);
 		$public = CLS_Signing::public_key();
@@ -363,6 +366,7 @@ class CLS_Setup {
 			?>
 			</p>
 			<?php self::rotation_section(); ?>
+			<?php CLS_Restore::section(); ?>
 		</div>
 		<?php
 	}
@@ -517,46 +521,7 @@ class CLS_Setup {
 	/** Downloads every license (with meta) and this plugin's settings as JSON, without the signing key. */
 	public static function backup_licenses() {
 		self::guard( 'cls_backup_licenses' );
-		$ids      = get_posts(
-			array(
-				'post_type'      => 'cielo_license',
-				'post_status'    => 'any',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-			)
-		);
-		$licenses = array();
-		foreach ( $ids as $id ) {
-			$meta = array();
-			foreach ( get_post_meta( $id ) as $key => $values ) {
-				if ( 0 === strpos( $key, '_license_' ) || 0 === strpos( $key, '_cls_' ) ) {
-					$meta[ $key ] = maybe_unserialize( $values[0] );
-				}
-			}
-			$licenses[] = array(
-				'id'      => (int) $id,
-				'title'   => get_the_title( $id ),
-				'status'  => get_post_status( $id ),
-				'date'    => get_post_field( 'post_date_gmt', $id ),
-				'owner'   => (int) get_post_field( 'post_author', $id ),
-				'meta'    => $meta,
-			);
-		}
-		$settings = array();
-		foreach ( array( 'cls_products', 'cls_plans', 'cls_store_name', 'cls_account_url', 'cls_terms_text', 'cls_news_text', 'cls_look', 'cls_legacy_product', 'cls_ip_header', 'cls_trusted_proxies', 'cls_api_url', 'cls_data_version' ) as $option ) {
-			$settings[ $option ] = get_option( $option );
-		}
-		$data = array(
-			'plugin'   => 'cielo-license-server',
-			'version'  => CLS_VERSION,
-			'site'     => home_url( '/' ),
-			'made'     => gmdate( 'c' ),
-			'key_id'   => CLS_Signing::key_id(),
-			'settings' => $settings,
-			'licenses' => $licenses,
-		);
+		$data = CLS_Restore::export();
 		nocache_headers();
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="cielo-licenses-' . gmdate( 'Y-m-d' ) . '.json"' );
