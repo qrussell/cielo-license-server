@@ -599,44 +599,7 @@ class CLS_Admin {
 		$search = trim( (string) $query->get( 's' ) );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		if ( '' !== $search ) {
-			$term   = strtolower( $search );
-			$by     = function ( $key ) use ( $search, $term ) {
-				return get_posts(
-					array(
-						'post_type'        => 'cielo_license',
-						'post_status'      => 'any',
-						'posts_per_page'   => 500,
-						'fields'           => 'ids',
-						'no_found_rows'    => true,
-						'suppress_filters' => true,
-						'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- An admin search.
-							array(
-								'key'     => $key,
-								'value'   => '_license_email' === $key || '_license_domains' === $key ? $term : $search,
-								'compare' => 'LIKE',
-							),
-						),
-					)
-				);
-			};
-			$ids = array();
-			foreach ( array( '_license_key', '_license_old_keys', '_license_email', '_license_domains', '_license_staging' ) as $key ) {
-				$ids = array_merge( $ids, $by( $key ) );
-			}
-			$ids = array_merge(
-				$ids,
-				get_posts(
-					array(
-						'post_type'        => 'cielo_license',
-						'post_status'      => 'any',
-						'posts_per_page'   => 500,
-						'fields'           => 'ids',
-						'no_found_rows'    => true,
-						'suppress_filters' => true,
-						's'                => $search,
-					)
-				)
-			);
+			$ids = self::search_ids( $search );
 			// The matches are found above; the search term stays for the search box.
 			$query->set( 'post__in', $ids ? array_values( array_unique( array_map( 'intval', $ids ) ) ) : array( 0 ) );
 			$query->set( 'cls_search', 1 );
@@ -644,6 +607,59 @@ class CLS_Admin {
 		if ( $meta ) {
 			$query->set( 'meta_query', array_merge( array( 'relation' => 'AND' ), $meta ) );
 		}
+	}
+
+	/**
+	 * License ids matching a search: key (also a replaced one), owner email, a site
+	 * or staging copy, or the title. At most 500 per field.
+	 *
+	 * @param string $search What to look for.
+	 * @return int[]
+	 */
+	public static function search_ids( $search ) {
+		$search = trim( (string) $search );
+		if ( '' === $search ) {
+			return array();
+		}
+		$term   = strtolower( $search );
+		$by     = function ( $key ) use ( $search, $term ) {
+			return get_posts(
+				array(
+					'post_type'        => 'cielo_license',
+					'post_status'      => 'any',
+					'posts_per_page'   => 500,
+					'fields'           => 'ids',
+					'no_found_rows'    => true,
+					'suppress_filters' => true,
+					'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- An admin search.
+						array(
+							'key'     => $key,
+							'value'   => '_license_email' === $key || '_license_domains' === $key ? $term : $search,
+							'compare' => 'LIKE',
+						),
+					),
+				)
+			);
+		};
+		$ids = array();
+		foreach ( array( '_license_key', '_license_old_keys', '_license_email', '_license_domains', '_license_staging' ) as $key ) {
+			$ids = array_merge( $ids, $by( $key ) );
+		}
+		$ids = array_merge(
+			$ids,
+			get_posts(
+				array(
+					'post_type'        => 'cielo_license',
+					'post_status'      => 'any',
+					'posts_per_page'   => 500,
+					'fields'           => 'ids',
+					'no_found_rows'    => true,
+					'suppress_filters' => true,
+					's'                => $search,
+				)
+			)
+		);
+		return array_values( array_unique( array_map( 'intval', $ids ) ) );
 	}
 
 	/** The license list's search is done by list_query(): no title search on top. */

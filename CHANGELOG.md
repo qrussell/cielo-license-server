@@ -3,6 +3,7 @@
 ## 1.4.4 (unreleased)
 
 ### New
+- **Management API** (`cielo-licenses/v1/admin/...`, docs/API.md): find, read, make, change, revoke and re-key licenses, email keys, and read counts, for administrators signed in with an application password. Its own rate limit per user; every change is in the audit log. New `tests/admin_api_test.py` (22 checks).
 - **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
 - **Site Health checks**: daily tasks on time, GitHub reachable, WooCommerce active for priced plans, email working, and products not yet requiring signed releases (next to the signing key check).
 - **Uninstall**: deleting the plugin keeps everything unless Settings > *Remove all license data when the plugin is deleted* is ticked; then licenses, tables, settings, logs and the database copy of the signing key are removed.

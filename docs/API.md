@@ -150,6 +150,23 @@ cls-sig-v2
 
 A `github:` or `url:` package may end in flags: `#betas` (betas too) and, since 1.4.3, `#signed` (the product requires release signatures). A **release signature** is a JSON object `{ v: 1, alg: "ed25519", kid, sig }` (plus `slug`, `version`, `sha256` for people) over the four lines `cls-release-v1`, the product slug, the version and the zip's lowercase SHA-256, joined by `\n`, made with the plugin's own release key (not the store's key). It is the GitHub asset `<zip name>.sig` or latest.json's `signature`. `bin/release-sign.php` makes keys and signs and checks zips.
 
+## Management API (1.4.4)
+
+For the store's own tools and scripts, never for client plugins. Every call needs a user with the license capability (administrators by default, filter `cls_license_capability`), signed in with an **application password** (Users > Profile > Application Passwords, sent as HTTP Basic auth over HTTPS) or a cookie and REST nonce. Calls are limited to 600 per user per 10 minutes (HTTP 429 after). Every change is in the audit log under the calling user. Answers are not signed.
+
+| Call | What it does |
+|---|---|
+| `GET admin/licenses` | Lists licenses, newest first. Optional `search` (key, replaced key, email, site, title), `plugin`, `plan`, `kind`, `email`, `status` (`active`, `revoked`, `expired`), `page`, `per_page` (up to 100). Totals in `X-WP-Total` and `X-WP-TotalPages`. |
+| `GET admin/licenses/{id}` | One license. |
+| `POST admin/licenses` | Makes a license: `plugin` and `email` needed; optional `kind` (`free`, `paid`, `manual`, the default), `plan`, `expires` (`YYYY-MM-DD`, a relative time such as `+1 year`, or `lifetime`), `max_sites` (default 1, 0 = no limit), `notes`, `send` (email the key). Answers 201. |
+| `PATCH admin/licenses/{id}` | Changes only the fields given: `status`, `expires`, `plan`, `max_sites`, `kind`, `email`, `notes`, `free_sites` (a list of sites to free). |
+| `POST admin/licenses/{id}/revoke` | Turns the license off (status `revoked`). |
+| `POST admin/licenses/{id}/new-key` | Issues a new key; the old one answers `replaced` for 30 days. Optional `send`. |
+| `POST admin/licenses/{id}/send` | Emails the key to the owner. |
+| `GET admin/stats` | Licenses per plugin and status, and active installations per product (7 and 30 days, by version). |
+
+A license is answered as `{ id, key, email, plugin, plan, kind, status, ended, expires, max_sites, sites, staging, old_keys, notes, created, trashed }`. Errors are WordPress REST errors (`{ code, message, data: { status } }`).
+
 ## Rules for client plugins
 
 1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
