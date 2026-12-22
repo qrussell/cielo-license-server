@@ -14,6 +14,9 @@
  * deleted (see uninstall below). Nothing to rename: when several plugins ship this
  * folder, every copy registers here and only the newest copy's code is loaded.
  *
+ * Premium features (listed in "premium_features" in cielo-license.json):
+ *     if ( cielo_license_allowed( 'your-slug', 'export-pdf' ) ) { ... }
+ *
  * Optional:
  *     cielo_license( 'your-slug' )                 // The client, after plugins_loaded:
  *         ->includes( 'templates' )               //   what the license unlocks,
@@ -47,8 +50,8 @@ if ( empty( $GLOBALS['cielo_license_sdk'] ) || ! is_array( $GLOBALS['cielo_licen
 		'booted'  => false,
 	);
 }
-if ( version_compare( '1.2.3', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
-	$GLOBALS['cielo_license_sdk']['version'] = '1.2.3';
+if ( version_compare( '1.2.4', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
+	$GLOBALS['cielo_license_sdk']['version'] = '1.2.4';
 	$GLOBALS['cielo_license_sdk']['dir']     = __DIR__;
 }
 
@@ -115,4 +118,29 @@ if ( ! function_exists( 'cielo_license_register' ) ) {
 	}
 
 	add_action( 'plugins_loaded', 'cielo_license_sdk_boot', 1 );
+}
+
+// On its own check: an older copy of this file (before 1.2.4) may have defined the functions above.
+if ( ! function_exists( 'cielo_license_allowed' ) ) {
+	/**
+	 * Whether a premium feature may run on this site now. Ask at the point of use,
+	 * every time, both where the feature is shown and where it runs: it reads the
+	 * store's last signed answer, makes no request, and follows the store's settings
+	 * without a release of the plugin.
+	 *
+	 * Yes while nothing says otherwise: before plugins_loaded, or for a plugin that
+	 * did not register, there is no answer yet.
+	 *
+	 * @param string $product The product slug.
+	 * @param string $feature A key from "premium_features" in cielo-license.json.
+	 * @return bool
+	 */
+	function cielo_license_allowed( $product, $feature ) {
+		$license = cielo_license( $product );
+		if ( ! $license ) {
+			return true;
+		}
+		// An older client class can be in use when another plugin loaded its own copy first.
+		return method_exists( $license, 'allowed' ) ? $license->allowed( $feature ) : $license->features_unlocked();
+	}
 }

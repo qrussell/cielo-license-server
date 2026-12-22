@@ -1,5 +1,15 @@
 # Testing an integration
 
+## Conformance test kit (WordPress plugins, SDK 1.2.4 or later)
+
+```bash
+git clone --depth 1 https://github.com/qrussell/cielo-license-server.git /tmp/cielo
+php /tmp/cielo/test-kit/check-files.php path/to/acme-widgets
+php /tmp/cielo/test-kit/play-store.php --wp=/path/to/test-site --plugin=acme-widgets --test-site
+```
+
+The first checks the files; the second plays a pretend store through 26 license states and outages on a **test site** (it runs the plugin's `uninstall.php` at the end; `--keep-data` skips that). Write a `cielo-license-probes.php` that uses each premium feature the way the plugin does, or the kit only sees what the SDK answers. See `test-kit/README.md`.
+
 ## Conformance checklist (before every release)
 
 - [ ] `cielo-license/` identical to the store's current SDK (diff against a fresh download from Licenses > Integrate). Non-WP: client follows every rule in other-software.md.

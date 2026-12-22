@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.7 (unreleased)
+
+The shared integration standard is built: every plugin asks about its features the same way, never holds up a page, and can be tested against a pretend store.
+
+### New
+- **`cielo_license_allowed( 'slug', 'feature' )`** (SDK 1.2.4): one call before every premium feature. It reads the last signed answer and follows the product's *Features without a license*; the keys `templates` and `addons` also need a plan that includes them.
+- **Premium features** on the product's card: the feature keys, one sentence on what "off" means (shown in the License box while they are off), and how local sites that never reached the store behave. Licenses > Integrate writes them into `cielo-license.json`; *Set up a product from GitHub* reads them back.
+- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 26 license states and outages against it on a test site. New `tests/conformance_test.sh` (23 checks).
+- **Licenses > Integrate** shows the test kit, and which SDK version each installed plugin version ships.
+
+### Changes
+- **No page waits for the license server** (client/SDK 1.2.4). Checks run in WP-Cron, or after the page has been sent where WP-Cron does not run, with 5 seconds per address (15 before, 20 for several plugins). Pages show the last answer known. What an administrator clicks still waits, up to 15 seconds per address. The License box no longer asks while it is being shown; it picks up a confirmed license from the browser.
+- When no address answers the joint check for several plugins, they all ask again in an hour instead of each trying at once.
+- The full system report also names the SDK version the plugin ships. The disclosure in the License box and the External services text say so: paste the new text into each plugin's `readme.txt` with SDK 1.2.4. Sites that send only the minimum don't send it.
+
+### Upgrading
+- Plugins get this by shipping the new SDK folder. `features_unlocked()` and `includes()` work as before.
+
 ## 1.4.6 (unreleased)
 
 ### New

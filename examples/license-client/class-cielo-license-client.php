@@ -52,10 +52,13 @@
  *   WordPress and PHP versions; unless the site's administrator chose "Send
  *   only the minimum" in the License box (one choice for every plugin on the
  *   site that uses this client), also the web server, database, memory limits,
- *   language, multisite, theme, parent theme and other active plugins with
- *   their versions. No names, emails, users or content. GitHub and other
+ *   language, multisite, theme, parent theme, the version of this license
+ *   code and other active plugins with their versions. No names, emails, users or content. GitHub and other
  *   update hosts get a plain GET with nothing about the site or the license.
- * - Asks the server at most every 12 hours, when WordPress checks for updates.
+ * - Asks the server at most every 12 hours, in WP-Cron (or, where WP-Cron does not
+ *   run, once a page has been sent), with a 5-second timeout. No page waits for
+ *   it: a page shows the last answer known. Only clicks (Activate, Check now,
+ *   Check for updates, Get license, an update) wait, up to 15 seconds an address.
  * - Keeps the last good answer when the server can't be reached, with a notice
  *   in the License box after 30 days; the plugin never switches anything off.
  *   Only the update download needs a valid license.
@@ -92,6 +95,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Cielo_License_Client {
 
+	/** This client's version (the SDK's, which ships it). */
+	const VERSION = '1.2.4';
+
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
 
@@ -101,8 +107,23 @@ class Cielo_License_Client {
 	/** Whether an update answer was taken in this request (asked now, or by the SDK's batch). */
 	protected $taken = false;
 
+	/** True while someone waits for an update they started. */
+	protected $clicked = false;
+
 	/** Whether the last call reached no license server. */
 	protected $unreachable = false;
+
+	/** Seconds one call may take while nobody waits for it (WP-Cron, or after the page was sent). */
+	const TIMEOUT = 5;
+
+	/** Seconds one call may take when an administrator clicked and waits for the answer. */
+	const TIMEOUT_CLICK = 15;
+
+	/** A scheduled check-in this late means WP-Cron does not run here: check in after the page instead. */
+	const CRON_LATE = HOUR_IN_SECONDS;
+
+	/** True once this request's page has been sent, so a check-in may run without anyone waiting. */
+	protected static $page_sent = false;
 
 	/** Whether this request is Dashboard > Updates > Check again (force-check), by someone who may update. */
 	public static function force_check() {
@@ -147,6 +168,10 @@ class Cielo_License_Client {
 	 *     @type string $local_mode  "full" (default) or "free": how the plugin behaves in
 	 *                               local mode, on a local site that has never reached the
 	 *                               store ("free": licensed features off, as without a license).
+	 *     @type string[] $premium_features The keys of the features the plugin asks about with
+	 *                               allowed(): lower case letters, digits and "-".
+	 *     @type string $premium_off One sentence for administrators: what "premium features off"
+	 *                               means for this plugin. Shown in the License box while they are off.
 	 *     @type array  $release_keys Key id => base64 Ed25519 public key of the plugin's
 	 *                               release key: a zip with a release signature (a
 	 *                               "<zip>.sig" GitHub asset, or "signature" in latest.json)
@@ -172,8 +197,12 @@ class Cielo_License_Client {
 				'buy_button'  => false,
 				'buy_plan'    => 'paid',
 				'local_mode'  => 'full',
+				'premium_features' => array(),
+				'premium_off' => '',
 			)
 		);
+		$this->args['premium_features'] = array_values( array_unique( array_filter( array_map( array( __CLASS__, 'feature_key' ), array_filter( (array) $this->args['premium_features'], 'is_scalar' ) ) ) ) );
+		$this->args['premium_off']      = is_scalar( $this->args['premium_off'] ) ? trim( (string) $this->args['premium_off'] ) : '';
 		$this->args['local_mode'] = 'free' === $this->args['local_mode'] ? 'free' : 'full';
 		$this->args['product'] = sanitize_key( $this->args['product'] );
 		if ( '' === $this->args['option'] ) {
@@ -196,6 +225,87 @@ class Cielo_License_Client {
 		add_filter( 'plugin_row_meta', array( $this, 'row_meta' ), 10, 2 );
 		add_action( 'admin_post_' . $this->args['option'] . '_updates', array( $this, 'check_updates' ) );
 		add_action( 'admin_notices', array( $this, 'updates_notice' ) );
+		add_action( $this->checkin_hook(), array( $this, 'checkin' ) );
+	}
+
+	/* ---------- Checking in without holding up a page ---------- */
+
+	/**
+	 * Whether this request may call the store on its own: in WP-Cron, on the
+	 * command line, or once the page has been sent. While a visitor or an
+	 * administrator waits for a page it may not (only a click on Check for
+	 * updates, Check now, Check again, Activate or Update does).
+	 */
+	protected static function may_ask() {
+		return self::$page_sent || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || in_array( PHP_SAPI, array( 'cli', 'phpdbg' ), true );
+	}
+
+	/** The one-off WP-Cron event that checks in. */
+	public function checkin_hook() {
+		return $this->args['option'] . '_checkin';
+	}
+
+	/**
+	 * Has the store asked soon, without this page waiting: by WP-Cron, or, when
+	 * an earlier event is more than an hour late because WP-Cron does not run
+	 * here, once this page has been sent.
+	 */
+	protected function check_soon() {
+		$due = wp_next_scheduled( $this->checkin_hook() );
+		if ( ! $due ) {
+			wp_schedule_single_event( time(), $this->checkin_hook() );
+		} elseif ( time() - $due > self::CRON_LATE && ! has_action( 'shutdown', array( $this, 'checkin_after_page' ) ) ) {
+			add_action( 'shutdown', array( $this, 'checkin_after_page' ), 1000 );
+		}
+	}
+
+	/** Sends the page, then checks in. */
+	public function checkin_after_page() {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+			litespeed_finish_request();
+		}
+		self::$page_sent = true;
+		wp_clear_scheduled_hook( $this->checkin_hook() );
+		do_action( $this->checkin_hook() ); // Runs checkin(), and the SDK's batch before it.
+	}
+
+	/** Asks the store when the last answer has run out, and puts a new version in WordPress's update list. */
+	public function checkin() {
+		$this->latest();
+		$list = get_site_transient( 'update_plugins' );
+		if ( ! is_object( $list ) || empty( $list->checked ) ) {
+			return; // WordPress has not looked yet; it asks this client when it does.
+		}
+		foreach ( array( 'response', 'no_update' ) as $part ) {
+			if ( isset( $list->$part ) && is_array( $list->$part ) && isset( $list->$part[ $this->basename ]->id ) && $this->basename === $list->$part[ $this->basename ]->id ) {
+				unset( $list->$part[ $this->basename ] ); // Our own earlier entry; add_update() makes the new one.
+			}
+		}
+		set_site_transient( 'update_plugins', $list );
+	}
+
+	/** Keeps an update answer: for 12 hours as fresh, and longer as the last one known. */
+	protected function keep_answer( $cache, array $data ) {
+		set_transient( $cache, $data, self::TTL );
+		set_transient( $cache . '_last', $data, self::GRACE );
+	}
+
+	/** The last update answer known, however old, for a page that must not wait for a new one. */
+	protected function last_answer( $cache ) {
+		$this->check_soon();
+		$last = get_transient( $cache . '_last' );
+		return is_array( $last ) && $last ? $last : null;
+	}
+
+	/** After a call that reached no address: ask again in an hour. */
+	public function not_reached() {
+		$license  = $this->get();
+		$licensed = '' !== $license['key'] && $this->site() === $license['site'];
+		set_transient( ( $licensed ? 'cls_client_' : 'cls_client_anon_' ) . md5( $this->args['option'] ), array(), HOUR_IN_SECONDS );
+		$this->reached( false );
+		$this->unreachable = true;
 	}
 
 	/* ---------- Check for updates (Plugins page) ---------- */
@@ -381,12 +491,14 @@ class Cielo_License_Client {
 	 *                        when no address gave a good answer.
 	 */
 	public function request( $action, array $license, array $extra = array() ) {
+		// Activate and deactivate are always clicks; an update check is one only when asked for.
+		$timeout = 'update' !== $action || $this->fresh || $this->clicked ? self::TIMEOUT_CLICK : self::TIMEOUT;
 		$error = new WP_Error( 'license_server', __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) );
 		foreach ( $this->servers() as $server ) {
 			$response = wp_remote_post(
 				$server . $action,
 				array(
-					'timeout' => 15,
+					'timeout' => $timeout,
 					'headers' => array(
 						'Content-Type' => 'application/json',
 						'Accept'       => 'application/json',
@@ -403,6 +515,7 @@ class Cielo_License_Client {
 							),
 							'' !== $this->network() ? array( 'network' => $this->network() ) : array(),
 							'update' === $action ? array( 'report' => $this->report() ) : array(),
+							'update' === $action && 'full' === self::report_level() ? array( 'sdk' => $this->sdk_version() ) : array(),
 							'update' === $action && $this->fresh ? array( 'fresh' => 1 ) : array()
 						)
 					),
@@ -606,6 +719,33 @@ class Cielo_License_Client {
 		return '' === $type ? $this->is_active() : $this->includes( $type );
 	}
 
+	/** A premium feature's key as written in premium_features: lower case letters, digits and "-". */
+	public static function feature_key( $feature ) {
+		return trim( preg_replace( '/[^a-z0-9\-]+/', '-', strtolower( trim( (string) $feature ) ) ), '-' );
+	}
+
+	/** @return string[] The premium features the plugin declares in cielo-license.json. */
+	public function premium_features() {
+		return $this->args['premium_features'];
+	}
+
+	/**
+	 * Whether one premium feature may run here now, from saved answers only (no
+	 * request, so ask every time instead of keeping the result). The same rules as
+	 * features_unlocked(): yes until the store says the product's features need a
+	 * license, then only with a valid license here. A feature named after something
+	 * plans include ("templates" or "addons") also needs a plan that includes it.
+	 *
+	 * @param string $feature A key from premium_features in cielo-license.json.
+	 */
+	public function allowed( $feature ) {
+		$key = self::feature_key( $feature );
+		if ( ! in_array( $key, $this->args['premium_features'], true ) ) {
+			_doing_it_wrong( __METHOD__, esc_html( sprintf( 'The premium feature "%1$s" of %2$s is not in premium_features in cielo-license.json.', (string) $feature, $this->args['product'] ) ), '1.2.4' );
+		}
+		return $this->features_unlocked( in_array( $key, array( 'templates', 'addons' ), true ) ? $key : '' );
+	}
+
 	/* ---------- System report ---------- */
 
 	/** Site-wide choice, shared by every plugin that uses this client: "full" (default) or "minimum". */
@@ -679,6 +819,20 @@ class Cielo_License_Client {
 		return $env;
 	}
 
+	/**
+	 * The version of the SDK this plugin ships in cielo-license/ (another plugin on
+	 * the site may have brought the newer one that runs), or this client's own
+	 * version for a plugin that carries only the client. Part of the full report.
+	 */
+	public function sdk_version() {
+		$loader = dirname( $this->args['file'] ) . '/cielo-license/cielo-license.php';
+		if ( ! is_readable( $loader ) ) {
+			return self::VERSION;
+		}
+		$code = (string) file_get_contents( $loader ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		return preg_match( "/version_compare\( '(\d+\.\d+\.\d+)', \\\$GLOBALS/", $code, $m ) ? $m[1] : '';
+	}
+
 	/** The installed version, from the plugin header. */
 	protected function version() {
 		$header = get_file_data( $this->args['file'], array( 'Version' => 'Version' ) );
@@ -736,7 +890,11 @@ class Cielo_License_Client {
 			return $data;
 		}
 		$this->save( $this->remember( $license, $data ) );
-		delete_site_transient( 'update_plugins' ); // Look for an update with the new license.
+		// Look for an update with the new license, not with an earlier one's answer.
+		delete_transient( 'cls_client_' . md5( $this->args['option'] ) );
+		delete_transient( 'cls_client_' . md5( $this->args['option'] ) . '_last' );
+		delete_site_transient( 'update_plugins' );
+		$this->check_soon();
 		return 'valid' === $data['status'] ? true : new WP_Error( 'license_' . sanitize_key( (string) $data['status'] ), $this->status_text( $data['status'], $data ) );
 	}
 
@@ -755,6 +913,11 @@ class Cielo_License_Client {
 		delete_option( $this->args['option'] );
 		delete_option( $this->args['option'] . '_offers' );
 		delete_option( $this->args['option'] . '_reach' );
+		foreach ( array( 'cls_client_', 'cls_client_anon_' ) as $cache ) {
+			delete_transient( $cache . md5( $this->args['option'] ) );
+			delete_transient( $cache . md5( $this->args['option'] ) . '_last' );
+		}
+		wp_clear_scheduled_hook( $this->checkin_hook() );
 		delete_site_transient( 'update_plugins' );
 		if ( is_wp_error( $data ) ) {
 			return new WP_Error( 'license_server', __( 'The key was removed from this site, but the license server could not be reached to free it. Free the site on the store\'s My licenses page before activating elsewhere.', 'cielo-license-client' ) );
@@ -778,6 +941,9 @@ class Cielo_License_Client {
 			if ( is_array( $cached ) ) {
 				return $cached;
 			}
+			if ( ! self::may_ask() ) {
+				return $this->last_answer( $cache );
+			}
 		}
 		$data = $this->request( 'update', $license );
 		if ( is_wp_error( $data ) ) {
@@ -799,12 +965,19 @@ class Cielo_License_Client {
 		if ( ! self::force_check() && is_array( get_transient( $licensed ? 'cls_client_' . md5( $this->args['option'] ) : 'cls_client_anon_' . md5( $this->args['option'] ) ) ) ) {
 			return null;
 		}
-		return array(
-			'plugin'      => $this->args['product'],
-			'version'     => $this->version(),
-			'license_key' => $licensed ? $license['key'] : '',
-			'email'       => $licensed ? $license['email'] : '',
-			'licensed'    => $this->is_active(),
+		if ( ! self::force_check() && ! self::may_ask() ) {
+			$this->check_soon();
+			return null; // Someone waits for this page.
+		}
+		return array_merge(
+			array(
+				'plugin'      => $this->args['product'],
+				'version'     => $this->version(),
+				'license_key' => $licensed ? $license['key'] : '',
+				'email'       => $licensed ? $license['email'] : '',
+				'licensed'    => $this->is_active(),
+			),
+			'full' === self::report_level() ? array( 'sdk' => $this->sdk_version() ) : array()
 		);
 	}
 
@@ -830,11 +1003,11 @@ class Cielo_License_Client {
 			if ( 'no_license' !== $data['status'] ) {
 				return null;
 			}
-			set_transient( 'cls_client_anon_' . md5( $this->args['option'] ), $data, self::TTL );
+			$this->keep_answer( 'cls_client_anon_' . md5( $this->args['option'] ), $data );
 			return $data;
 		}
 		$this->save( $this->remember( $license, $data ) );
-		set_transient( 'cls_client_' . md5( $this->args['option'] ), $data, self::TTL );
+		$this->keep_answer( 'cls_client_' . md5( $this->args['option'] ), $data );
 		return $data;
 	}
 
@@ -857,6 +1030,9 @@ class Cielo_License_Client {
 			if ( is_array( $cached ) ) {
 				return $cached ? $cached : null;
 			}
+			if ( ! self::may_ask() ) {
+				return $this->last_answer( $cache );
+			}
 		}
 		$data = $this->request(
 			'update',
@@ -869,7 +1045,7 @@ class Cielo_License_Client {
 			set_transient( $cache, array(), HOUR_IN_SECONDS );
 			return null;
 		}
-		set_transient( $cache, $data, self::TTL );
+		$this->keep_answer( $cache, $data );
 		return $data;
 	}
 
@@ -887,7 +1063,7 @@ class Cielo_License_Client {
 			$response = wp_remote_post(
 				$server . $path,
 				array(
-					'timeout' => 15,
+					'timeout' => self::TIMEOUT_CLICK,
 					'headers' => array(
 						'Content-Type' => 'application/json',
 						'Accept'       => 'application/json',
@@ -1016,10 +1192,13 @@ class Cielo_License_Client {
 			wp_send_json_error( null, 403 );
 		}
 		$result = $this->poll_claim();
+		if ( is_wp_error( $result ) && $this->pending_claim() ) {
+			$result = 'pending'; // The store did not answer or is busy; the request still waits, so keep asking.
+		}
 		wp_send_json_success(
 			array(
 				'status'  => is_wp_error( $result ) ? 'error' : $result,
-				'message' => is_wp_error( $result ) ? $result->get_error_message() : '',
+				'message' => is_wp_error( $result ) ? $result->get_error_message() : ( 'active' === $result ? __( 'License activated. This site now gets updates.', 'cielo-license-client' ) : '' ),
 			)
 		);
 	}
@@ -1086,12 +1265,17 @@ class Cielo_License_Client {
 		if ( ! $fresh && is_array( $saved ) && isset( $saved['at'] ) && time() - $saved['at'] < ( empty( $saved['release'] ) ? HOUR_IN_SECONDS : self::TTL ) ) {
 			return $saved['release'] ? $saved['release'] : null;
 		}
+		if ( ! $fresh && ! self::may_ask() ) {
+			$this->check_soon();
+			return is_array( $saved ) && ! empty( $saved['release'] ) ? $saved['release'] : null;
+		}
+		$timeout = $fresh ? self::TIMEOUT_CLICK : self::TIMEOUT;
 		$release = null;
 		if ( 0 === strpos( $where, 'github:' ) && preg_match( '#^github:([A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+)$#', $where, $m ) ) {
 			$response = wp_remote_get(
 				'https://api.github.com/repos/' . $m[1] . '/releases?per_page=30',
 				array(
-					'timeout' => 10,
+					'timeout' => $timeout,
 					'headers' => array( 'Accept' => 'application/vnd.github+json' ),
 				)
 			);
@@ -1118,7 +1302,7 @@ class Cielo_License_Client {
 				}
 			}
 		} elseif ( 0 === strpos( $where, 'url:https://' ) ) {
-			$response = wp_remote_get( substr( $where, 4 ), array( 'timeout' => 10 ) );
+			$response = wp_remote_get( substr( $where, 4 ), array( 'timeout' => $timeout ) );
 			$json     = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
 			foreach ( array( $json, $betas && is_array( $json ) && isset( $json['beta'] ) ? $json['beta'] : null ) as $entry ) {
 				if ( ! is_array( $entry ) || empty( $entry['version'] ) || ! is_scalar( $entry['version'] ) ) {
@@ -1217,7 +1401,9 @@ class Cielo_License_Client {
 		if ( false !== $reply || ! is_array( $hook_extra ) || ! isset( $hook_extra['plugin'] ) || $this->basename !== $hook_extra['plugin'] ) {
 			return $reply;
 		}
-		$release = $this->latest( true );
+		$this->clicked = true;
+		$release       = $this->latest( true );
+		$this->clicked = false;
 		if ( ! $release || '' === $release['package'] ) {
 			$license = $this->get();
 			if ( $this->is_active() ) {
@@ -1454,7 +1640,6 @@ class Cielo_License_Client {
 			return;
 		}
 		$id      = $this->args['option'];
-		$polled  = $this->pending_claim() ? $this->poll_claim() : 'none';
 		$license = $this->get();
 		$active  = $this->is_active();
 		$claim   = $this->pending_claim();
@@ -1467,11 +1652,6 @@ class Cielo_License_Client {
 			<h2 class="title"><?php esc_html_e( 'License', 'cielo-license-client' ); ?></h2>
 			<?php if ( '' !== $message ) : ?>
 				<div class="notice notice-info inline"><p><?php echo esc_html( $message ); ?></p></div>
-			<?php endif; ?>
-			<?php if ( is_wp_error( $polled ) ) : ?>
-				<div class="notice notice-error inline"><p><?php echo esc_html( $polled->get_error_message() ); ?></p></div>
-			<?php elseif ( 'active' === $polled ) : ?>
-				<div class="notice notice-success inline"><p><?php esc_html_e( 'License activated. This site now gets updates.', 'cielo-license-client' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( '' !== $license['key'] && $license['ok'] && time() - (int) $license['ok'] > self::GRACE ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'The license server has not answered for more than 30 days. The plugin keeps working; updates resume once it answers again.', 'cielo-license-client' ); ?></p></div>
@@ -1493,6 +1673,9 @@ class Cielo_License_Client {
 					&middot; <?php echo esc_html( 'lifetime' === $license['expires'] || '' === $license['expires'] ? __( 'Lifetime', 'cielo-license-client' ) : sprintf( /* translators: %s: date */ __( 'Through %s', 'cielo-license-client' ), $license['expires'] ) ); ?>
 				<?php endif; ?>
 			</p>
+			<?php if ( '' !== $this->args['premium_off'] && ! $this->features_unlocked() ) : ?>
+				<p><strong><?php esc_html_e( 'Premium features are off on this site:', 'cielo-license-client' ); ?></strong> <?php echo esc_html( $this->args['premium_off'] ); ?></p>
+			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>">
 				<?php wp_nonce_field( $id, $id . '_nonce' ); ?>
@@ -1521,11 +1704,15 @@ class Cielo_License_Client {
 							fetch( <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, { method: 'POST', body: form, credentials: 'same-origin' } )
 								.then( function ( r ) { return r.json(); } )
 								.then( function ( r ) {
-									if ( r && r.data && 'pending' !== r.data.status ) { window.location.reload(); } else { setTimeout( poll, 5000 ); }
+									if ( ! r || ! r.data || 'pending' === r.data.status ) { setTimeout( poll, 5000 ); return; }
+									var url = new URL( window.location.href );
+									if ( r.data.message ) { url.searchParams.set( <?php echo wp_json_encode( $id . '_msg' ); ?>, r.data.message ); }
+									url.hash = '';
+									window.location.replace( url.toString() );
 								} )
 								.catch( function () { setTimeout( poll, 15000 ); } );
 						}
-						setTimeout( poll, 5000 );
+						poll(); // The page itself never waits for the license server.
 					} )();
 					</script>
 				<?php elseif ( '' === $license['key'] || ! $active ) : ?>
@@ -1597,7 +1784,7 @@ class Cielo_License_Client {
 				<p class="description">
 					<?php
 					/* translators: %s: plugin name */
-					echo esc_html( sprintf( __( 'About twice a day, with WordPress\'s update check, %s tells the license server this site\'s address, the plugin\'s version, whether it is active and licensed, and the WordPress and PHP versions. Unless you choose the minimum, it also sends a system report so problems can be reproduced: web server, database, memory limits, language, theme and parent theme, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-client' ), $this->args['name'] ) );
+					echo esc_html( sprintf( __( 'About twice a day, with WordPress\'s update check, %s tells the license server this site\'s address, the plugin\'s version, whether it is active and licensed, and the WordPress and PHP versions. Unless you choose the minimum, it also sends a system report so problems can be reproduced: web server, database, memory limits, language, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-client' ), $this->args['name'] ) );
 					?>
 				</p>
 				<p><label><input type="checkbox" name="report_minimum" value="1" <?php checked( 'minimum', self::report_level() ); ?>> <?php esc_html_e( 'Send only the minimum', 'cielo-license-client' ); ?></label>

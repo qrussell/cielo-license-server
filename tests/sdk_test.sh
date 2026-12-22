@@ -75,6 +75,21 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'integrate: get_url is the product\'s sign-up page; Get license on (free window set), Buy off (no WooCommerce product)', home_url( '/free/' ) === $cfg['client']['get_url'] && true === $cfg['client']['free_button'] && false === $cfg['client']['buy_button'], $cfg['client'] );
 		$rows = CLS_Import::rows( $cfg, 'acme/notebook' );
 		ok( 'integrate: Set up a product from GitHub reads the same file back to the same row', ! is_wp_error( $rows ) && 'notebook' === $rows['slug'] && 'server' === $rows['product']['updates_from'], $rows );
+		// Premium features: read from the plugin's file, kept with the product, and handed out again.
+		$cfg['client']['premium_features'] = array( 'Export PDF', 'templates', 'templates', 7 => array( 'x' ) );
+		$cfg['client']['premium_off']      = 'PDF export is <b>hidden</b>.';
+		$cfg['client']['local_mode']       = 'free';
+		$rows = CLS_Import::rows( $cfg, 'acme/notebook' );
+		ok( 'integrate: premium features, their "off" text and local mode are read from the file and cleaned', 'export-pdf, templates' === $rows['product']['premium_features'] && 'PDF export is hidden.' === $rows['product']['premium_off'] && 'free' === $rows['product']['local_mode'], $rows['product'] );
+		$was = get_option( 'cls_products' );
+		$new = $was;
+		$new['notebook'] = array_merge( $new['notebook'], $rows['product'], array( 'updates_from' => $was['notebook']['updates_from'] ) );
+		update_option( 'cls_products', $new );
+		$again = CLS_Integrate::config( 'notebook' )['client'];
+		ok( 'integrate: the next download still has them', array( 'export-pdf', 'templates' ) === $again['premium_features'] && 'PDF export is hidden.' === $again['premium_off'] && 'free' === $again['local_mode'], $again );
+		update_option( 'cls_products', $was );
+		$code = file_get_contents( CLS_Integrate::sdk_files()['class-cielo-license-client.php'] );
+		ok( 'sdk: the loader and the client carry the same version', '' !== CLS_Integrate::sdk_version() && false !== strpos( $code, "const VERSION = '" . CLS_Integrate::sdk_version() . "'" ), CLS_Integrate::sdk_version() );
 		ok( 'integrate: SDK zip has its four files', 4 === count( CLS_Integrate::sdk_files() ), CLS_Integrate::sdk_files() );
 		ok( 'integrate: unknown product has no JSON', '' === CLS_Integrate::config_json( 'nope' ) );
 		break;
@@ -101,6 +116,7 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'sdk: activate through the SDK client (signed answer accepted with the JSON\'s key)', ! is_wp_error( $r ) && $a->is_active(), $r );
 		$links = apply_filters( 'plugin_action_links_acme-sdk/acme-sdk.php', array(), 'acme-sdk/acme-sdk.php' );
 		ok( 'sdk: link reads "License" once active', false !== strpos( $links['cielo-license'], '>License<' ), $links );
+		ok( 'sdk: cielo_license_allowed() says yes while features are free, and for a product that did not register', cielo_license_allowed( 'nope', 'x' ) );
 		ok( 'sdk: includes() works through cielo_license()', cielo_license( 'notebook' )->includes( 'updates' ) );
 		wp_cache_flush();
 		ok( 'sdk: server has the site', in_array( 'sdk.example.net', cls_license( $id )['domains'], true ) );
@@ -136,6 +152,16 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'batch: the call carries one system report for the site, and each item says whether it is licensed', isset( $sent['report']['env']['plugins'], $sent['items'][0]['licensed'] ) && 'full' === $sent['report']['level'] && $sent['report']['wp'] === get_bloginfo( 'version' ), $sent );
 		$rep = cls_reports( 1, Cielo_License_SDK::client( 'notebook' )->site() );
 		ok( 'batch: the store keeps the site\'s report with both products', $rep && isset( $rep[0]['products']['notebook'], $rep[0]['products']['later'] ) && ! empty( $rep[0]['env']['plugins'] ), $rep );
+		ok( 'batch: each item says which SDK its plugin ships', isset( $sent['items'][1]['sdk'] ) && array( '1.', '9.9.9' ) === array( substr( $sent['items'][0]['sdk'], 0, 2 ), $sent['items'][1]['sdk'] ), $sent );
+		$use = CLS_Integrate::sdk_in_use( 'later' );
+		ok( 'integrate: knows the SDK versions in use', array( '2.0.0' => array( '9.9.9' => 1 ) ) === $use, $use );
+		update_option( 'cielo_license_report', 'minimum' );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_client_%'" );
+		wp_cache_flush();
+		$one = Cielo_License_SDK::client( 'later' )->update_item();
+		ok( 'batch: "Send only the minimum" leaves the SDK version out', $one && ! isset( $one['sdk'] ), $one );
+		delete_option( 'cielo_license_report' );
+		Cielo_License_SDK::ask_together();
 		$item = isset( $t->response['acme-sdk/acme-sdk.php'] ) ? $t->response['acme-sdk/acme-sdk.php'] : null;
 		ok( 'requirements reach WordPress\'s update list (it holds back what the site can\'t run)', $item && '99.0' === $item->requires_php && '6.2' === $item->requires && '6.9' === $item->tested, $item );
 		$d = apply_filters( 'plugins_api', false, 'plugin_information', (object) array( 'slug' => 'acme-sdk' ) );
@@ -224,7 +250,7 @@ OUT=$( {
   curl -s -c "$J" -b "$J" -o /dev/null "$URL/wp-login.php"
   curl -s -c "$J" -b "$J" -o /dev/null --data-urlencode log=admin --data-urlencode pwd=admin-pass-123 --data-urlencode testcookie=1 "$URL/wp-login.php"
   P=$(curl -s -b "$J" "$URL/wp-admin/edit.php?post_type=cielo_license&page=cls-integrate&product=notebook")
-  grep -q "cielo_license_register( __FILE__ );" <<< "$P" && grep -q "cielo_license_uninstall( &#039;notebook&#039; );" <<< "$P" && echo "PASS integrate: page shows the two lines and the uninstall line" || echo "FAIL integrate: page"
+  grep -q "cielo_license_register( __FILE__ );" <<< "$P" && grep -q "cielo_license_uninstall( &#039;notebook&#039; );" <<< "$P" && grep -q "cielo_license_allowed( &#039;notebook&#039;" <<< "$P" && grep -q "test-kit/play-store.php" <<< "$P" && echo "PASS integrate: page shows the two lines and the uninstall line, premium features and the test kit" || echo "FAIL integrate: page"
   SDK=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=sdk[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')
   CFG=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=config[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')
   curl -s -b "$J" -o "$D/sdk.zip" "$URL/wp-admin/$SDK"

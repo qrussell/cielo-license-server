@@ -78,8 +78,14 @@ function cls_products() {
 				'features'       => 'full',
 				'signed'         => 'off',
 				'multisite'      => 'network',
+				// The plugin's own part of cielo-license.json, kept so a new download has it.
+				'premium_features' => '',
+				'premium_off'    => '',
+				'local_mode'     => 'full',
 			)
 		);
+		$products[ $slug ]['premium_features'] = implode( ', ', cls_clean_feature_keys( $products[ $slug ]['premium_features'] ) );
+		$products[ $slug ]['local_mode'] = cls_clean_local_mode( $products[ $slug ]['local_mode'] );
 		$products[ $slug ]['multisite'] = cls_clean_multisite( $products[ $slug ]['multisite'] );
 		$products[ $slug ]['features'] = cls_clean_features( $products[ $slug ]['features'] );
 		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
@@ -127,6 +133,36 @@ function cls_features_choices() {
 
 function cls_clean_features( $value ) {
 	return isset( cls_features_choices()[ $value ] ) ? $value : 'full';
+}
+
+/**
+ * The keys of the features a plugin gates (cielo_license_allowed()), from a list
+ * or comma-separated text: lower case letters, digits and "-", at most 50.
+ *
+ * @param mixed $value List or text.
+ * @return string[]
+ */
+function cls_clean_feature_keys( $value ) {
+	$keys = array();
+	foreach ( is_array( $value ) ? $value : preg_split( '/[,\r\n]+/', is_scalar( $value ) ? (string) $value : '' ) as $key ) {
+		$key = is_scalar( $key ) ? trim( preg_replace( '/[^a-z0-9\-]+/', '-', strtolower( trim( (string) $key ) ) ), '-' ) : '';
+		if ( '' !== $key && strlen( $key ) <= 60 ) {
+			$keys[ $key ] = $key;
+		}
+	}
+	return array_slice( array_values( $keys ), 0, 50 );
+}
+
+/** How a plugin behaves on a local site that never reached the store: "full" (default) or "free". */
+function cls_local_mode_choices() {
+	return array(
+		'full' => __( 'Work fully', 'cielo-license-server' ),
+		'free' => __( 'Premium features off', 'cielo-license-server' ),
+	);
+}
+
+function cls_clean_local_mode( $value ) {
+	return isset( cls_local_mode_choices()[ $value ] ) ? $value : 'full';
 }
 
 /** Who gets betas and release candidates: "off", "beta_sites" (default) or "everyone". */
@@ -1747,6 +1783,7 @@ function cls_save_report( $domain, $plugin, $version, $report ) {
 		'version'  => substr( (string) $version, 0, 40 ),
 		'active'   => $report['active'],
 		'licensed' => $report['licensed'],
+		'sdk'      => isset( $report['sdk'] ) ? $report['sdk'] : '',
 	);
 	$was  = isset( $data['products'][ $plugin ] ) ? $data['products'][ $plugin ] : array();
 	$same = $old && $old['level'] === $report['level'] && $old['wp'] === $report['wp'] && $old['php'] === $report['php'] && $data['env'] === $report['env']
