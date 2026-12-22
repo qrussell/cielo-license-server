@@ -17,7 +17,10 @@ fi
 $WP plugin activate plugin-check >/dev/null
 $WP plugin check cielo-license-server --format=csv --fields=file,line,type,code,message > /tmp/plugin-check.csv || true
 cat /tmp/plugin-check.csv
-ERRORS="$(grep -c ',ERROR,' /tmp/plugin-check.csv || true)"
+# Not hosted on WordPress.org (by design): it has no readme.txt and updates
+# itself from GitHub releases, so these two WordPress.org-only rules don't apply.
+OFF_ORG='no_plugin_readme|plugin_updater_detected|update_modification_detected'
+ERRORS="$(grep ',ERROR,' /tmp/plugin-check.csv | grep -Ecv ",ERROR,($OFF_ORG)," || true)"
 WARNINGS="$(grep -c ',WARNING,' /tmp/plugin-check.csv || true)"
 echo "Plugin Check: $ERRORS errors, $WARNINGS warnings"
 test "$ERRORS" = "0"

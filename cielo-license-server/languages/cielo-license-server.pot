@@ -30,6 +30,36 @@ msgstr ""
 msgid "Cielo Cloud Plugins"
 msgstr ""
 
+msgid "Sign in with an application password."
+msgstr ""
+
+msgid "Sorry, you are not allowed to manage licenses."
+msgstr ""
+
+msgid "Too many requests. Try again in a few minutes."
+msgstr ""
+
+msgid "No license with this id."
+msgstr ""
+
+msgid "expires must be YYYY-MM-DD, a relative time such as +1 year, or lifetime."
+msgstr ""
+
+msgid "plugin (a product id of this store, or all-access) and a valid email are needed."
+msgstr ""
+
+msgid "The license was not made (this store may need its own license first)."
+msgstr ""
+
+msgid "status must be active, revoked or expired."
+msgstr ""
+
+msgid "email is not valid."
+msgstr ""
+
+msgid "This license has no key."
+msgstr ""
+
 msgid "Licenses"
 msgstr ""
 
@@ -1077,9 +1107,6 @@ msgstr ""
 msgid "Sorry, you are not allowed to do that."
 msgstr ""
 
-msgid "Too many requests. Try again in a few minutes."
-msgstr ""
-
 msgid "This license key was replaced by a new one. Enter the new key from your license email or My licenses."
 msgstr ""
 
@@ -1159,6 +1186,12 @@ msgid "Product set up from GitHub"
 msgstr ""
 
 msgid "Integrate file downloaded"
+msgstr ""
+
+msgid "Webhooks saved"
+msgstr ""
+
+msgid "Webhook test sent"
 msgstr ""
 
 msgid "Edited"
@@ -2046,9 +2079,9 @@ msgstr ""
 msgid "Erased license #%d"
 msgstr ""
 
-#. translators: 1: days, 2: days
+#. translators: 1: days, 2: days, 3: days
 #, php-format
-msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. You can ask us to export or erase this data."
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
 msgstr ""
 
 msgid "Paid licenses (default)"
@@ -2190,9 +2223,9 @@ msgstr ""
 msgid "Add your plugins"
 msgstr ""
 
-#. translators: %s: link to Settings
+#. translators: 1: link to Settings, 2: list of product ids
 #, php-format
-msgid "One row per plugin under <a href=\"%s\">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %s."
+msgid "One row per plugin under <a href=\"%1$s\">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %2$s."
 msgstr ""
 
 msgid "none"
@@ -2500,6 +2533,116 @@ msgstr ""
 
 #. translators: %s: where the colors came from, such as "the site logo and the theme's colors"
 msgid " and "
+msgstr ""
+
+msgid "License made"
+msgstr ""
+
+msgid "License changed (dates, plan, sites allowed, status, owner)"
+msgstr ""
+
+msgid "License revoked"
+msgstr ""
+
+msgid "New key issued"
+msgstr ""
+
+msgid "Site activated"
+msgstr ""
+
+msgid "Site freed"
+msgstr ""
+
+msgid "Webhooks"
+msgstr ""
+
+msgid "Saved, but an address was not taken: use an https address on the public internet."
+msgstr ""
+
+msgid "Webhooks saved."
+msgstr ""
+
+msgid "The test was delivered."
+msgstr ""
+
+msgid "The test was not delivered; see Deliveries below."
+msgstr ""
+
+msgid "Tell your other systems (a CRM, help desk or spreadsheet) when licenses change. Each address gets a JSON POST, signed with its own secret in the X-Cielo-Signature header (see docs/API.md), and is retried for about 15 hours if it does not answer with 2xx. License keys are left out unless you tick Include license keys."
+msgstr ""
+
+msgid "Add an address"
+msgstr ""
+
+msgid "(off)"
+msgstr ""
+
+msgid "Address (https)"
+msgstr ""
+
+msgid "Events"
+msgstr ""
+
+msgid "Include license keys"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Secret"
+msgstr ""
+
+msgid "Make a new secret"
+msgstr ""
+
+msgid "Remove this address"
+msgstr ""
+
+msgid "A secret is made when you save. Copy it into the receiving system to check signatures."
+msgstr ""
+
+msgid "Save webhooks"
+msgstr ""
+
+#. translators: %s: webhook address
+#, php-format
+msgid "Send a test to %s"
+msgstr ""
+
+msgid "Deliveries"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "The last 50 deliveries and their result. Kept for %d days."
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Event"
+msgstr ""
+
+msgid "(removed)"
+msgstr ""
+
+#. translators: 1: HTTP code, 2: attempts
+#, php-format
+msgid "Sent (HTTP %1$d, attempt %2$d)"
+msgstr ""
+
+#. translators: 1: last error, 2: time of the next try
+#, php-format
+msgid "Failed (%1$s); next try %2$s"
+msgstr ""
+
+#. translators: 1: last error, 2: time of the next try
+msgid "Waiting to be sent"
+msgstr ""
+
+#. translators: %s: last error
+#, php-format
+msgid "Gave up: %s"
 msgstr ""
 
 #. translators: 1: email, 2: order number
