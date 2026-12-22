@@ -55,7 +55,7 @@ class CLS_Setup {
 	}
 
 	/** Each step: [ done (bool|null for "check yourself"), title, what to do (HTML allowed: a, code, strong) ]. */
-	private static function steps() {
+	public static function steps() {
 		$products  = cls_products();
 		$settings  = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' );
 		$signup    = self::page_with( 'cielo_license_signup' );
