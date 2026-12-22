@@ -373,6 +373,41 @@ KEY license_id (license_id)
 		return 0;
 	}
 
+	/**
+	 * License ids matching a search: key (also a replaced one), owner email, a
+	 * site or staging copy, or the title. At most 500 per field.
+	 *
+	 * @return int[]
+	 */
+	public static function search( $search ) {
+		global $wpdb;
+		self::flush();
+		$search = trim( (string) $search );
+		if ( '' === $search ) {
+			return array();
+		}
+		$like  = '%' . $wpdb->esc_like( $search ) . '%';
+		$lower = '%' . $wpdb->esc_like( strtolower( $search ) ) . '%';
+		$l     = self::table();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own tables.
+		$ids = array_merge(
+			(array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$l} WHERE license_key LIKE %s OR email LIKE %s OR title LIKE %s LIMIT 500", $like, $lower, $like ) ),
+			(array) $wpdb->get_col( $wpdb->prepare( 'SELECT license_id FROM ' . self::table( 'old_keys' ) . ' WHERE license_key LIKE %s LIMIT 500', $like ) ),
+			(array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT license_id FROM ' . self::table( 'activations' ) . ' WHERE site LIKE %s LIMIT 500', $lower ) )
+		);
+		// Staging copies are in data: find candidates, then check the domains.
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, data FROM {$l} WHERE data LIKE %s LIMIT 500", '%' . $wpdb->esc_like( '"_license_staging"' ) . '%' ), ARRAY_A ) as $row ) {
+			$data = json_decode( (string) $row['data'], true );
+			foreach ( isset( $data['_license_staging'] ) && is_array( $data['_license_staging'] ) ? array_keys( $data['_license_staging'] ) : array() as $site ) {
+				if ( false !== strpos( (string) $site, strtolower( $search ) ) ) {
+					$ids[] = $row['id'];
+				}
+			}
+		}
+		// phpcs:enable
+		return array_values( array_unique( array_map( 'intval', $ids ) ) );
+	}
+
 	/** License ids active on a site (any plugin). */
 	public static function ids_on_site( $site ) {
 		global $wpdb;
