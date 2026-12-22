@@ -77,6 +77,7 @@ test:
     - python3 tests/woo_test.py
     - python3 tests/price_test.py
     - tests/client_test.sh
+    - python3 tests/updates_link_test.py
     - tests/sdk_test.sh
     - python3 tests/extras_test.py
     - python3 tests/allow_test.py

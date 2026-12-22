@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.6 (unreleased)
+
+### New
+- **Check for updates** link under the plugin on the Plugins page, for the license server and every plugin with the drop-in client or SDK 1.2.3. It asks the license server now (no saved answer) and says whether a new version was found, that the site needs a license to download it, that the plugin is up to date, or that the server could not be reached. Dashboard > Updates > *Check again* now also asks again instead of using the 12-hour answer.
+- The license API takes `fresh` on `update` and `update-many`: the server then looks the release up on GitHub or the release host again instead of using its saved copy for the hour, at most once every 5 minutes per release source.
+- Release check: `bin/build-zip.sh` (and so every CI build and release) fails if the bundled client no longer adds the Check for updates link. New `tests/updates_link_test.py` (12 checks).
+
 ## 1.4.5 (2026-12-22)
 
 More accurate site counting and licenses in their own tables: an editable list of staging hosts, public IP addresses counted as sites, multisite networks, install trends, and license tables that end the race for a license's last free site.

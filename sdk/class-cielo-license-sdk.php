@@ -133,6 +133,8 @@ class Cielo_License_SDK {
 								'domain' => $group['site'],
 								'items'  => array_values( $group['items'] ),
 								'report' => isset( $group['report'] ) ? $group['report'] : null,
+								// Dashboard > Updates > Check again: the server looks releases up again too.
+								'fresh'  => method_exists( 'Cielo_License_Client', 'force_check' ) && Cielo_License_Client::force_check(),
 							)
 						),
 					)

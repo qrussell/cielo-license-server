@@ -95,6 +95,21 @@ class Cielo_License_Client {
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
 
+	/** True while an admin's own "check now" runs: the server looks the release up again too. */
+	protected $fresh = false;
+
+	/** Whether an update answer was taken in this request (asked now, or by the SDK's batch). */
+	protected $taken = false;
+
+	/** Whether the last call reached no license server. */
+	protected $unreachable = false;
+
+	/** Whether this request is Dashboard > Updates > Check again (force-check), by someone who may update. */
+	public static function force_check() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress's own link; it only skips saved answers.
+		return is_admin() && ! empty( $_GET['force-check'] ) && current_user_can( 'update_plugins' );
+	}
+
 	/** How far a signed answer's time may be from this site's clock. */
 	const MAX_SKEW = DAY_IN_SECONDS;
 
@@ -178,6 +193,87 @@ class Cielo_License_Client {
 		add_action( 'admin_post_' . $this->args['option'], array( $this, 'handle_form' ) );
 		add_action( 'wp_ajax_' . $this->args['option'] . '_poll', array( $this, 'ajax_poll' ) );
 		add_filter( 'plugins_api', array( $this, 'details' ), 10, 3 );
+		add_filter( 'plugin_row_meta', array( $this, 'row_meta' ), 10, 2 );
+		add_action( 'admin_post_' . $this->args['option'] . '_updates', array( $this, 'check_updates' ) );
+		add_action( 'admin_notices', array( $this, 'updates_notice' ) );
+	}
+
+	/* ---------- Check for updates (Plugins page) ---------- */
+
+	/** A "Check for updates" link under the plugin's description on the Plugins page. */
+	public function row_meta( $meta, $file ) {
+		if ( $file !== $this->basename || ! current_user_can( 'update_plugins' ) ) {
+			return $meta;
+		}
+		$url    = wp_nonce_url( admin_url( 'admin-post.php?action=' . rawurlencode( $this->args['option'] . '_updates' ) ), $this->args['option'] . '_updates' );
+		$meta[] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Check for updates', 'cielo-license-client' ) . '</a>';
+		return $meta;
+	}
+
+	/**
+	 * Asks the license server and the release host now (no saved answers), then
+	 * has WordPress look again, and goes back to the Plugins page with the result.
+	 */
+	public function check_updates() {
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_die( esc_html__( 'You are not allowed to update plugins.', 'cielo-license-client' ), 403 );
+		}
+		check_admin_referer( $this->args['option'] . '_updates' );
+		$this->fresh       = true;
+		$this->unreachable = false;
+		$release           = $this->latest( true );
+		$current           = $this->version();
+		if ( $this->unreachable ) {
+			$result = 'fail';
+		} elseif ( ! $release ) {
+			$result = 'none';
+		} elseif ( version_compare( $release['version'], $current, '>' ) ) {
+			$result = '' !== $release['package'] ? 'new' : 'locked';
+		} else {
+			$result = 'none';
+		}
+		delete_site_transient( 'update_plugins' );
+		if ( function_exists( 'wp_update_plugins' ) ) {
+			wp_update_plugins(); // Fills the update list again, with this answer.
+		}
+		$args = array( 'cls_updates' => $this->args['option'] . ':' . $result );
+		if ( $release ) {
+			$args['cls_version'] = $release['version'];
+		}
+		wp_safe_redirect( add_query_arg( $args, self_admin_url( 'plugins.php' ) ) );
+		exit;
+	}
+
+	/** The result of Check for updates, on the Plugins page. */
+	public function updates_notice() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only picks a notice after a redirect; nothing is changed.
+		$got = isset( $_GET['cls_updates'] ) ? sanitize_text_field( wp_unslash( $_GET['cls_updates'] ) ) : '';
+		$ver = isset( $_GET['cls_version'] ) ? sanitize_text_field( wp_unslash( $_GET['cls_version'] ) ) : '';
+		// phpcs:enable
+		$parts = explode( ':', $got );
+		if ( 2 !== count( $parts ) || $parts[0] !== $this->args['option'] || ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+		$name = $this->args['name'];
+		$ver  = preg_replace( '/[^0-9A-Za-z.\-+]/', '', $ver );
+		if ( 'new' === $parts[1] ) {
+			/* translators: 1: plugin name, 2: version */
+			$text  = sprintf( __( '%1$s %2$s is available. Update it below.', 'cielo-license-client' ), $name, $ver );
+			$class = 'notice-warning';
+		} elseif ( 'locked' === $parts[1] ) {
+			/* translators: 1: plugin name, 2: version */
+			$text  = sprintf( __( '%1$s %2$s is available, but this site needs a license to download it.', 'cielo-license-client' ), $name, $ver );
+			$class = 'notice-warning';
+		} elseif ( 'none' === $parts[1] ) {
+			/* translators: 1: plugin name, 2: version */
+			$text  = sprintf( __( '%1$s is up to date (version %2$s).', 'cielo-license-client' ), $name, $this->version() );
+			$class = 'notice-success';
+		} else {
+			/* translators: %s: plugin name */
+			$text  = sprintf( __( 'Could not check for %s updates: the license server or the release host did not answer. Please try again later.', 'cielo-license-client' ), $name );
+			$class = 'notice-error';
+		}
+		echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
 	}
 
 	/* ---------- The saved license ---------- */
@@ -306,7 +402,8 @@ class Cielo_License_Client {
 								'version'     => $this->version(),
 							),
 							'' !== $this->network() ? array( 'network' => $this->network() ) : array(),
-							'update' === $action ? array( 'report' => $this->report() ) : array()
+							'update' === $action ? array( 'report' => $this->report() ) : array(),
+							'update' === $action && $this->fresh ? array( 'fresh' => 1 ) : array()
 						)
 					),
 				)
@@ -320,12 +417,14 @@ class Cielo_License_Client {
 			}
 			$this->keep_offers( $action, $data );
 			$this->reached( true );
+			$this->unreachable = false;
 			if ( 'rate_limited' === $data['status'] ) {
 				return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
 			}
 			return $data;
 		}
 		$this->reached( false );
+		$this->unreachable = true;
 		return $error;
 	}
 
@@ -697,7 +796,7 @@ class Cielo_License_Client {
 	public function update_item() {
 		$license  = $this->get();
 		$licensed = '' !== $license['key'] && $this->site() === $license['site'];
-		if ( is_array( get_transient( $licensed ? 'cls_client_' . md5( $this->args['option'] ) : 'cls_client_anon_' . md5( $this->args['option'] ) ) ) ) {
+		if ( ! self::force_check() && is_array( get_transient( $licensed ? 'cls_client_' . md5( $this->args['option'] ) : 'cls_client_anon_' . md5( $this->args['option'] ) ) ) ) {
 			return null;
 		}
 		return array(
@@ -721,6 +820,7 @@ class Cielo_License_Client {
 		if ( $check && ( empty( $data['status'] ) || 'rate_limited' === $data['status'] || ! $this->signed( 'update', $data ) ) ) {
 			return null;
 		}
+		$this->taken = true;
 		if ( $check ) { // A batch answer: what request() does for its own answers.
 			$this->keep_offers( 'update', $data );
 			$this->reached( true );
@@ -1064,7 +1164,16 @@ class Cielo_License_Client {
 		if ( ! is_object( $transient ) || empty( $transient->checked ) ) {
 			return $transient;
 		}
-		$release = $this->latest();
+		static $forced = array();
+		if ( self::force_check() && empty( $forced[ $this->basename ] ) && ! $this->taken ) {
+			// Dashboard > Updates > Check again: ask now, once per page load.
+			$forced[ $this->basename ] = true;
+			$this->fresh               = true;
+			$release                   = $this->latest( true );
+			$this->fresh               = false;
+		} else {
+			$release = $this->latest();
+		}
 		if ( ! $release ) {
 			return $transient;
 		}
@@ -1546,7 +1655,8 @@ class Cielo_License_Client {
 			$result  = $this->deactivate();
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'License deactivated on this site. You can now activate it on another site.', 'cielo-license-client' );
 		} else {
-			$data    = $this->check( true );
+			$this->fresh = true;
+			$data        = $this->check( true );
 			$message = null === $data ? __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) : $this->status_text( $data['status'], $data );
 			delete_site_transient( 'update_plugins' );
 		}

@@ -79,6 +79,23 @@ class CLS_API {
 	}
 
 	/** The call being answered: action, site and plugin, for the signature. */
+	/**
+	 * The site's admin asked to check for updates now (client "fresh", SDK 1.2.3):
+	 * the release is looked up again instead of from the hour's saved copy, at
+	 * most once per release source every 5 minutes, so the flag can't be used to
+	 * hammer GitHub or the release host.
+	 */
+	private static $fresh = false;
+
+	/** Whether to look a release up again now (see $fresh). */
+	private static function refetch( $cache_key ) {
+		if ( ! self::$fresh || get_transient( $cache_key . '_f' ) ) {
+			return false;
+		}
+		set_transient( $cache_key . '_f', 1, 5 * MINUTE_IN_SECONDS );
+		return true;
+	}
+
 	private static $call = array(
 		'action' => '',
 		'site'   => '',
@@ -123,6 +140,7 @@ class CLS_API {
 		if ( ! is_array( $p ) ) {
 			$p = $request->get_body_params();
 		}
+		self::$fresh = ! empty( $p['fresh'] );
 		cls_request_context(
 			array(
 				'plugin'  => isset( $p['plugin'] ) ? sanitize_key( (string) $p['plugin'] ) : '',
@@ -481,6 +499,7 @@ class CLS_API {
 						'plugin'      => $slug,
 						'version'     => isset( $item['version'] ) && is_string( $item['version'] ) ? $item['version'] : '',
 						'report'      => null === $report ? null : array_merge( $report, array( 'licensed' => ! empty( $item['licensed'] ) ) ),
+						'fresh'       => ! empty( $body['fresh'] ),
 					)
 				)
 			);
@@ -745,7 +764,7 @@ class CLS_API {
 		}
 		$cache_key = 'cls_release_' . md5( $repo );
 		$cached    = get_transient( $cache_key );
-		if ( is_array( $cached ) ) {
+		if ( is_array( $cached ) && ! self::refetch( $cache_key ) ) {
 			return $cached;
 		}
 		$last    = get_option( 'cls_last_release_' . md5( $repo ) );
@@ -864,7 +883,7 @@ class CLS_API {
 		}
 		$cache_key = 'cls_release_' . md5( 'url:' . $url );
 		$cached    = get_transient( $cache_key );
-		if ( is_array( $cached ) ) {
+		if ( is_array( $cached ) && ! self::refetch( $cache_key ) ) {
 			return $cached;
 		}
 		$last     = get_option( 'cls_last_release_' . md5( 'url:' . $url ) );

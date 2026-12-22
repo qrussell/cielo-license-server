@@ -15,7 +15,7 @@ Versions before 1.4.2 have no updater (`Update URI: false`): install the first r
 
 1. Branch `release/X.Y.Z`. Set the version in `cielo-license-server/cielo_license_server.php` (` * Version:` and `CLS_VERSION`) and `docs/index.html` (`data-version` and the script's fallback), and anywhere else the previous release did (`docs/GUIDE.md`). **Then** run `bin/make-pot.sh` (the translation template carries the version, and the tag pipeline fails if it is stale); `bin/make-pot.sh --check` should say it is current.
 2. `CHANGELOG.md`: `## X.Y.Z (YYYY-MM-DD)`, a one-line summary, then `### New`, `### Fixes`, `### Upgrading` as needed. Full URLs only: the section is the release text on both sites (`bin/release-notes.sh X.Y.Z` prints it).
-3. Check: `RELEASE_TAG=vX.Y.Z bin/build-zip.sh && unzip -l dist/cielo-license-server.zip`.
+3. Check: `RELEASE_TAG=vX.Y.Z bin/build-zip.sh && unzip -l dist/cielo-license-server.zip`. The build fails if the bundled client lost the Plugins page *Check for updates* link: every release must have it.
 4. MR, merge, then tag the merge commit: `git tag -a vX.Y.Z -m "Cielo License Server X.Y.Z" && git push origin vX.Y.Z`. The builds fail if the tag and the version differ.
 5. Check both releases: GitLab `…/-/releases/vX.Y.Z`, GitHub `gh api repos/qrussell/cielo-license-server/releases/latest --jq '{tag_name, assets: [.assets[].name]}'` (`cielo-license-server.zip`, and `cielo-license-server.zip.sig` once signing is set up). Check the signature: `php bin/release-sign.php verify cielo-license-server.zip cielo-license-server.zip.sig cielo-license-server X.Y.Z <public key>`.
 
