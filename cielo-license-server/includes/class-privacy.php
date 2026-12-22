@@ -156,6 +156,7 @@ class CLS_Privacy {
 			foreach ( $license['domains'] as $domain ) {
 				cls_remove_domain( $license['id'], $domain, 'erased' );
 				cls_forget_report( $domain );
+				CLS_Trends::forget( $domain );
 			}
 			update_post_meta( $license['id'], '_license_email', '' );
 			delete_post_meta( $license['id'], '_license_log' );

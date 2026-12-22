@@ -51,7 +51,7 @@ class CLS_Health {
 
 	/** Daily tasks are scheduled and not more than a day late. */
 	public static function cron() {
-		$hooks = array( 'cls_audit_purge', 'cls_license_ends' );
+		$hooks = array( 'cls_audit_purge', 'cls_license_ends', 'cls_trends_snapshot' );
 		if ( 'off' !== get_option( 'cls_reminders', 'paid' ) ) {
 			$hooks[] = 'cls_renewal_reminders';
 		}
