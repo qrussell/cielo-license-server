@@ -18,12 +18,18 @@ The shared integration standard is built: every plugin asks about its features t
 ### Upgrading
 - Plugins get this by shipping the new SDK folder. `features_unlocked()` and `includes()` work as before.
 
-## 1.4.6 (unreleased)
+## 1.4.6 (2026-12-22)
+
+A Check for updates link on the Plugins page, and update checks that ask again when you ask.
 
 ### New
 - **Check for updates** link under the plugin on the Plugins page, for the license server and every plugin with the drop-in client or SDK 1.2.3. It asks the license server now (no saved answer) and says whether a new version was found, that the site needs a license to download it, that the plugin is up to date, or that the server could not be reached. Dashboard > Updates > *Check again* now also asks again instead of using the 12-hour answer.
 - The license API takes `fresh` on `update` and `update-many`: the server then looks the release up on GitHub or the release host again instead of using its saved copy for the hour, at most once every 5 minutes per release source.
 - Release check: `bin/build-zip.sh` (and so every CI build and release) fails if the bundled client no longer adds the Check for updates link. New `tests/updates_link_test.py` (12 checks).
+
+### Upgrading
+- Sites on 1.4.5 or older keep their last update answer for up to 12 hours, so 1.4.6 may show up late there: install it by hand from the release zip, or wait. From 1.4.6 on, *Check for updates* (Plugins page) and Dashboard > Updates > *Check again* ask at once.
+- Client plugins can ship the new SDK copy (1.2.3) to get the link too; the license server's own copy already has it.
 
 ## 1.4.5 (2026-12-22)
 
