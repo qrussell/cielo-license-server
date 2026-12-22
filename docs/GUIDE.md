@@ -446,6 +446,8 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | --- | --- |
 | Customer moves to a new domain | They click **Deactivate on this site** on the old site, then **Activate** on the new one. Old site gone: **Free this site** on My licenses, or you free it on the license screen (tick the site, Update). |
 | Customer lost the key | **Email it to me** on My licenses, or tick *Email the key to the owner* on the license screen. |
+| Find a license | Licenses: search for a key (also a replaced one), an email or a site, and narrow the list by plugin, status (Active, Ended, Revoked) and kind. |
+| A key leaked or was shared | On the license screen tick *Issue a new key when I update* (and *Email the key to the owner*), then Update. The old key stops working at once; sites, plan and dates stay. For 30 days, sites still using the old key are told to enter the new one (they are never shown it), then the old key is simply unknown. The audit log keeps which key was replaced. |
 | Customer changed email | Change *Owner email* on the license screen; the site must then activate with the new email. |
 | Extend or renew by hand | Change *Updates through* (or clear it for lifetime). An expired license with a future date becomes active again. |
 | Abuse, chargeback | Set *Status* to Revoked. The site keeps the plugin but gets no updates; the client shows "turned off". |

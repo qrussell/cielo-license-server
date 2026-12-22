@@ -73,7 +73,26 @@ msgstr ""
 msgid "License key"
 msgstr ""
 
-msgid "Made automatically. It never changes, also when the license is renewed or upgraded."
+msgid "Made automatically. It stays the same when the license is renewed or upgraded."
+msgstr ""
+
+msgid "Issue a new key when I update (for a key that leaked or was shared)"
+msgstr ""
+
+#. translators: %d: number of days
+#, php-format
+msgid "The old key stops working at once. Sites, plan and dates stay with the license. For %d days, sites still using the old key are told to enter the new one, which they are never shown. Tick \"Email the key to the owner\" below to send the new key."
+msgstr ""
+
+msgid "Replaced keys"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "told to use the new key until %s"
+msgstr ""
+
+msgid "unknown to the License API now"
 msgstr ""
 
 msgid "Owner email"
@@ -266,6 +285,18 @@ msgid "Revoked"
 msgstr ""
 
 msgid "Ended"
+msgstr ""
+
+msgid "All plugins"
+msgstr ""
+
+msgid "Any status"
+msgstr ""
+
+msgid "Any kind"
+msgstr ""
+
+msgid "Made by hand"
 msgstr ""
 
 msgid "Active installations"
@@ -1031,6 +1062,9 @@ msgstr ""
 msgid "Too many requests. Try again in a few minutes."
 msgstr ""
 
+msgid "This license key was replaced by a new one. Enter the new key from your license email or My licenses."
+msgstr ""
+
 msgid "License key not found."
 msgstr ""
 
@@ -1106,13 +1140,13 @@ msgstr ""
 msgid "Integrate file downloaded"
 msgstr ""
 
-msgid "Made by hand"
-msgstr ""
-
 msgid "Edited"
 msgstr ""
 
 msgid "Key emailed to the owner"
+msgstr ""
+
+msgid "New key issued (the old one was replaced)"
 msgstr ""
 
 msgid "Moved to the trash"
@@ -1341,9 +1375,6 @@ msgid "License email sent."
 msgstr ""
 
 msgid "You have no licenses yet."
-msgstr ""
-
-msgid "All plugins"
 msgstr ""
 
 #. translators: %s: plan name

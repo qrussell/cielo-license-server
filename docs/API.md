@@ -27,7 +27,7 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 | `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below). The body may carry `report`, the site's system report (below) |
 | `download` (GET) | for products whose updates come from this server only: the signed link from `update`, redirects to the release zip; 403 once expired, changed or no longer licensed; 404 `not_served` for other products |
 
-Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
+Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
 
 **Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses (filter `cls_is_dev_domain`). They activate, verify and update like any site. Staging subdomains of real domains count. `domain_limit` names only the sites that count.
 
