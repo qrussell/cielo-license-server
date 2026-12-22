@@ -452,4 +452,56 @@ class CLS_CLI {
 		}
 		WP_CLI::success( 'Everything that can be checked here is done.' );
 	}
+
+	/**
+	 * Copies licenses into the license tables now, or shows how far the copy is.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--status]
+	 * : Only show how far the copy is.
+	 *
+	 * [--verify]
+	 * : Compare every license with its rows and list the ones that differ.
+	 *
+	 * [--again]
+	 * : Copy every license again, from the start.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp cielo-license migrate
+	 *     wp cielo-license migrate --verify
+	 */
+	public function migrate( $args, $assoc ) {
+		if ( ! CLS_Store::ready() ) {
+			WP_CLI::error( 'The license tables are not made yet. Open any admin page once, then try again.' );
+		}
+		if ( ! empty( $assoc['status'] ) ) {
+			$p = CLS_Store::progress();
+			WP_CLI::log( CLS_Store::status_line()[1] );
+			WP_CLI::log( sprintf( 'State: %s. Copied: %d. Last id: %d.', $p['state'], $p['copied'], $p['last_id'] ) );
+			return;
+		}
+		if ( ! empty( $assoc['verify'] ) ) {
+			$bad = CLS_Store::verify();
+			if ( $bad ) {
+				WP_CLI::error( sprintf( '%d license(s) differ from their rows: %s. Run: wp cielo-license migrate --again', count( $bad ), implode( ', ', $bad ) ) );
+			}
+			WP_CLI::success( 'Every license matches its rows.' );
+			return;
+		}
+		if ( ! empty( $assoc['again'] ) || 'done' !== CLS_Store::progress()['state'] ) {
+			if ( ! empty( $assoc['again'] ) || 'pending' === CLS_Store::progress()['state'] ) {
+				CLS_Store::start();
+			}
+			do {
+				$n = CLS_Store::migrate();
+				if ( $n ) {
+					WP_CLI::log( sprintf( 'Copied %d.', $n ) );
+				}
+			} while ( $n );
+			wp_clear_scheduled_hook( 'cls_store_migrate' );
+		}
+		WP_CLI::success( CLS_Store::status_line()[1] );
+	}
 }

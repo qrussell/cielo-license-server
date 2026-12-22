@@ -516,7 +516,7 @@ Licenses > **Audit log** lists what administrators did and who did it, newest fi
 
 Three ways to work with licenses from outside the admin screens (1.4.4). Each change is in the audit log.
 
-- **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, and `check-setup` (the Setup steps and Site Health tests). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
+- **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, `check-setup` (the Setup steps and Site Health tests), and `migrate` (copy licenses into the license tables now; `--status`, `--verify`). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
 - **Management API**, from other machines: the same actions over REST under `cielo-licenses/v1/admin/`, for an administrator signed in with an application password (Users > Profile > Application Passwords). See docs/API.md.
 - **Webhooks**, to tell other systems: Licenses > Settings > Webhooks sends a signed message to an address when a license is made, changed, revoked or given a new key, or a site is activated or freed. Copy each address's secret into the receiving system to check the `X-Cielo-Signature` header. *Send a test* checks the address; Deliveries shows what was sent and retried.
 
