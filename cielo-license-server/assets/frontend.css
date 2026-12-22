@@ -351,6 +351,12 @@
 .cls-ui .cls-product-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .cls-ui .cls-product-list li { margin: 0; }
 
+/* ---------- Changing plans ---------- */
+.cls-ui details.cls-switch { border-top: 1px solid var(--cls-line); padding: .6rem 0; }
+.cls-ui details.cls-switch summary { cursor: pointer; font-weight: 600; }
+.cls-ui details.cls-switch summary .cls-small { font-weight: 400; }
+.cls-ui details.cls-switch ul { margin: .6rem 0 .9rem 1.2rem; padding: 0; }
+
 /* ---------- Sign-in ---------- */
 .cls-ui details.cls-password { margin-top: 1.25rem; border-top: 1px solid var(--cls-line); padding-top: 1rem; }
 .cls-ui details.cls-password summary { cursor: pointer; font-weight: 600; margin-bottom: .75rem; }

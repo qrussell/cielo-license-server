@@ -103,6 +103,7 @@ Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 o
 | `render_box()` | The License box, for your own settings page (with `license_page => false`). Admins only. |
 | `cielo_license_stopped( 'acme-widgets' )` | True when a plugin that declares `client.closed_off` must stop: its license or trial ended and the store's terms say so, or the store closed that way. Always false otherwise. |
 | `terms()`, `trial_ends()`, `closing()` | The product's signed terms, when this site's trial ends, and an announced closing. The License box shows all of it already. |
+| `grace_ends()` | Until when an ended license's premium features stay on (Unix time), or 0. `state()` is `grace` until then; `cielo_license_allowed()` already follows it. |
 | `offers()` | What the box offers now (`free`, `buy`, `buy_url`, `unlicensed`, `features`). Rarely needed in product code. |
 
 ### Gating premium features

@@ -74,7 +74,7 @@ make_plugin
 OUT=$(php "$REPO/test-kit/check-files.php" "$P"); ok "files: a plugin that follows the standard passes" $? "$OUT"
 grep -q ' 0 warnings, 0 failed' <<< "$OUT"; ok "files: and without a warning" $? "$OUT"
 OUT=$(play); ok "store: a plugin that follows the standard passes every state" $? "$OUT"
-grep -q '^53 passed, 0 failed' <<< "$OUT"; ok "store: 51 states and the two uninstall checks ran" $? "$OUT"
+grep -q '^55 passed, 0 failed' <<< "$OUT"; ok "store: 53 states and the two uninstall checks ran" $? "$OUT"
 grep -q " passed, " <<< "$OUT" && ! grep -q WARN <<< "$OUT"; ok "store: every feature was probed" $? "$OUT"
 python3 - "$P/cielo-license.json" <<'PY'
 import json, sys

@@ -69,7 +69,7 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.local_mode` | yes | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). **Now** (SDK 1.1.2) |
 | `client.closed_off` | yes | Only for a product with no free use: one sentence, what "the plugin has stopped" means for it, after a license or trial ends (section 7) or under the closing protocol (section 8a). A product that sets it **must** ask `cielo_license_stopped()` (section 5). **Now** (SDK 1.2.5) |
 | `features` | yes | Only for a public site that has not reached the store in its first 7 days (section 8); after that the store's answers decide. **Now** (SDK 1.2.5) |
-| everything else (`plans`, `unlicensed`, `trial_days`, `ended`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
+| everything else (`plans`, `unlicensed`, `trial_days`, `grace_days`, `ended`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
 Example of the `client` block:
 
@@ -161,6 +161,7 @@ Every product **must** say, in its own docs before its first release with a prem
 | New install, no answer yet (first 7 days) | The SDK | Full functionality | **Now** (7 days: SDK 1.2.5) |
 | Answer received, no license | Store: *Features without a license* | Full (until a product is switched to paid) | **Now** |
 | Free trial running | Store: *Free trial (days)* | Full; the License box shows days left | **Now** (SDK 1.2.5) |
+| License ended, grace days running | Store: *Grace days after a license ends* | Full, for what the license's plan included; the License box names the last day | **Now** (SDK 1.2.5) |
 | Trial or license ended | Store: *After a license or trial ends* | As without a license; updates follow *Updates without a license* | **Now** (choice per product: SDK 1.2.5) |
 | License revoked (refund, chargeback) | Store | Same as no license | **Now** |
 | Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Now** (SDK 1.1.2) |

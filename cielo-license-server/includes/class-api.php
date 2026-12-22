@@ -108,7 +108,7 @@ class CLS_API {
 	/** An answer, signed (see CLS_Signing) when it answers a client call. */
 	private static function answer( $data, $code = 200 ) {
 		if ( '' !== self::$call['action'] && is_array( $data ) ) {
-			$offers = cls_product_offers( self::$call['plugin'], self::$call['site'], self::$license_made, isset( $data['status'] ) ? (string) $data['status'] : '' );
+			$offers = cls_product_offers( self::$call['plugin'], self::$call['site'], self::$license_made, isset( $data['status'] ) ? (string) $data['status'] : '', isset( $data['expires'] ) ? (string) $data['expires'] : '' );
 			if ( $offers ) {
 				$data = array_merge( $data, $offers );
 			}

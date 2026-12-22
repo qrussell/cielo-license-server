@@ -38,5 +38,5 @@ foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_t
 
 // Settings, keys, logs and transients (cls_*), and the consent kept on accounts.
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'cls_' ) . '%', $wpdb->esc_like( '_transient_cls_' ) . '%', $wpdb->esc_like( '_transient_timeout_cls_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
-$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", 'cls_news_consent' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN ( %s, %s, %s, %s )", 'cls_news_consent', 'cls_credit', 'cls_credit_log', 'cls_credit_order' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
 wp_cache_flush();

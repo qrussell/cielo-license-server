@@ -414,6 +414,7 @@ class CLS_Admin {
 			'freed_admin'   => __( 'Freed by an administrator', 'cielo-license-server' ),
 			'order'         => __( 'Order paid', 'cielo-license-server' ),
 			'refunded'      => __( 'Order refunded or cancelled', 'cielo-license-server' ),
+			'refund_asked'  => __( 'The customer asked for a refund', 'cielo-license-server' ),
 			'erased'        => __( 'Personal data erased', 'cielo-license-server' ),
 			'moved'         => __( 'Freed: the license moved to another site', 'cielo-license-server' ),
 			'staging'       => __( 'Staging copy started (14 days, no site used)', 'cielo-license-server' ),
@@ -1165,6 +1166,7 @@ class CLS_Admin {
 					) ),
 					'free_features' => array( __( 'Premium features that stay free', 'cielo-license-server' ), 'text', __( 'With Need a license: the feature keys (see Premium features below) that work without one all the same, separated by commas. Empty: every premium feature needs a license.', 'cielo-license-server' ), 'export-pdf' ),
 					'trial_days'    => array( __( 'Free trial (days)', 'cielo-license-server' ), 'number', __( 'With Need a license: a new site uses everything for this many days, counted from its first check-in. Reinstalling the plugin does not start it again. 0: no trial.', 'cielo-license-server' ), '0' ),
+					'grace_days'    => array( __( 'Grace days after a license ends', 'cielo-license-server' ), 'number', __( 'With Need a license: the premium features keep working for this many days after a license ends, so a late renewal breaks nothing. 0: none.', 'cielo-license-server' ), '0' ),
 					'ended'         => array( __( 'After a license or trial ends', 'cielo-license-server' ), 'select', __( 'With Need a license. When features work fully without a license, they do after one ends too.', 'cielo-license-server' ), array(
 						'same' => array( $ended['same'], __( 'the default. The premium features turn off; the plugin keeps working.', 'cielo-license-server' ) ),
 						'full' => array( $ended['full'], __( 'everything keeps working. Updates follow Updates without a license.', 'cielo-license-server' ) ),
@@ -1698,6 +1700,7 @@ class CLS_Admin {
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
 				'free_features'  => implode( ', ', cls_clean_feature_keys( isset( $row['free_features'] ) && is_string( $row['free_features'] ) ? $row['free_features'] : '' ) ),
 				'trial_days'     => CLS_Product_Terms::clean_days( isset( $row['trial_days'] ) ? $row['trial_days'] : 0 ),
+				'grace_days'     => CLS_Product_Terms::clean_days( isset( $row['grace_days'] ) ? $row['grace_days'] : 0 ),
 				'ended'          => CLS_Product_Terms::clean_ended( isset( $row['ended'] ) ? $row['ended'] : '' ),
 				'usage_terms'    => CLS_Product_Terms::clean_text( isset( $row['usage_terms'] ) ? $row['usage_terms'] : '' ),
 				'closed_off'     => isset( $row['closed_off'] ) && is_string( $row['closed_off'] ) ? sanitize_text_field( $row['closed_off'] ) : '',

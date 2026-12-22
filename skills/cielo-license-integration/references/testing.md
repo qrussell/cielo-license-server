@@ -8,7 +8,7 @@ php /tmp/cielo/test-kit/check-files.php path/to/acme-widgets
 php /tmp/cielo/test-kit/play-store.php --wp=/path/to/test-site --plugin=acme-widgets --test-site
 ```
 
-The first checks the files; the second plays a pretend store through 51 license states and outages, trials, a closed store and a moved one, on a **test site** (it runs the plugin's `uninstall.php` at the end; `--keep-data` skips that). Write a `cielo-license-probes.php` that uses each premium feature the way the plugin does, or the kit only sees what the SDK answers. See `test-kit/README.md`.
+The first checks the files; the second plays a pretend store through 53 license states and outages, trials, a closed store and a moved one, on a **test site** (it runs the plugin's `uninstall.php` at the end; `--keep-data` skips that). Write a `cielo-license-probes.php` that uses each premium feature the way the plugin does, or the kit only sees what the SDK answers. See `test-kit/README.md`.
 
 ## Conformance checklist (before every release)
 
@@ -56,6 +56,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | `terms` with a trial running / over, `ended` `same` / `full` / `stop`, `free` features | On during the trial; after it as `ended` says; free features stay on |
 | `terms.closing` announced / in effect, then an answer without it | Notice; the final state on the day, also with the server down; back to normal |
 | `terms.plans` / none; `terms.account` with a paid license | Plans listed with price and Buy; none: no Buy button. *Manage my subscription* link |
+| `terms.grace` with status `expired`, before and after those days | Premium features on, and the box names the last day; then as after the end |
 | `terms.successor`, same key / another key, before / after `at` | New address first from that day; its key trusted; the old key refused |
 | `notice` / `updates_end` | Notice shown; no package after the date |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |

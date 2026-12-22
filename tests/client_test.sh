@@ -329,6 +329,18 @@ switch ( getenv( 'STEP' ) ) {
 		update_option( 'notebook_license_terms', array( 'ts' => time() + 60 ) + $over );
 		$c->check( true );
 		ok( 'terms: an answer signed before the terms kept does not replace them', 'trial_ended' === $c->state(), get_option( 'notebook_license_terms' ) );
+		// Grace days after a license ended.
+		$was  = get_option( 'notebook_license' );
+		$late = function ( $days, $grace ) use ( $was, $over, $c ) {
+			update_option( 'notebook_license', array( 'key' => 'CIELO-OLD', 'status' => 'expired', 'expires' => gmdate( 'Y-m-d', time() - $days * DAY_IN_SECONDS ), 'site' => $c->site(), 'includes' => array( 'updates' ) ) + (array) $was );
+			update_option( 'notebook_license_terms', array( 'trial_ends' => 0, 'grace' => $grace, 'ended' => 'stop' ) + $over );
+		};
+		$late( 5, 14 );
+		ok( 'grace: premium features keep working after a license ends, and the box says until when', 'grace' === $c->state() && $c->features_unlocked() && ! $c->stopped() && ! $c->features_unlocked( 'addons' ) && false !== strpos( $c->status_text( 'expired' ), 'through ' . gmdate( 'Y-m-d', time() + 9 * DAY_IN_SECONDS ) ), array( $c->state(), $c->status_text( 'expired' ) ) );
+		$late( 15, 14 ); $past = $c->state();
+		$late( 5, 0 );
+		ok( 'grace: not longer, and not without such days', 'ended' === $past && 'ended' === $c->state() && ! $c->features_unlocked(), array( $past, $c->state() ) );
+		update_option( 'notebook_license', $was );
 		update_option( 'notebook_license_terms', array( 'ended' => 'stop' ) + $over );
 		$closed = new Acme_License_Client( array( 'servers' => array(), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'closed_off' => 'The shop page is closed.' ) );
 		ob_start(); $closed->stopped_notice(); $c->stopped_notice(); $note = ob_get_clean();

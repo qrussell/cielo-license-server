@@ -160,6 +160,7 @@ What the plugin does on a site with no license, during a free trial, and after a
 | **Features without a license** | **Work fully** (default): every feature works and a license is optional. **Need a license**: the plugin turns off its licensed (premium) features until it has a valid license; the plugin itself keeps working. The plugin checks this with `cielo_license_allowed()` (section 6). |
 | **Premium features that stay free** | With *Need a license*: feature keys that work without one all the same. |
 | **Free trial (days)** | With *Need a license*: a new site uses everything for this many days from its first check-in. Reinstalling does not start it again. When a product gets a trial, sites already using it get the whole trial from that day. 0: no trial. |
+| **Grace days after a license ends** | With *Need a license*: the premium features keep working for this many days after a license ends, so a late renewal breaks nothing. The License box names the last day. New versions still follow *Sites without a license*. Older plugin versions keep their features on too. 0 (default): none. Needs SDK 1.2.5 for the text in the box. |
 | **After a license or trial ends** | **The same as without a license** (default), **Keep working fully**, or **Stop working**, which only a plugin made for it does (see *What "stopped" means* below); any other plugin turns its premium features off. |
 | **Usage terms shown in the plugin** | A few plain sentences for the License box. |
 | **A change to this group applies to** | **Every site** (default), or **New installs only**: sites already using the plugin, and licenses already made, keep the terms they have. With a date, the change waits until then. The card lists who has which terms, and a tick box gives every site the same ones again. |
@@ -319,6 +320,25 @@ Signed out, it offers two ways in (1.4.7). Both always work:
 Accounts that can edit your site (authors, shop managers, administrators) get no sign-in link and use their password. The filter `cls_signin_link_allowed` changes who may.
 
 Set the page's address under Settings > Store > *My licenses page* (https): it then travels to every site, and the License box of a paid license shows **Manage my subscription** (SDK 1.2.5).
+
+#### Changing plans and renewing
+
+With WooCommerce, each license on My licenses lists the other plans of its product that are on sale, and *Renew* for its own plan. The customer sees, before the checkout, what the change means: the days left, what they count for, what is paid today, what stays as credit, and the new end date.
+
+- **The key stays the same.** Sites notice the new plan at their next check. Nothing changes until the order is paid.
+- **Unused time is credited, both ways** (monthly to yearly, yearly to monthly): what was paid for the current term × whole days left ÷ days in the term. A lifetime license can't be changed. A free one can become a paid one.
+- **What is left over stays on the account** as credit and comes off the next license the customer buys or renews. It is never paid out. See or change it on the user's profile (administrators only), under *License credit*.
+- **A new plan starts today; a renewal** adds its term after the current end date.
+- **A plan for fewer sites** than are in use can't be chosen until sites are freed.
+- In the cart and on the order the credit is a coupon called `license-credit`, so taxes are right. An unpaid order sets account credit aside; cancelling the order gives it back, and a new checkout replaces the old order.
+- **WooCommerce Subscriptions**: after a change the old plan's subscription is cancelled. Account credit pays renewal orders first.
+- A full refund of a plan change puts the old plan and its credit back. To refund everything, refund the newest order first.
+
+Only orders paid since 1.4.7 have credit: the server did not note what earlier ones cost.
+
+#### Asking for a refund
+
+For 30 days after a customer first buys a product, My licenses shows **Ask the store for a refund**. Changing plans or buying again does not restart those days. You get an email with the orders (Settings > Emails > *Refund asked for*), and each order gets a note. Nothing is paid back by itself: refund the orders in full in WooCommerce, the newest first, and the license is turned off.
 
 ## 6. Add licensing to your plugin
 

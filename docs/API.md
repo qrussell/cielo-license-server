@@ -157,6 +157,7 @@ cls-sig-v2
 | `ended` | what happens once a license or trial is over, when `features` is `licensed`: `same` (as without a license), `full` (keep working) or `stop` (the plugin stops, only if it declares `closed_off`; otherwise `same`) |
 | `free` | premium feature keys that need no license even so. Left out when empty. |
 | `trial_ends` | when this site's free trial ends or ended (Unix time). Left out when the product has no trial. |
+| `grace` | days the premium features stay on after the license's `expires` day. Left out when none. During them `features` is `full` in the answer `expired`, for clients that don't read `terms`. |
 | `text` | usage terms to show in the License box. Left out when empty. |
 | `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
 | `plans` | the plans on sale, cheapest first, ten at most: `[{ id, name, price, sites, includes }]`. `price` is words to show as they are ("$20.00 for 1 year"); `sites` 0 means no limit; `id` is the `plan` for `claim`. Left out when nothing is on sale. |

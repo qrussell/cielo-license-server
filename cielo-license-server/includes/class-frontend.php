@@ -257,6 +257,16 @@ class CLS_Frontend {
 		} elseif ( 'password' === $done ) {
 			echo '<p class="cls-notice"><span>' . esc_html__( 'Check your email for a link to choose your password. The sign-in link by email keeps working too.', 'cielo-license-server' ) . '</span></p>';
 		}
+		if ( 'refund' === $done ) {
+			echo '<p class="cls-notice"><span>' . esc_html__( 'The store has your refund request and answers by email.', 'cielo-license-server' ) . '</span></p>';
+		} elseif ( 'no_refund' === $done ) {
+			echo '<p class="cls-notice"><span>' . esc_html__( 'A refund can no longer be asked for here, or was asked for already.', 'cielo-license-server' ) . '</span></p>';
+		}
+		$credit = CLS_Switch::balance( $user->ID );
+		if ( $credit > 0 ) {
+			/* translators: %s: amount */
+			echo '<p class="cls-notice"><span>' . esc_html( sprintf( __( 'Your account has %s in credit. It comes off the next license you buy or renew here.', 'cielo-license-server' ), CLS_Prices::display( $credit ) ) ) . '</span></p>';
+		}
 		if ( ! $licenses ) {
 			echo '<div class="cls-blank"><p>' . esc_html__( 'You have no licenses yet.', 'cielo-license-server' ) . '</p></div>' . CLS_Signin::password_form() . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in password_form().
 			return ob_get_clean();
@@ -320,6 +330,10 @@ class CLS_Frontend {
 					echo '</li>';
 				}
 				echo '</ul>';
+			}
+			$panel = CLS_Switch::panel( $license, $user->ID );
+			if ( '' !== $panel ) {
+				echo '</div><div class="cls-panel cls-panel-wide"><span class="cls-label">' . esc_html__( 'Plan', 'cielo-license-server' ) . '</span>' . $panel; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in panel().
 			}
 			echo '</div></div></article>';
 		}

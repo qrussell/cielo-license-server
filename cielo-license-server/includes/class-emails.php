@@ -47,6 +47,10 @@ class CLS_Emails {
 				'label'        => __( 'Sign-in link for My licenses', 'cielo-license-server' ),
 				'placeholders' => array( 'store', 'link' ),
 			),
+			'refund'      => array(
+				'label'        => __( 'Refund asked for (to the store)', 'cielo-license-server' ),
+				'placeholders' => array( 'product', 'store', 'email', 'orders' ),
+			),
 			'end_notice'  => array(
 				'label'        => __( 'End of updates notice', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'key', 'account_url', 'end_text', 'terms' ),

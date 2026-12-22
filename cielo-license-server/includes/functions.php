@@ -53,7 +53,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * With features "licensed": free_features are the premium features that work
  * without a license all the same, trial_days (0 = no trial) lets a new site use
- * everything for that long, and ended says what happens once a license or trial
+ * everything for that long, grace_days (0 = none) keeps them on for that long after
+ * a license ends, and ended says what happens once a license or trial
  * is over: "same" (default, as without a license), "full" or "stop" (only for a
  * plugin that declares closed_off; the others turn their premium features off).
  * usage_terms is a short text the License box shows. These fields, features and
@@ -87,6 +88,7 @@ function cls_products() {
 				'features'       => 'full',
 				'free_features'  => '',
 				'trial_days'     => 0,
+				'grace_days'     => 0,
 				'ended'          => 'same',
 				'usage_terms'    => '',
 				'signed'         => 'off',
@@ -634,9 +636,10 @@ add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
  * @param string $domain The site asking.
  * @param int    $since  When the site's license was made, or 0.
  * @param string $status The answer's status.
+ * @param string $expires The license's end date in the answer, or "".
  * @return array|null
  */
-function cls_product_offers( $slug, $domain = '', $since = 0, $status = '' ) {
+function cls_product_offers( $slug, $domain = '', $since = 0, $status = '', $expires = '' ) {
 	$product = '' === (string) $slug ? null : cls_product_for_site( $slug, $domain, $since );
 	if ( ! $product ) {
 		return null;
@@ -656,12 +659,13 @@ function cls_product_offers( $slug, $domain = '', $since = 0, $status = '' ) {
 		$product['features'] = 'unusable' === $closing['state'] ? 'licensed' : 'full';
 	}
 	$trial = CLS_Product_Terms::trial_end( $product, $product['since'] );
+	$grace = 'expired' === $status && $product['grace_days'] && '' !== $expires && strtotime( $expires . ' 23:59:59 UTC' ) + $product['grace_days'] * DAY_IN_SECONDS > time();
 	$over  = 'expired' === $status || ( $trial && $trial <= time() );
 	$out   = array(
 		'offers'     => implode( ',', $offers ),
 		'unlicensed' => (string) $product['unlicensed'],
 		'buy_url'    => (string) $product['buy_url'],
-		'features'   => ( ! $closing && $trial > time() ) || ( ! $closing && $over && 'full' === $product['ended'] ) ? 'full' : (string) $product['features'],
+		'features'   => ( ! $closing && ( $grace || $trial > time() ) ) || ( ! $closing && $over && 'full' === $product['ended'] ) ? 'full' : (string) $product['features'],
 		'terms'      => CLS_Product_Terms::signed_text( $product, $product['since'], $slug, $domain ),
 	);
 	/**

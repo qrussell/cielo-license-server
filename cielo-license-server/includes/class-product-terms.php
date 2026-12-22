@@ -34,7 +34,7 @@ class CLS_Product_Terms {
 	const OPTION = 'cls_product_terms';
 
 	/** The product fields that are its terms. */
-	const FIELDS = array( 'features', 'unlicensed', 'free_features', 'trial_days', 'ended', 'usage_terms' );
+	const FIELDS = array( 'features', 'unlicensed', 'free_features', 'trial_days', 'grace_days', 'ended', 'usage_terms' );
 
 	/** An install not heard from for this many days is forgotten. */
 	const KEEP_DAYS = 400;
@@ -113,6 +113,7 @@ class CLS_Product_Terms {
 			'unlicensed'    => cls_clean_unlicensed( $get( 'unlicensed' ) ),
 			'free_features' => implode( ', ', cls_clean_feature_keys( $get( 'free_features' ) ) ),
 			'trial_days'    => self::clean_days( $get( 'trial_days' ) ),
+			'grace_days'    => self::clean_days( $get( 'grace_days' ) ),
 			'ended'         => self::clean_ended( $get( 'ended' ) ),
 			'usage_terms'   => self::clean_text( $get( 'usage_terms' ) ),
 		);
@@ -274,6 +275,9 @@ class CLS_Product_Terms {
 		if ( $trial ) {
 			$terms['trial_ends'] = $trial;
 		}
+		if ( $product['grace_days'] > 0 ) {
+			$terms['grace'] = $product['grace_days'];
+		}
 		if ( '' !== $product['usage_terms'] ) {
 			$terms['text'] = $product['usage_terms'];
 		}
@@ -291,7 +295,7 @@ class CLS_Product_Terms {
 		/**
 		 * Filters a product's terms in a signed answer.
 		 *
-		 * @param array  $terms  features, ended, free, trial_ends, text, plans, account, closing, successor (see docs/API.md).
+		 * @param array  $terms  features, ended, free, trial_ends, grace, text, plans, account, closing, successor (see docs/API.md).
 		 * @param string $slug   Product slug.
 		 * @param string $domain The site asking.
 		 */

@@ -146,6 +146,7 @@ class CLS_Import {
 			'features'       => cls_clean_features( $text( 'features' ) ),
 			'free_features'  => implode( ', ', cls_clean_feature_keys( isset( $data['free_features'] ) ? $data['free_features'] : array() ) ),
 			'trial_days'     => CLS_Product_Terms::clean_days( $text( 'trial_days' ) ),
+			'grace_days'     => CLS_Product_Terms::clean_days( $text( 'grace_days' ) ),
 			'ended'          => CLS_Product_Terms::clean_ended( $text( 'ended' ) ),
 			'usage_terms'    => CLS_Product_Terms::clean_text( isset( $data['usage_terms'] ) ? $data['usage_terms'] : '' ),
 			'signed'         => cls_clean_signed( $text( 'signed' ) ),

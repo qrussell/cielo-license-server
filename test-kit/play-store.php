@@ -167,6 +167,8 @@ $states  = array(
 	array( 'free trial over, then a license', array( array( 'ask', $none + $terms( $over + array( 'ended' => 'stop' ) ) ), array( 'activate', $valid + $terms( $over + array( 'ended' => 'stop' ) ) ) ), 'on' ),
 	array( 'license ended, the store lets the plugin keep working', array( array( 'activate', $valid + $terms() ), array( 'ask', $ended + $terms( array( 'ended' => 'full' ) ) ) ), 'on' ),
 	array( 'license ended, the store stops the plugin', array( array( 'activate', $valid + $terms() ), array( 'ask', $ended + $terms( array( 'ended' => 'stop' ) ) ) ), 'stop' ),
+	array( 'license ended, grace days running', array( array( 'activate', $valid + $terms() ), array( 'ask', $ended + $terms( array( 'ended' => 'stop', 'grace' => 5 ) ) ) ), 'on' ),
+	array( 'license ended, grace days over', array( array( 'activate', $valid + $terms() ), array( 'ask', array( 'expires' => gmdate( 'Y-m-d', time() - 9 * 86400 ) ) + $ended + $terms( array( 'grace' => 5 ) ) ) ), 'off' ),
 	array( 'no license, the store leaves one feature free', array( array( 'ask', $none + $terms( array( 'free' => array( $first ) ) ) ) ), 'first' ),
 	array( 'forged free trial is ignored', array( array( 'ask', $none + $need ), array( 'ask', array( '_sign' => 'forged' ) + $none + $terms( $running ) ) ), 'off' ),
 	array( 'public site that never reached the store, after 6 days', array( array( 'ask', 'down' ), array( 'never', 6 ) ), 'on' ),

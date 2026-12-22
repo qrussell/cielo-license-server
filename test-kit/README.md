@@ -18,7 +18,7 @@ Needs no WordPress. It checks that the SDK is there and unchanged, `cielo-licens
 php test-kit/play-store.php --wp=/path/to/wordpress --plugin=acme-widgets --test-site
 ```
 
-Runs the plugin on a **test site** against a pretend store that plays 51 states: no license, free trials, valid, ended and revoked licenses, changed settings, a plugin the store stops, a store that closes or moves to another server, one that can't be reached, forged, foreign and old answers, a copied site and local sites. After each it checks which premium features work, and that opening a page or the License box calls no server. Last, it runs the plugin's `uninstall.php` and checks that the license is freed.
+Runs the plugin on a **test site** against a pretend store that plays 53 states: no license, free trials, valid, ended and revoked licenses, changed settings, a plugin the store stops, a store that closes or moves to another server, one that can't be reached, forged, foreign and old answers, a copied site and local sites. After each it checks which premium features work, and that opening a page or the License box calls no server. Last, it runs the plugin's `uninstall.php` and checks that the license is freed.
 
 - **Only on a test site.** `uninstall.php` may delete the plugin's data; `--keep-data` skips it. The plugin's saved license is put back at the end.
 - No request leaves the computer. The pretend store signs with a key made for the run, trusted only inside the kit's own PHP processes, so the plugin needs no test switch.

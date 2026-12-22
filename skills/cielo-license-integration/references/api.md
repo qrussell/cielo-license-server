@@ -142,6 +142,7 @@ Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
 | `ended` | after a license or trial ends, when `features` is `licensed`: `same` (as without a license), `full` (keep working) or `stop` (only for a product that declares it stops) |
 | `free` | premium feature keys that need no license even so |
 | `trial_ends` | when this site's free trial ends or ended (Unix time); everything is on until then |
+| `grace` | days the premium features stay on after a license's `expires`. Left out when none |
 | `text` | usage terms to show in the license screen |
 | `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
 | `plans` | plans on sale: `[{ id, name, price, sites, includes }]`; show `price` as it is; `id` is the `plan` for `claim`; left out when nothing is on sale |

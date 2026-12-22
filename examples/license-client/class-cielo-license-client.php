@@ -761,6 +761,7 @@ class Cielo_License_Client {
 			'features'   => isset( $got['features'] ) && 'licensed' === $got['features'] ? 'licensed' : 'full',
 			'free'       => array_values( array_filter( array_map( array( __CLASS__, 'feature_key' ), array_filter( isset( $got['free'] ) ? (array) $got['free'] : array(), 'is_scalar' ) ) ) ),
 			'trial_ends' => isset( $got['trial_ends'] ) && is_numeric( $got['trial_ends'] ) ? max( 0, (int) $got['trial_ends'] ) : 0,
+			'grace'      => isset( $got['grace'] ) && is_numeric( $got['grace'] ) ? min( 365, max( 0, (int) $got['grace'] ) ) : 0,
 			'ended'      => isset( $got['ended'] ) && in_array( $got['ended'], array( 'full', 'stop' ), true ) ? $got['ended'] : 'same',
 			'text'       => isset( $got['text'] ) && is_scalar( $got['text'] ) ? sanitize_textarea_field( (string) $got['text'] ) : '',
 			'closing'    => null,
@@ -886,7 +887,7 @@ class Cielo_License_Client {
 		}
 	}
 
-	/** @return array|null The product's terms from the store: features, free, trial_ends, ended, text, closing, plans, account, ts. */
+	/** @return array|null The product's terms from the store: features, free, trial_ends, grace, ended, text, closing, plans, account, ts. */
 	protected function terms() {
 		$kept = get_option( $this->args['option'] . '_terms' );
 		return is_array( $kept ) && isset( $kept['features'], $kept['free'], $kept['trial_ends'], $kept['ended'], $kept['text'], $kept['ts'] ) ? $kept : null;
@@ -910,6 +911,13 @@ class Cielo_License_Client {
 		return $terms && ! empty( $terms['account'] ) ? $terms['account'] : '';
 	}
 
+	/** Until when an ended license's premium features keep working (Unix time), or 0 when the store gives no such days. */
+	public function grace_ends() {
+		$terms   = $this->terms();
+		$expires = (string) $this->get()['expires'];
+		return $terms && ! empty( $terms['grace'] ) && preg_match( '/^\d{4}-\d\d-\d\d$/', $expires ) ? strtotime( $expires . ' 23:59:59 UTC' ) + $terms['grace'] * DAY_IN_SECONDS : 0;
+	}
+
 	/** When this site's free trial ends or ended (Unix time), or 0 when there is none. */
 	public function trial_ends() {
 		$terms = $this->terms();
@@ -918,7 +926,7 @@ class Cielo_License_Client {
 
 	/**
 	 * Where this site stands, from saved answers only (no request):
-	 * closed (the store has closed: closing() says how the plugin stays), local (local mode), licensed, trial, ended (its license ended),
+	 * closed (the store has closed: closing() says how the plugin stays), local (local mode), licensed, trial, grace (its license ended, the store's grace days run), ended (its license ended),
 	 * trial_ended, new (no answer yet, first 7 days), unreached (no answer in 7
 	 * days) or unlicensed.
 	 */
@@ -938,7 +946,7 @@ class Cielo_License_Client {
 		}
 		$license = $this->get();
 		if ( '' !== $license['key'] && $this->site() === $license['site'] && in_array( $license['status'], array( 'valid', 'expired' ), true ) ) {
-			return 'ended'; // "valid" with a past end date, or the store said so.
+			return $this->grace_ends() > time() ? 'grace' : 'ended'; // "valid" with a past end date, or the store said so.
 		}
 		if ( $trial ) {
 			return 'trial_ended';
@@ -968,7 +976,7 @@ class Cielo_License_Client {
 		}
 		$terms    = $this->terms();
 		$features = $terms ? $terms['features'] : $this->offers()['features'];
-		if ( 'licensed' !== $features || in_array( $state, array( 'trial', 'new' ), true ) ) {
+		if ( 'licensed' !== $features || in_array( $state, array( 'trial', 'new', 'grace' ), true ) ) {
 			return 'full';
 		}
 		if ( $terms && in_array( $state, array( 'ended', 'trial_ended' ), true ) && 'same' !== $terms['ended'] ) {
@@ -1039,7 +1047,8 @@ class Cielo_License_Client {
 	 * Like the rest of the saved answer, the store's last word stays in force
 	 * while it can't be reached. In local mode (see local_mode()) the plugin's own
 	 * local_mode setting decides instead: "full", or "free" (as without a license).
-	 * During the store's free trial they may run too; once a license or trial has
+	 * During the store's free trial they may run too, and for the store's grace days
+	 * after a license ends; once a license or trial has
 	 * ended, the store's terms say whether they still do. A public site that has not
 	 * reached the store in its first 7 days follows the plugin's own "features".
 	 *
@@ -1047,6 +1056,9 @@ class Cielo_License_Client {
 	 */
 	public function features_unlocked( $type = '' ) {
 		$rule = $this->rule();
+		if ( '' !== $type && 'grace' === $this->state() && 'licensed' === $this->terms()['features'] ) {
+			return in_array( $type, (array) $this->get()['includes'], true ); // What the ended license's plan had, no more.
+		}
 		if ( 'full' === $rule || 'off' === $rule || $this->closed() ) {
 			return 'full' === $rule;
 		}
@@ -1996,6 +2008,10 @@ class Cielo_License_Client {
 			case 'staging_limit':
 				return __( 'This license already has 3 staging copies running. Wait for one to end, or deactivate it there.', 'cielo-license-client' );
 			case 'expired':
+				if ( 'grace' === $this->state() && 'licensed' === $this->terms()['features'] ) {
+					/* translators: 1: date the license ended, 2: date */
+					return sprintf( __( 'This license ended on %1$s. Its premium features keep working through %2$s; renew the license to keep them.', 'cielo-license-client' ), $this->get()['expires'], gmdate( 'Y-m-d', $this->grace_ends() ) );
+				}
 				if ( $this->stopped() ) {
 					return __( 'This license has ended, and the plugin has stopped. Renew the license to use it again.', 'cielo-license-client' );
 				}

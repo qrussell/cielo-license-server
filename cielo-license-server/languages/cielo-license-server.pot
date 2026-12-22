@@ -305,6 +305,9 @@ msgstr ""
 msgid "Order refunded or cancelled"
 msgstr ""
 
+msgid "The customer asked for a refund"
+msgstr ""
+
 msgid "Personal data erased"
 msgstr ""
 
@@ -861,6 +864,12 @@ msgid "Free trial (days)"
 msgstr ""
 
 msgid "With Need a license: a new site uses everything for this many days, counted from its first check-in. Reinstalling the plugin does not start it again. 0: no trial."
+msgstr ""
+
+msgid "Grace days after a license ends"
+msgstr ""
+
+msgid "With Need a license: the premium features keep working for this many days after a license ends, so a late renewal breaks nothing. 0: none."
 msgstr ""
 
 msgid "After a license or trial ends"
@@ -1718,6 +1727,11 @@ msgstr ""
 msgid "Account: %s"
 msgstr ""
 
+#. translators: %s: amount
+#, php-format
+msgid "License credit: %s"
+msgstr ""
+
 msgid "No account on this store (free licenses need none)."
 msgstr ""
 
@@ -1766,6 +1780,9 @@ msgid "Confirm a free license (Get license button)"
 msgstr ""
 
 msgid "Sign-in link for My licenses"
+msgstr ""
+
+msgid "Refund asked for (to the store)"
 msgstr ""
 
 msgid "End of updates notice"
@@ -1922,6 +1939,17 @@ msgid "License email sent."
 msgstr ""
 
 msgid "Check your email for a link to choose your password. The sign-in link by email keeps working too."
+msgstr ""
+
+msgid "The store has your refund request and answers by email."
+msgstr ""
+
+msgid "A refund can no longer be asked for here, or was asked for already."
+msgstr ""
+
+#. translators: %s: amount
+#, php-format
+msgid "Your account has %s in credit. It comes off the next license you buy or renew here."
 msgstr ""
 
 msgid "You have no licenses yet."
@@ -2457,6 +2485,12 @@ msgstr ""
 msgid "Report"
 msgstr ""
 
+msgid "License credit"
+msgstr ""
+
+msgid "Credit"
+msgstr ""
+
 msgid "News by email"
 msgstr ""
 
@@ -2470,7 +2504,7 @@ msgstr ""
 
 #. translators: 1: days, 2: days, 3: days, 4: days
 #, php-format
-msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you change plans we keep the credit for your unused time on your account, with when and why it changed. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
 msgstr ""
 
 msgid "The same as without a license"
@@ -3201,6 +3235,104 @@ msgstr[1] ""
 #. translators: 1: licenses copied, 2: licenses in all
 #, php-format
 msgid "Copying licenses into the license tables in the background: %1$s of about %2$s so far. This runs with WordPress's scheduled tasks; nothing changes for customers while it runs."
+msgstr ""
+
+msgid "This plan can't be chosen for this license."
+msgstr ""
+
+msgid "A lifetime license has no other plan to change to."
+msgstr ""
+
+#. translators: 1: sites the plan allows, 2: sites in use
+#, php-format
+msgid "This plan is for %1$d sites and the license is active on %2$d. Free some sites first."
+msgstr ""
+
+#. translators: 1: days left, 2: days in the term, 3: plan, 4: amount
+#, php-format
+msgid "You have %1$d of %2$d days left on %3$s. They count for %4$s."
+msgstr ""
+
+#. translators: %s: amount
+#, php-format
+msgid "Your account has %s in credit."
+msgstr ""
+
+#. translators: 1: price, 2: amount to pay
+#, php-format
+msgid "Price: %1$s. You pay %2$s today; the checkout adds any tax."
+msgstr ""
+
+#. translators: %s: amount
+#, php-format
+msgid "%s stays on your account and pays for renewals. It is not paid out."
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Your license then runs through %s."
+msgstr ""
+
+msgid "The new plan starts today and does not end. Your key stays the same."
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "The new plan starts today and runs through %s. Your key stays the same."
+msgstr ""
+
+#. translators: %s: plan
+#, php-format
+msgid "Renew %s"
+msgstr ""
+
+#. translators: %s: plan
+#, php-format
+msgid "Change to %s"
+msgstr ""
+
+msgid "Continue to checkout"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Refund asked for on %s. The store answers by email."
+msgstr ""
+
+msgid "Ask for a refund"
+msgstr ""
+
+#. translators: 1: days, 2: date
+#, php-format
+msgid "You can ask within %1$d days of first buying this product: through %2$s. Changing plans does not restart those days. Once the store has paid you back, this license is turned off."
+msgstr ""
+
+msgid "Ask the store for a refund"
+msgstr ""
+
+msgid "Replaced by a newer order that uses the same credit."
+msgstr ""
+
+msgid "The customer changed to another plan."
+msgstr ""
+
+msgid "The customer asked for a refund of this license, within 30 days of first buying the product. A full refund here turns the license off."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Refund asked for: %s"
+msgstr ""
+
+#. translators: %s: email address
+#, php-format
+msgid "%s asked for a refund, within 30 days of first buying the product."
+msgstr ""
+
+msgid "To pay it back, refund these orders in full in WooCommerce, the newest first. That turns the license off."
+msgstr ""
+
+msgid "Unused time from plan changes. It comes off the next license this customer buys or renews, and is not paid out."
 msgstr ""
 
 msgid "Green and brass"

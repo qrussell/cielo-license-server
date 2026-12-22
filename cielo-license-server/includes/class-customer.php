@@ -160,6 +160,11 @@ class CLS_Customer {
 		if ( $user ) {
 			/* translators: %s: user name */
 			echo '<a href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html( sprintf( __( 'Account: %s', 'cielo-license-server' ), $user->user_login ) ) . '</a>';
+			$credit = CLS_Switch::balance( $user->ID );
+			if ( $credit > 0 ) {
+				/* translators: %s: amount */
+				echo ' &middot; ' . esc_html( sprintf( __( 'License credit: %s', 'cielo-license-server' ), CLS_Prices::display( $credit ) ) );
+			}
 		} else {
 			esc_html_e( 'No account on this store (free licenses need none).', 'cielo-license-server' );
 		}

@@ -129,6 +129,7 @@ class CLS_Integrate {
 			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
 			'free_features'  => cls_clean_feature_keys( $p['free_features'] ),
 			'trial_days'     => (int) $p['trial_days'],
+			'grace_days'     => (int) $p['grace_days'],
 			'ended'          => $p['ended'],
 			'usage_terms'    => $p['usage_terms'],
 			'signed'         => isset( $p['signed'] ) ? $p['signed'] : 'off',
