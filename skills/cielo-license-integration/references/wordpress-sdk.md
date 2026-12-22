@@ -1,6 +1,6 @@
 # WordPress plugins: the Cielo License SDK
 
-Applies to WordPress plugins using SDK 1.1.x with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+Applies to WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
 
 ## What the plugin ships
 
@@ -32,6 +32,9 @@ The plugin reads only:
 | `client.servers` | License API address first, then fallbacks. Don't hand-edit; download again. |
 | `client.public_keys` | Key id => base64 Ed25519 public key. Written in, never fetched. |
 | `client.get_url`, `client.free_button`, `client.buy_button`, `client.buy_plan` | Used only until the plugin hears from the store; then the store's signed offers decide. |
+| `client.premium_features` | Keys of the features the plugin gates, such as `["export-pdf", "templates"]` (lower case, digits, `-`). Set on the store's product card. |
+| `client.premium_off` | One sentence, shown in the License box while they are off. |
+| `client.local_mode` | `full` (default) or `free`: local sites that never reached the store. |
 | `client.license_page` | `false` when the plugin shows the License box on its own settings page. |
 
 Everything else in the file (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, `free_from`, …) is the **store's** product setup (see store-setup.md). The plugin ignores it. Never put license keys, support-end dates or secrets in it.
@@ -102,13 +105,13 @@ Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 o
 ### Gating premium features
 
 ```php
-function acme_can_use( $type = '' ) {
-	$license = function_exists( 'cielo_license' ) ? cielo_license( 'acme-widgets' ) : null;
-	return ! $license || $license->features_unlocked( $type );
+// The guard is for a WordPress.org build without the SDK; leave it out otherwise.
+function acme_can_export() {
+	return ! function_exists( 'cielo_license_allowed' ) || cielo_license_allowed( 'acme-widgets', 'export-pdf' );
 }
 
 // Where it is shown:
-if ( acme_can_use() ) {
+if ( acme_can_export() ) {
 	add_submenu_page( /* … PDF export screen … */ );
 }
 
@@ -116,11 +119,13 @@ if ( acme_can_use() ) {
 register_rest_route( 'acme/v1', '/export-pdf', array(
 	'methods'             => 'POST',
 	'permission_callback' => function () {
-		return current_user_can( 'edit_posts' ) && acme_can_use();
+		return current_user_can( 'edit_posts' ) && acme_can_export();
 	},
 	'callback'            => 'acme_export_pdf',
 ) );
 ```
+
+`cielo_license_allowed()` answers yes until the store says the product's features need a license, then only with a valid license here. The keys `templates` and `addons` also need a plan that includes them.
 
 Rules:
 

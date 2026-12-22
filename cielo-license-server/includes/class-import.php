@@ -19,6 +19,7 @@
  *       "woo_product_id": 0,
  *       "updates_from": "github", "updates_url": "",
  *       "unlicensed": "notify", "betas": "beta_sites",
+ *       "client": { "premium_features": [ "export-pdf" ], "premium_off": "PDF export is hidden.", "local_mode": "full" },
  *       "plans": {
  *         "free":   { "name": "Free", "includes": [ "updates" ] },
  *         "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": [ "updates", "support" ], "woo_product_id": 0, "price": "49" }
@@ -126,6 +127,7 @@ class CLS_Import {
 			return isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ? sanitize_text_field( (string) $data[ $key ] ) : '';
 		};
 		$own_repo = $text( 'repo' );
+		$client   = isset( $data['client'] ) && is_array( $data['client'] ) ? $data['client'] : array();
 		$product  = array(
 			'name'           => '' !== $text( 'name' ) ? $text( 'name' ) : $slug,
 			'repo'           => preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', $own_repo ) ? $own_repo : $repo,
@@ -144,6 +146,9 @@ class CLS_Import {
 			'features'       => cls_clean_features( $text( 'features' ) ),
 			'signed'         => cls_clean_signed( $text( 'signed' ) ),
 			'multisite'      => cls_clean_multisite( $text( 'multisite' ) ),
+			'premium_features' => implode( ', ', cls_clean_feature_keys( isset( $client['premium_features'] ) ? $client['premium_features'] : array() ) ),
+			'premium_off'    => isset( $client['premium_off'] ) && is_scalar( $client['premium_off'] ) ? sanitize_text_field( (string) $client['premium_off'] ) : '',
+			'local_mode'     => cls_clean_local_mode( isset( $client['local_mode'] ) && is_string( $client['local_mode'] ) ? $client['local_mode'] : '' ),
 		);
 		$plans = array();
 		foreach ( isset( $data['plans'] ) && is_array( $data['plans'] ) ? $data['plans'] : array() as $plan_slug => $plan ) {

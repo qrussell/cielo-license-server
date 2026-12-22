@@ -18,7 +18,7 @@ workflow:
 .lint: &lint
   stage: lint
   script:
-    - find cielo-license-server examples sdk -name '*.php' -print0 | xargs -0 -n1 php -l
+    - find cielo-license-server examples sdk test-kit -name '*.php' -print0 | xargs -0 -n1 php -l
 
 site-version:
   stage: lint
@@ -79,6 +79,7 @@ test:
     - tests/client_test.sh
     - python3 tests/updates_link_test.py
     - tests/sdk_test.sh
+    - tests/conformance_test.sh
     - python3 tests/extras_test.py
     - python3 tests/allow_test.py
     - python3 tests/staging_test.py

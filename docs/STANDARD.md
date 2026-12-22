@@ -4,8 +4,8 @@ How every software product that uses Cielo License Server must integrate with it
 
 | | |
 | --- | --- |
-| Standard version | 1 (draft, 2026-12-19) |
-| Applies to | WordPress plugins using SDK 1.1.x with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
+| Standard version | 1 (2026-12-22) |
+| Applies to | WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
 | Owner | Quentin. Changes go through a merge request on `lab/cielo-license-server`. |
 | Related | [GUIDE.md](GUIDE.md) (setting up a store and products), [../sdk/README.md](../sdk/README.md) (the SDK), [API.md](API.md) (the wire protocol), [DESIGN.md](DESIGN.md) (decisions) |
 
@@ -47,8 +47,8 @@ Rules:
 
 - **Must** ship the `cielo-license/` folder exactly as the store hands it out. No edits, no renames, no forks, no moving files out of it. **Now**
   - Why: every plugin on a site registers its copy and only the newest copy's code runs, so a changed copy would change every other plugin on that site too.
-- **Must not** ship its own license client, or a renamed copy of `class-cielo-license-client.php`, next to the SDK. (Plugins integrated before the SDK, with their own copy of the client, move to the SDK in phase B.) **Now**
-- **Must** keep the SDK no older than the oldest version the store supports (stated on Licenses > Integrate). **Planned (phase B)**
+- **Must not** ship its own license client, or a renamed copy of `class-cielo-license-client.php`, next to the SDK. (Plugins integrated before the SDK, with their own copy of the client, move to the SDK in their next release.) **Now**
+- **Must** keep the SDK no older than the oldest version the store supports (stated on Licenses > Integrate, which also shows the SDK versions your sites run). **Now**
 
 ## 3. `cielo-license.json`
 
@@ -64,13 +64,13 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.public_keys` | yes | Key id => public key. Written in, **never fetched**. When the store replaces its key, ship a release with both keys before the old one is retired. |
 | `client.get_url`, `client.free_button`, `client.buy_button`, `client.buy_plan` | yes | Used only until the plugin has heard from the store; after that the store's signed offers decide. |
 | `client.license_page` | yes | `false` when the plugin shows the License box on its own page (section 6). |
-| `client.premium_features` | **Planned (phase B)** | The feature keys the product gates (section 5). |
-| `client.premium_off` | **Planned (phase B)** | One sentence: what "premium features off" means for this product. |
+| `client.premium_features` | yes | The feature keys the product gates (section 5). Set them on the product's card (*Premium features*) or here, and *Set up a product from GitHub* reads them back. **Now** (SDK 1.2.4) |
+| `client.premium_off` | yes | One sentence for the site's administrator: what "premium features off" means for this product. The License box shows it while they are off. **Now** (SDK 1.2.4) |
 | `client.local_mode` | yes | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). **Now** (SDK 1.1.2) |
 | `client.closed_off` | **Planned (phase C)** | Only for a product with no free use: one sentence, what the final state *unusable* means under the closing protocol (section 8a). |
 | everything else (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
-Example of the planned `client` block:
+Example of the `client` block:
 
 ```json
 "client": {
@@ -109,20 +109,7 @@ cielo_license_register( __FILE__ );
 
 A *premium feature* is anything that needs a license under some product setting. Everything else is core and **must not** be gated.
 
-**Now** (SDK 1.1.x), use the client's answers. They read the last signed answer and make no request, so they are cheap to call on every page:
-
-```php
-$license = cielo_license( 'acme-widgets' );
-
-// The product's switch "Features without a license": true while it is "Work fully"
-// (the default), and while this copy has never heard from the store.
-$can_use_premium = ! $license || $license->features_unlocked();
-
-// What a plan includes: updates, templates, addons, support.
-$has_templates = $license && $license->includes( 'templates' );
-```
-
-**Planned (phase B)**: one call per feature, which the store can switch per feature and per state (trial, ended, revoked, local, never reached) without a plugin release:
+**Now** (SDK 1.2.4): one call per feature. It reads the last signed answer and makes no request, so it is cheap to call on every page:
 
 ```php
 if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) {
@@ -130,11 +117,17 @@ if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) {
 }
 ```
 
+It says yes while the product's *Features without a license* is *Work fully* (the default) and while this copy has never heard from the store. When the store says *Need a license*, it says yes only with a valid license on this site. The keys `templates` and `addons` also need a plan that includes them; every other key needs only the license. A key that is not in `premium_features` follows the same rule and is reported as a mistake with `WP_DEBUG`.
+
+**Planned (phase C)**: the store switches single features, and per state (trial, ended). The call in the plugin stays the same.
+
+Before SDK 1.2.4 the same question was `cielo_license( 'acme-widgets' )->features_unlocked()`; it still works.
+
 Rules:
 
 - **Must** ask the SDK at the point of use, every time. **Must not** cache the answer in its own option, transient or constant, and **must not** read the `<slug>_license` option. **Now**
 - **Must** gate each premium feature both where it is shown (menu, button, block) and where it runs (REST route, AJAX handler, cron job, CLI command). Hiding a button is not enough. **Now**
-- **Must** list every feature key it gates in `client.premium_features`, and use only those keys. Keys are lower case with `-`, and never change meaning once released. **Planned (phase B)**
+- **Must** list every feature key it gates in `client.premium_features`, and use only those keys. Keys are lower case with `-`, and never change meaning once released. **Now**
 - **Must** keep data made with a premium feature readable, exportable and deletable when the feature is off. Only creating and changing more of it may stop. **Now**
 - **Should** sell paid functionality as a separate add-on plugin on a free, license-optional core plugin. When an add-on's license ends, only the add-on changes. **Now**
 - **Must not** nag. One line in the License box and, at most, one dismissible admin notice per state change. **Now**
@@ -167,7 +160,8 @@ Every product **must** say, in its own docs before its first release with a prem
 The SDK does all of this; a product **must not** work around it.
 
 - **Must not** call the license server from product code, or force a check on a page load. **Check now** in the License box is the only manual trigger. **Now**
-- Checks run with WordPress's own update check (WP-Cron, or the Updates screen), at most every 12 hours per site; when several products on a site use the SDK, they ask in one call. **Now**. Network timeout 5 seconds and checks moved off any page request: **Planned (phase B)** (today 15 seconds, inside WordPress's update check).
+- Checks run with WordPress's own update check (WP-Cron, or the Updates screen), at most every 12 hours per site; when several products on a site use the SDK, they ask in one call. **Now**
+- No page waits for a check. When the last answer has run out, a page shows the last one known and has WP-Cron ask; where WP-Cron does not run (an event more than an hour late), the check runs once the page has been sent. Each address gets 5 seconds. Only what an administrator clicks waits for the store, up to 15 seconds an address: Get license, Activate, Deactivate, Check now, Check for updates, Check again and installing an update. **Now** (SDK 1.2.4)
 - "Unreachable" means a network error, a timeout, an HTTP 5xx, or an answer that fails the signature check. A signed refusal (`invalid`, `revoked`, `expired`) is an answer. **Now**
 
 | Situation | What happens | Status |
@@ -239,7 +233,7 @@ Rules for products:
 
 - **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain, the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
 - **Must not** send anything else to the store, or to any other service for licensing or analytics. **Now**
-- System report (WordPress, PHP, web server, database, memory limits, language, multisite, theme, parent theme, other active plugins) sent by the SDK with the update check, with a disclosure in the License box and the admin's *Send only the minimum* opt-out (one choice per site, for every plugin using the SDK). The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. No names, emails, users or content. **Now** (SDK 1.1.2): a product **must not** collect any of this itself.
+- System report (WordPress, PHP, web server, database, memory limits, language, multisite, theme, parent theme, other active plugins) sent by the SDK with the update check, with a disclosure in the License box and the admin's *Send only the minimum* opt-out (one choice per site, for every plugin using the SDK). The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. No names, emails, users or content. **Now** (SDK 1.1.2; from 1.2.4 the full report also names the SDK version the plugin ships): a product **must not** collect any of this itself.
 
 ## 11. WordPress.org builds
 
@@ -256,39 +250,42 @@ The server and the SDK keep this promise, so products don't have to release in s
 
 ## 13. Software that is not a WordPress plugin
 
-Themes, apps and services that can't use the PHP SDK **must** follow the protocol in [API.md](API.md) and every client rule in [GUIDE.md, "Client rules"](GUIDE.md#client-rules): address with fallbacks, Ed25519 signature check with a built-in key, signed packages only, 30-day offline grace, site moves, plans, offers from `signature2`, keyless `update` without a license, at most one check every 12 hours, freeing the license on uninstall, disclosure. Sections 1, 5, 7, 8 and 10 of this standard apply as written. Such a client **must** pass the same test kit (section 14) before release.
+Themes, apps and services that can't use the PHP SDK **must** follow the protocol in [API.md](API.md) and every client rule in [GUIDE.md, "Client rules"](GUIDE.md#client-rules): address with fallbacks, Ed25519 signature check with a built-in key, signed packages only, 30-day offline grace, site moves, plans, offers from `signature2`, keyless `update` without a license, at most one check every 12 hours, freeing the license on uninstall, disclosure. Sections 1, 5, 7, 8 and 10 of this standard apply as written. The test kit (section 14) is for WordPress plugins; such a client **must** be tested against the same states before release.
 
 ## 14. Conformance
 
 A product is integrated when it passes the checklist below before **every** release.
 
-**Now** (manual, plus the server's own tests: `tests/sdk_test.sh`, `tests/client_test.sh`):
+**Now**: run the [conformance test kit](../test-kit/README.md). `check-files.php` checks the plugin's files (marked *files* below); `play-store.php` plays a pretend store through the states of section 7 and the outages of section 8 on a test site (marked *store*). The rest is by hand.
 
-- [ ] `cielo-license/` identical to the store's current SDK (compare with a fresh download from Licenses > Integrate).
-- [ ] `cielo-license.json` from Licenses > Integrate, committed; slug matches the store.
-- [ ] `Update URI:` header; two registration lines in the main file; `cielo_license_uninstall()` in `uninstall.php`.
-- [ ] No other code calls the license server, reads `<slug>_license`, or ships a second updater (`grep -rn --include=*.php --exclude-dir=cielo-license "cielo-licenses/v1\|get_option( 'acme_widgets_license'" .` finds nothing).
-- [ ] Every premium feature asks the SDK where it is shown and where it runs; core features are never gated.
+- [ ] *(files, store)* Both parts of the test kit pass, with a probe for every premium feature.
+- [ ] *(files)* `cielo-license/` identical to the store's current SDK.
+- [ ] *(files)* `cielo-license.json` from Licenses > Integrate, committed; slug matches the store.
+- [ ] *(files)* `Update URI:` header; two registration lines in the main file; `cielo_license_uninstall()` in `uninstall.php`.
+- [ ] *(files)* No other code calls the license server, reads `<slug>_license`, or ships a second updater.
+- [ ] *(store, with probes)* Every premium feature asks the SDK where it is shown and where it runs. By hand: core features are never gated.
 - [ ] License box reachable by administrators; no custom key form.
-- [ ] External services text current in `readme.txt`.
+- [ ] *(files)* External services text current in `readme.txt`.
 - [ ] Release zip's top folder is the plugin folder; tag matches `Version:`; zip is the first asset; pre-releases marked.
 - [ ] On a local test site with a key given by hand: Activate, Check now, an update shows and installs, Deactivate, delete the plugin frees the site.
 - [ ] Without a license: the plugin works fully and Dashboard > Updates behaves as the store's *Sites without a license* setting says.
 
-**Planned (phase B)**: a conformance test kit, a pretend store that plays every state of section 7 and every outage of section 8 (valid, no license, trial, ended, revoked, unreachable, local, changed terms, a closing in both final states with its lock and unlock, and a move to a successor server), run against the product in CI; and a check on the store's Integrate page that reports the SDK version and conformance of each installed product.
+**Planned (phase C)**: the kit also plays free trials, the 7-day window, a closing in both final states with its lock and unlock, and a move to a successor server, once the SDK has them.
+
+Licenses > Integrate shows, per product, the SDK version each installed plugin version ships and whether it is new enough. It comes from the full system report, so sites that send only the minimum are counted as *Not reported*. The store does not see the test kit's results.
 
 ## Summary: the musts
 
 | # | Must | Section | Status |
 | --- | --- | --- | --- |
 | 1 | Use the shared SDK, never a fork | 2 | Now |
-| 2 | Describe the product in `cielo-license.json` | 3 | Now (`premium_features`, `premium_off`, `local_mode`: planned) |
-| 3 | Ask the SDK before every premium feature | 5 | Now (`cielo_license_allowed()`: planned) |
+| 2 | Describe the product in `cielo-license.json` | 3 | Now |
+| 3 | Ask the SDK before every premium feature | 5 | Now |
 | 4 | Declare a behaviour for each no-license state | 7 | Now |
 | 5 | Never block a page on the server; honour the closing protocol | 8, 8a | Now (closing protocol: planned) |
 | 6 | Show the SDK's License box | 6 | Now |
-| 7 | Send the system report only through the SDK | 10 | Planned (phase D) |
+| 7 | Send the system report only through the SDK | 10 | Now |
 | 8 | Install updates only from the signed package | 9 | Now |
 | 9 | Free the license on uninstall (and report deactivation) | 9 | Now (deactivation: planned) |
 | 10 | Disclose it in `readme.txt` | 10 | Now |
-| 11 | Pass the conformance checklist before each release | 14 | Now (test kit: planned) |
+| 11 | Pass the conformance checklist before each release | 14 | Now |

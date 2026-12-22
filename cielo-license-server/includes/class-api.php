@@ -168,6 +168,10 @@ class CLS_API {
 			'site'   => $out['domain'],
 			'plugin' => $out['plugin'],
 		);
+		if ( $out['report'] && 'full' === $out['report']['level'] ) {
+			// The SDK version the plugin ships (1.2.4 and later): part of the full report.
+			$out['report']['sdk'] = isset( $p['sdk'] ) && is_string( $p['sdk'] ) && preg_match( '/^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$/', $p['sdk'] ) ? $p['sdk'] : '';
+		}
 		return $out;
 	}
 
@@ -499,6 +503,7 @@ class CLS_API {
 						'plugin'      => $slug,
 						'version'     => isset( $item['version'] ) && is_string( $item['version'] ) ? $item['version'] : '',
 						'report'      => null === $report ? null : array_merge( $report, array( 'licensed' => ! empty( $item['licensed'] ) ) ),
+						'sdk'         => isset( $item['sdk'] ) && is_string( $item['sdk'] ) ? $item['sdk'] : '',
 						'fresh'       => ! empty( $body['fresh'] ),
 					)
 				)

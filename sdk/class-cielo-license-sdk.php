@@ -37,6 +37,11 @@ class Cielo_License_SDK {
 	 * - buy_button   Show Buy a license (default false).
 	 * - buy_plan     The plan Buy a license sells (default "paid").
 	 * - option       Option name for the saved license (default "<product>_license").
+	 * - premium_features Keys of the features the plugin asks about with
+	 *                cielo_license_allowed().
+	 * - premium_off  One sentence: what "premium features off" means. Shown in the
+	 *                License box while they are off.
+	 * - local_mode   full (default) or free: local sites that never reached the store.
 	 * - license_page Add a License page and a Plugins-screen link (default true). Set
 	 *                false when the plugin shows render_box() on its own page.
 	 *
@@ -72,6 +77,10 @@ class Cielo_License_SDK {
 		self::$clients[ $product ]  = $client;
 		self::$settings[ $product ] = $settings;
 		self::remember( $product, $settings );
+		if ( method_exists( $client, 'checkin_hook' ) ) {
+			// A scheduled check-in: one call for every plugin that is due, before the client's own.
+			add_action( $client->checkin_hook(), array( __CLASS__, 'ask_together' ), 5 );
+		}
 		// Before each client asks on its own: one call for all of them.
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'batch' ), 5 );
 		if ( $settings['license_page'] ) {
@@ -93,10 +102,18 @@ class Cielo_License_SDK {
 	 */
 	public static function batch( $transient ) {
 		static $done = false;
-		if ( $done || count( self::$clients ) < 2 || ! is_object( $transient ) || empty( $transient->checked ) ) {
-			return $transient;
+		if ( ! $done && is_object( $transient ) && ! empty( $transient->checked ) ) {
+			$done = true;
+			self::ask_together();
 		}
-		$done   = true;
+		return $transient;
+	}
+
+	/** The one call per license server, for every plugin whose answer has run out. */
+	public static function ask_together() {
+		if ( count( self::$clients ) < 2 ) {
+			return;
+		}
 		$groups = array();
 		foreach ( self::$clients as $product => $client ) {
 			if ( ! method_exists( $client, 'update_item' ) ) {
@@ -119,11 +136,13 @@ class Cielo_License_SDK {
 			if ( count( $group['items'] ) < 2 ) {
 				continue;
 			}
+			$reached = false;
 			foreach ( $group['servers'] as $server ) {
 				$response = wp_remote_post(
 					$server . 'update-many',
 					array(
-						'timeout' => 20,
+						// 5 seconds, or 15 when an administrator clicked Check again and waits.
+						'timeout' => method_exists( 'Cielo_License_Client', 'force_check' ) && Cielo_License_Client::force_check() ? 15 : 5,
 						'headers' => array(
 							'Content-Type' => 'application/json',
 							'Accept'       => 'application/json',
@@ -143,6 +162,7 @@ class Cielo_License_SDK {
 				if ( 0 === $code || $code >= 500 ) {
 					continue; // Can't be reached: the next address.
 				}
+				$reached = true;
 				$data = 200 === $code ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
 				if ( is_array( $data ) && isset( $data['items'] ) && is_array( $data['items'] ) ) {
 					foreach ( $data['items'] as $product => $answer ) {
@@ -153,8 +173,15 @@ class Cielo_License_SDK {
 				}
 				break; // Answered (or an older server without update-many): the clients do the rest.
 			}
+			if ( ! $reached ) {
+				// No address answers: each client asks again in an hour, not one after another now.
+				foreach ( array_keys( $group['items'] ) as $product ) {
+					if ( method_exists( self::$clients[ $product ], 'not_reached' ) ) {
+						self::$clients[ $product ]->not_reached();
+					}
+				}
+			}
 		}
-		return $transient;
 	}
 
 	/**

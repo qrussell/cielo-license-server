@@ -22,6 +22,7 @@ A WordPress plugin that gives out and checks license keys, and delivers updates,
 - [docs/GUIDE.md](docs/GUIDE.md): guide for plugin developers (set up a store, add products, give out licenses, add licensing to a plugin, releases, troubleshooting).
 - [sdk/](sdk/README.md): the SDK for client plugins (two lines of code; handed out with the product's settings on Licenses > Integrate).
 - [skills/cielo-license-integration/](skills/cielo-license-integration/SKILL.md): a Claude skill for integrating WordPress plugins and other software with a store (example names only; the website offers it as a zip, rebuilt with `bin/build-skill-zip.sh`).
+- [test-kit/](test-kit/README.md): the conformance test kit; checks a client plugin's files and plays a pretend store against it.
 - [examples/license-client/](examples/license-client/): a drop-in client class (License box + WordPress updates) to copy into a plugin.
 - [docs/API.md](docs/API.md): the client API.
 - [docs/index.html](docs/index.html): the product website for GitHub Pages (`docs/` on `main`), with screenshots in `docs/assets/`.
@@ -58,7 +59,8 @@ python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free l
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
 python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
-tests/sdk_test.sh            # 38 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
+tests/conformance_test.sh    # 23 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
+tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
 ```
 
 Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every merge request, with WooCommerce 10.4.2 from its GitHub release.
