@@ -19,6 +19,8 @@ The first checks the files; the second plays a pretend store through 53 license 
       `grep -rn --include=*.php --exclude-dir=cielo-license "cielo-licenses/v1\|get_option( 'acme_widgets_license'" .` finds nothing.
 - [ ] Every premium feature asks the client where it is shown and where it runs; core features never gated; premium data stays readable/exportable/deletable.
 - [ ] License box reachable by administrators only; no custom key form.
+- [ ] **Check for updates** link shows under the plugin on the Plugins page (SDK 1.2.3 or later).
+- [ ] No text in the product promises a number of sites or a multisite rule that the store decides.
 - [ ] External services text current in `readme.txt`.
 - [ ] Release zip's top folder is the plugin folder; tag matches `Version:`; zip is the first asset; pre-releases marked; `Requires at least` / `Requires PHP` / `Tested up to` current.
 - [ ] WordPress.org build (if any) has no SDK, JSON, `Update URI:` or store text; Plugin Check 0 errors.
@@ -61,19 +63,25 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | `terms.servers` with a second address, first one down | The second is asked; built-in addresses still tried last; an `http://` address ignored |
 | `terms.successor`, same key / another key, before / after `at` | New address first from that day; its key trusted; the old key refused |
 | `notice` / `updates_end` | Notice shown; no package after the date |
+| `domain_limit` (+ `domain`) | The sites in use are named; the product works on as without a license |
+| `replaced` | The user is told to enter the new key; nothing switched off |
+| Zip differs from `package_sha256`, or nothing gives a checksum | Refused |
+| `#signed` with a missing or wrong release signature | Refused |
+| Network-activated on a multisite | `activate` from each subsite carries `network` = the main site; not network-activated: no `network` |
+| **Check for updates** link (WordPress, SDK 1.2.3) | On the Plugins page; asks at once (`fresh`) and shows the result |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |
 | Deactivate / uninstall | `deactivate` sent; local state removed |
 | Product turned off / deleted | One `event` call (`deactivated` / `removed`), without a key, only when the store has answered before; nothing waits for it |
 | `site_blocked` | Says to contact the store; works as without a license |
 | Non-admin user | Can't see the box or post its forms |
-| What is sent | Only key, email, domain, product, version (inspect request bodies) |
+| What is sent | Only key, email, domain, product, version, `network` on a network-activated multisite, and the disclosed system report (inspect request bodies) |
 
 ## Gotchas in test environments
 
 - Loopback calls on a single-process `php -S` deadlock; use `PHP_CLI_SERVER_WORKERS=4`.
 - In CI where api.wordpress.org is reachable, WordPress's own update check runs during admin page loads and makes the keyless call: assert "only keyless calls", not "no calls".
 - If api.wordpress.org is unreachable, WordPress never calls the update filter (`checked` is empty); call the client's check directly or fill `checked` from the plugin header.
-- Test domains (`localhost`, `*.test`, …) never use a site slot; use a real-looking domain when testing `domain_limit`.
+- Test domains (`localhost`, `*.test`, private IP addresses, and by default `staging.*` and `dev.*`) never use a site slot; use a real-looking domain when testing `domain_limit`.
 
 ## Before a free plugin starts to cost money
 

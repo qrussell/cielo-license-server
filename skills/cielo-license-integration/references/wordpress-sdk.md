@@ -57,6 +57,24 @@ A `client` block looks like:
 
 The key id is the first 16 hex characters of the SHA-256 of the raw 32-byte public key.
 
+Optional, added by hand: `"release_keys": {"<key id>": "<public key>"}` in `client`, the plugin's own release-signing key (SDK 1.2.0). The store doesn't know it, so put it back after downloading the file again.
+
+## What the SDK version adds
+
+The version is in `cielo-license/cielo-license.php`. A store setting that needs something from the plugin works only on sites running a release with that SDK.
+
+| SDK | Adds |
+| --- | --- |
+| 1.1.0 | `update-many`, *View details*, moving a license and staging copies |
+| 1.1.1 | Updates after a license ended, when sites without a license can update |
+| 1.1.2 | Local mode (`client.local_mode`: `full` or `free`), system report with an opt-out |
+| 1.2.0 | Pinned zips, release signatures |
+| 1.2.1 | Says so when the store replaced the key |
+| 1.2.2 | Sends the network's main site, for the store's *Multisite networks* setting |
+| 1.2.3 | **Check for updates** link on the Plugins page |
+| 1.2.4 | `cielo_license_allowed()`, `client.premium_features` and `client.premium_off`; checks run in the background and no page waits for the store |
+| 1.2.5 | Signed product terms (trials, after a license ends, grace days, closing, moving, several server addresses), plans with prices, paid add-ons, the library, **Manage my subscription**; an `event` call when the plugin is turned off or deleted |
+
 ## Registering
 
 At the top level of the main plugin file:
@@ -154,7 +172,16 @@ if ( cielo_license_stopped( 'acme-widgets' ) ) {
 
 The SDK's License page (default) gives a **License** / **Add license** link on the Plugins screen and a page with: status, **Get license** (one click; the store emails a confirm link, then the key activates itself), **Buy a license** (WooCommerce checkout on the store), *Already have a key?* with **Activate**, **Check now**, **Deactivate on this site**, the store's notices, and on a copied site **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
 
+**Check for updates** (SDK 1.2.3) is a link in the plugin's row on the Plugins page. It asks the store at once and shows the result: a new version, a new version that needs a license, up to date, or no answer. Don't add a second one, and make sure it is there in every release.
+
 Don't build your own key form, status text or buy buttons: every word comes from the SDK and the store's signed answer so the store can change offers for every product at once. On your own settings page use `render_box()` and add, at most, one line on what a license does and a link to your support page.
+
+## Multisite
+
+- The license is saved per subsite, and each subsite activates with the same email and key.
+- When the plugin is **network-activated**, SDK 1.2.2 and later send the network's main site with each call. The store then counts the network once, or each subsite, as its *Multisite networks* setting says. Nothing to do in the plugin.
+- Activated on single subsites instead, each subsite with its own address counts. Subdirectory subsites share one domain and are always one site.
+- Tell the store owner if the plugin is meant to be network-activated, so they can pick the setting.
 
 ## Uninstall
 
@@ -174,7 +201,7 @@ It frees this site's license on the store (using the settings saved the last tim
 Paste the text from Licenses > Integrate and keep it current. It must say:
 
 - the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check;
-- what it receives: license key and email once saved, the site's domain (and the network's main site when the plugin is network-activated), the plugin slug and installed version; with the update check a system report (whether the plugin is active and licensed, WordPress and PHP versions, and unless the admin ticks *Send only the minimum* in the License box, web server, database, memory limits, language, theme, parent theme and other active plugins with versions); nothing about users or content;
+- what it receives: license key and email once saved, the site's domain, on a network-activated multisite the network's main domain, the plugin slug and installed version; with the update check a system report (whether the plugin is active and licensed, WordPress and PHP versions, and unless the admin ticks *Send only the minimum* in the License box, web server, database, memory limits, language, theme, parent theme and other active plugins with versions); nothing about users or content;
 - update downloads come from GitHub (`api.github.com`, `github.com`) or the named host, which receives an ordinary download request; answers are signed and zips checksum-checked;
 - links to the store's terms and privacy policy.
 
@@ -199,11 +226,12 @@ Build script sketch: copy the plugin, `rm -rf cielo-license cielo-license.json`,
 - With *Updates from: GitHub releases* (default): the zip is the **first asset** of a public, non-draft GitHub release. Assets must be public. For a private repo, use a separate public releases repo (the product's `repo` setting), *Another host*, or *This server*.
 - Betas/RCs: `v1.3.0-beta.1`, `v1.3.0-rc.1`, marked as GitHub pre-releases. Only sites the store's *Betas* setting allows get them (default: sites already on a beta, which also get the final). Never `-preview`.
 - Keep `Requires at least`, `Requires PHP`, `Tested up to` current in `readme.txt`: the store reads them at the tag and WordPress holds back updates the site can't run. The release text becomes **View details**.
-- Sites see a new release within about an hour (the store's GitHub cache) at their next check; **Check now** asks at once.
+- Sites see a new release within about an hour (the store's GitHub cache) at their next check; **Check for updates** on the Plugins page or **Check now** in the License box asks at once (SDK 1.2.3).
+- Optional: sign releases with your own release key (`bin/release-sign.php` in the license server's repository; the guide's section 7 has the steps). Upload `<zip>.sig` as the asset after the zip.
 
 ## Upgrading the SDK
 
-Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json`. Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired. Sites on SDK 1.2.5 follow an announced move to another server by themselves; the new JSON is for new installs.
+Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json` (and its `release_keys`). Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired. Sites on SDK 1.2.5 follow an announced move to another server by themselves; the new JSON is for new installs.
 
 ## Migrating a plugin that ships its own renamed client
 

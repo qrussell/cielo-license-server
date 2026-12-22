@@ -83,26 +83,36 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 
 - Ship the SDK folder exactly as the store hands it out: no edits, renames or forks (the newest copy on a site runs for every plugin that ships it). No second license client, no second updater.
 - Call the API only through the client. No page load waits on the server; **Check now** is the only manual trigger.
-- Install updates only from the signed `package` the store names, checked against `package_sha256`, GitHub's asset digest, or the `latest.json` `sha256`.
+- Install updates only from the signed `package` the store names, checked against `package_sha256` (the SHA-256 the store pinned), or for a newer beta GitHub's asset digest or the `latest.json` `sha256`. Refuse a zip that nothing gives a checksum for.
 - Show the SDK's License box to `manage_options` users only; never build your own key form, status text or buy buttons.
 - Data made with a premium feature stays readable, exportable and deletable when the feature is off.
 - No nagging: one line in the License box, at most one dismissible notice per state change.
-- Send only what the disclosure says (key, email once saved, domain, slug, version). No analytics or other services for licensing.
+- Send only what the disclosure says (key, email once saved, domain, a multisite network's main domain, slug, version, and the system report, which the admin can cut to the minimum). No analytics or other services for licensing.
 - WordPress.org builds leave out the SDK folder, `cielo-license.json`, the `Update URI:` header and the External services text about the store; guard calls with `function_exists( 'cielo_license' )`.
 - Free the license on uninstall.
 
 ## Statuses you will see
 
-`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`. Local/test domains (`localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, IP addresses) never count toward a site limit.
+`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (the store blocked this site: say to contact it), `replaced` (the store issued a new key; ask for it), `staging_limit`, `staging_used`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`.
+
+## Site limits and multisite
+
+- **One key, several sites.** Each plan sets how many sites one license can be active on (default 1, 0 = no limit), and the store owner can change it on a single license. The same email and key are used on each site. Never build "one site" into the product, its texts or its readme: the store decides.
+- **At the limit** a new site gets `domain_limit` (with the sites in use) and works on as a site without a license. The License box offers the ways out.
+- **Not counted:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, the store's editable *Test and staging sites* list (`staging.*`, `dev.*` and managed hosts' staging addresses by default), and staging copies for 14 days. A public IP address counts.
+- **WordPress multisite** is a setting per product on the store: *Count the network once* (default) or *Count each subsite*. It needs SDK 1.2.2 or later and a network-activated plugin; otherwise each subsite with its own address counts. Each subsite still activates with the key. Details: [references/store-setup.md](references/store-setup.md), "How sites are counted".
+- Ask the store owner which choice applies before writing pricing or license texts for a product that runs on multisite.
 
 ## Gotchas
 
 - **Get license before the product's free window opens** answers `free_closed`; the box briefly says free licenses aren't offered, then shows "No license yet". Open the window on the store or issue a key by hand.
 - **Plugin and store on the same site** works, but calls are loopback requests: the host must allow loopback and serve more than one request at a time (a single-process `php -S` hangs; use `PHP_CLI_SERVER_WORKERS=4` in tests).
-- **WordPress's update check never reaches the client when api.wordpress.org is unreachable** (`$transient->checked` stays empty). A "Check for updates" link that fills `checked` from the plugin header and saves the transient fixes it.
+- **WordPress's update check never reaches the client when api.wordpress.org is unreachable** (`$transient->checked` stays empty). The SDK's **Check for updates** link (1.2.3) still asks the store and says what it found, but Dashboard > Updates stays empty until WordPress.org answers.
 - **"Nothing is sent from wp-admin" tests fail in CI** where api.wordpress.org answers: WordPress's own update check makes the keyless call. Assert "only keyless calls", not "no calls".
 - **`cielo_license()` returns `null` before `plugins_loaded` priority 2.** Handle `null` as "no answer yet", which means full functionality.
 - **Version suffixes:** never `-preview` or other suffixes PHP's `version_compare` sorts after the final release; use `-beta.N` / `-rc.N`.
 - **Trials, closing and moving** need SDK 1.2.5: the store sends them in signed terms, and the SDK applies them. Product code only asks `cielo_license_allowed()`.
 - **Turned off or deleted:** the SDK (1.2.5) tells the store by itself; don't add your own call.
-- **Key replacement:** when the store's signing key changes, ship a release with both keys (old and new) before the old one is retired.
+- **Key replacement:** when the store prepares its next signing key, download `cielo-license.json` again (it then holds both public keys) and ship a release before the store switches.
+- **Downloading `cielo-license.json` again** drops what the store doesn't know: put your own `client.release_keys` back.
+- **Check for updates link:** SDK 1.2.3 and later add it to the plugin's row on the Plugins page. Check that it is there in every release; if it isn't, the SDK copy is too old.
