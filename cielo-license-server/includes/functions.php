@@ -1447,7 +1447,7 @@ KEY seen (seen)
 	);
 	dbDelta( CLS_Audit::schema( $charset ) );
 	dbDelta( CLS_Webhooks::schema( $charset ) );
-	foreach ( CLS_Trends::schema( $charset ) as $sql ) {
+	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ) ) as $sql ) {
 		dbDelta( $sql );
 	}
 }
@@ -1817,7 +1817,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 9 );
+define( 'CLS_DATA_VERSION', 10 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1888,6 +1888,12 @@ function cls_upgrade() {
 	}
 	if ( $from < 9 ) {
 		cls_create_tables(); // 1.4.5: install trends.
+	}
+	if ( $from < 10 ) {
+		// 1.4.5: license tables. Copied in the background; posts stay the source for now.
+		cls_create_tables();
+		update_option( 'cls_data_version', 10 );
+		CLS_Store::start();
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

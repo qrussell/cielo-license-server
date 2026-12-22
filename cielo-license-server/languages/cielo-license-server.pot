@@ -2329,6 +2329,12 @@ msgstr ""
 msgid "Sign up, get the key, activate, free the site on My licenses, activate again, check for an update. Only then release client plugins with licensing: a plugin with license checks but no working server cannot update."
 msgstr ""
 
+msgid "License tables"
+msgstr ""
+
+msgid "Or run: wp cielo-license migrate"
+msgstr ""
+
 msgid "Anyone with the key can sign answers and point every client plugin at an update, and a database backup or leak would carry it. Download the key backup below, keep it in a password manager, and add its <code>define( 'CLS_SIGNING_SECRET', … );</code> line to wp-config.php. Then press Remove the copy in the database below."
 msgstr ""
 
@@ -2530,6 +2536,21 @@ msgstr ""
 
 #. translators: %s: store name
 msgid "This site can send email. License keys and password links will reach your customers the same way."
+msgstr ""
+
+msgid "The license tables are made on the next page load."
+msgstr ""
+
+#. translators: %s: number of licenses
+#, php-format
+msgid "All %s license is copied into the license tables and kept in step."
+msgid_plural "All %s licenses are copied into the license tables and kept in step."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: licenses copied, 2: licenses in all
+#, php-format
+msgid "Copying licenses into the license tables in the background: %1$s of about %2$s so far. This runs with WordPress's scheduled tasks; nothing changes for customers while it runs."
 msgstr ""
 
 msgid "Green and brass"

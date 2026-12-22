@@ -145,6 +145,12 @@ class CLS_Setup {
 			__( 'Test from a scratch site, then release the client plugins', 'cielo-license-server' ),
 			__( 'Sign up, get the key, activate, free the site on My licenses, activate again, check for an update. Only then release client plugins with licensing: a plugin with license checks but no working server cannot update.', 'cielo-license-server' ),
 		);
+		$store   = CLS_Store::status_line();
+		$steps[] = array(
+			$store[0],
+			__( 'License tables', 'cielo-license-server' ),
+			esc_html( $store[1] ) . ' ' . esc_html__( 'Or run: wp cielo-license migrate', 'cielo-license-server' ),
+		);
 		return $steps;
 	}
 
