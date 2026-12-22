@@ -1181,14 +1181,18 @@ function cls_client_ip() {
  * IP addresses (Quentin, 2026-12-17). Staging subdomains of real domains count.
  */
 function cls_is_dev_domain( $domain ) {
-	$host = preg_replace( '/:\d+$/', '', (string) $domain );
+	$host = strtolower( preg_replace( '/:\d+$/', '', (string) $domain ) );
 	if ( '' === $host ) {
 		return false;
 	}
-	if ( filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
-		return true;
+	$ip = trim( $host, '[]' );
+	if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+		// Only private and loopback addresses are test sites (1.4.5). A public
+		// address activated before then stays free (cls_grandfathered_ips()).
+		$dev = ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) || in_array( $ip, cls_grandfathered_ips(), true );
+	} else {
+		$dev = 'localhost' === $host || (bool) preg_match( '/\.(localhost|local|test|example)$/', $host ) || cls_matches_test_domains( $host );
 	}
-	$dev = 'localhost' === $host || (bool) preg_match( '/\.(localhost|local|test|example)$/', $host );
 	/**
 	 * Filters whether a domain is a local or test site that does not use up a license.
 	 *
@@ -1196,6 +1200,64 @@ function cls_is_dev_domain( $domain ) {
 	 * @param string $domain The domain, as stored.
 	 */
 	return (bool) apply_filters( 'cls_is_dev_domain', $dev, $domain );
+}
+
+/**
+ * The built-in list of test and staging domains: managed hosts' staging
+ * addresses and the usual staging. and dev. names. Shown in Settings, where it
+ * can be changed.
+ */
+function cls_default_test_domains() {
+	return array( '*.wpengine.com', '*.kinsta.cloud', '*.pantheonsite.io', '*.instawp.xyz', 'staging.*', 'dev.*' );
+}
+
+/** The saved test and staging domain patterns (the built-in list until saved). */
+function cls_test_domains() {
+	$saved = get_option( 'cls_test_domains', null );
+	return is_array( $saved ) ? $saved : cls_default_test_domains();
+}
+
+/**
+ * Reads test domain patterns from their text box: one per line, an exact name
+ * (staging.example.com), "*.host.com" (host.com and every name under it) or
+ * "name.*" (any name starting with name.). # starts a note.
+ *
+ * @return string[] Patterns.
+ */
+function cls_parse_test_domains( $text ) {
+	$out = array();
+	foreach ( preg_split( '/\R/', (string) $text ) as $line ) {
+		$line = strtolower( trim( preg_replace( '/#.*$/', '', $line ) ) );
+		if ( preg_match( '/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/', $line ) || preg_match( '/^[a-z0-9-]+\.\*$/', $line ) ) {
+			$out[] = $line;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/** Whether a host name matches a test domain pattern. */
+function cls_matches_test_domains( $host ) {
+	foreach ( cls_test_domains() as $pattern ) {
+		if ( 0 === strpos( $pattern, '*.' ) ) {
+			$base = substr( $pattern, 2 );
+			if ( $host === $base || substr( $host, -strlen( $base ) - 1 ) === '.' . $base ) {
+				return true;
+			}
+		} elseif ( '.*' === substr( $pattern, -2 ) ) {
+			if ( 0 === strpos( $host, substr( $pattern, 0, -1 ) ) ) {
+				return true;
+			}
+		} elseif ( $host === $pattern ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Public IP addresses that were active on a license before 1.4.5 and stay free. */
+function cls_grandfathered_ips() {
+	$ips = get_option( 'cls_grandfathered_ips', array() );
+	return is_array( $ips ) ? $ips : array();
 }
 
 /** Sites that count toward the limit (all but local and test sites). */
@@ -1690,7 +1752,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 7 );
+define( 'CLS_DATA_VERSION', 8 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1743,6 +1805,21 @@ function cls_upgrade() {
 	}
 	if ( $from < 7 ) {
 		cls_create_tables(); // 1.4.4: webhook deliveries.
+	}
+	if ( $from < 8 ) {
+		// 1.4.5: public IP addresses count toward the site limit. Those already
+		// active stay free, so no license goes over its limit.
+		$ips = array();
+		foreach ( get_posts( array( 'post_type' => 'cielo_license', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $id ) {
+			$domains = get_post_meta( $id, '_license_domains', true );
+			foreach ( is_array( $domains ) ? $domains : array() as $domain ) {
+				$ip = trim( preg_replace( '/:\d+$/', '', (string) $domain ), '[]' );
+				if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+					$ips[] = $ip;
+				}
+			}
+		}
+		update_option( 'cls_grandfathered_ips', array_values( array_unique( $ips ) ), false );
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

@@ -871,6 +871,17 @@ class CLS_Admin {
 					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Lines starting with # are notes.', 'cielo-license-server' ); ?></li>
 				</ul>
 				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com acme-widgets\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
+				<h2 id="cls-test-domains"><?php esc_html_e( 'Test and staging sites', 'cielo-license-server' ); ?></h2>
+				<ul class="cls-howto">
+					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'sites whose address matches a line here can be activated without using up one of the license\'s sites. localhost, *.local, *.test, *.example and private IP addresses always count as test sites.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>*.wpengine.com</code></strong>: <?php esc_html_e( 'wpengine.com and every name under it.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>staging.*</code></strong>: <?php esc_html_e( 'any address starting with staging.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>shop-copy.example.com</code></strong>: <?php esc_html_e( 'that address only.', 'cielo-license-server' ); ?></li>
+					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Empty the box to have none; Reset brings back the built-in list. Changes apply to new activations; sites already active stay as they are.', 'cielo-license-server' ); ?></li>
+				</ul>
+				<textarea id="cls-test-domains-box" name="test_domains" rows="6" class="large-text code"><?php echo esc_textarea( implode( "\n", cls_test_domains() ) ); ?></textarea>
+				<p><label><input type="checkbox" name="test_domains_reset" value="1"> <?php esc_html_e( 'Reset to the built-in list', 'cielo-license-server' ); ?></label>
+				<span class="description"><?php echo esc_html( implode( ', ', cls_default_test_domains() ) ); ?></span></p>
 				<h2 id="cls-store"><?php esc_html_e( 'Store', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>
@@ -1552,6 +1563,11 @@ class CLS_Admin {
 		}
 		update_option( 'cls_plans', $plans );
 		CLS_Prices::remember( CLS_Prices::sync() );
+		if ( ! empty( $_POST['test_domains_reset'] ) ) {
+			delete_option( 'cls_test_domains' );
+		} elseif ( isset( $_POST['test_domains'] ) ) {
+			update_option( 'cls_test_domains', cls_parse_test_domains( sanitize_textarea_field( wp_unslash( $_POST['test_domains'] ) ) ) );
+		}
 		update_option( 'cls_allow_list', cls_parse_allow_list( isset( $_POST['allow_list'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_list'] ) ) : '' ) );
 		update_option( 'cls_store_name', isset( $_POST['store_name'] ) ? sanitize_text_field( wp_unslash( $_POST['store_name'] ) ) : '' );
 		update_option( 'cls_account_url', isset( $_POST['account_url'] ) ? esc_url_raw( wp_unslash( $_POST['account_url'] ) ) : '' );

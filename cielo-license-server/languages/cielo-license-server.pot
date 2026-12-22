@@ -587,6 +587,27 @@ msgstr ""
 msgid "Lines starting with # are notes."
 msgstr ""
 
+msgid "Test and staging sites"
+msgstr ""
+
+msgid "sites whose address matches a line here can be activated without using up one of the license's sites. localhost, *.local, *.test, *.example and private IP addresses always count as test sites."
+msgstr ""
+
+msgid "wpengine.com and every name under it."
+msgstr ""
+
+msgid "any address starting with staging."
+msgstr ""
+
+msgid "that address only."
+msgstr ""
+
+msgid "Empty the box to have none; Reset brings back the built-in list. Changes apply to new activations; sites already active stay as they are."
+msgstr ""
+
+msgid "Reset to the built-in list"
+msgstr ""
+
 msgid "Store"
 msgstr ""
 

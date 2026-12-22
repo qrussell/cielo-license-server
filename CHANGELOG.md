@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.5 (unreleased)
+
+### New
+- **Test and staging sites** (Licenses > Settings): an editable list of addresses that never use up a license's site, starting with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`. Patterns: `*.host.com`, `name.*` or an exact address. New `tests/staging_test.py` (16 checks).
+
+### Changes
+- Only private and loopback IP addresses are test sites now; a public IP address uses up a site like any other. Public addresses already active stay free (data version 8 keeps them in `cls_grandfathered_ips`), so no license goes over its limit.
+
 ## 1.4.4 (2026-12-22)
 
 Support and integration tools: find and re-key licenses, bulk actions, a customer view, CSV import and export, editable emails, Site Health checks, a clean uninstall, a management API, signed webhooks, WP-CLI commands and more hooks.
