@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.4.5 (unreleased)
+## 1.4.5 (2026-12-22)
+
+More accurate site counting and licenses in their own tables: an editable list of staging hosts, public IP addresses counted as sites, multisite networks, install trends, and license tables that end the race for a license's last free site.
 
 ### New
 - **Test and staging sites** (Licenses > Settings): an editable list of addresses that never use up a license's site, starting with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`. Patterns: `*.host.com`, `name.*` or an exact address. New `tests/staging_test.py` (16 checks).
@@ -12,6 +14,11 @@
 
 ### Changes
 - Only private and loopback IP addresses are test sites now; a public IP address uses up a site like any other. Public addresses already active stay free (data version 8 keeps them in `cls_grandfathered_ips`), so no license goes over its limit.
+
+### Upgrading
+- Data versions 8, 9 and 10 run on the first page load: public IP addresses already active stay free (`cls_grandfathered_ips`); the tables `{prefix}cls_trends` and `{prefix}cls_site_days` are added; the license tables `{prefix}cls_licenses`, `{prefix}cls_activations` and `{prefix}cls_old_keys` are added and licenses copied into them in the background (Licenses > Setup shows progress; `wp cielo-license migrate` does it at once). Licenses are read from the posts until the copy is done.
+- The license posts stay current as a backup in this release.
+- Client plugins can ship the new SDK copy (1.2.2) so network-activated multisite installs send their network; older copies count each subsite.
 
 ## 1.4.4 (2026-12-22)
 
