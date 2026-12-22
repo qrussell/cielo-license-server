@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.4.4 (unreleased)
+## 1.4.4 (2026-12-22)
+
+Support and integration tools: find and re-key licenses, bulk actions, a customer view, CSV import and export, editable emails, Site Health checks, a clean uninstall, a management API, signed webhooks, WP-CLI commands and more hooks.
 
 ### New
 - **More hooks** (docs/API.md, Hooks): filters `cls_answer` (an answer just before it is signed; the status stays as it is), `cls_create_license_args` and `cls_expiry_date`; actions `cls_license_ended` (once per end date, from a new daily task) and `cls_license_refunded`. Webhooks gain `license.ended` and `license.refunded`, and use WooCommerce's Action Scheduler when it is there. New `tests/hooks_test.py` (13 checks).
@@ -20,6 +22,11 @@
 
 ### Fixes
 - **Plugin Check clean-up**: the sign-up page picker's "None" text is escaped, the customer page colors are escaped, and a Setup text has ordered placeholders. `bin/plugin-check.sh` no longer counts the two WordPress.org-only rules (no readme.txt, own updater), since this plugin is not hosted there.
+
+### Upgrading
+- Data version 7: adds the table `{prefix}cls_webhooks` and a daily task `cls_license_ends`.
+- Deleting the plugin still keeps all data unless Settings > *Remove all license data when the plugin is deleted* is ticked.
+- Client plugins can ship the new SDK copy (1.2.1) so admins are told to enter a new key when theirs was replaced; older copies show "key not found".
 
 ## 1.4.3 (2026-12-22)
 
