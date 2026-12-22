@@ -1,6 +1,6 @@
 # Cielo License Server: guide for plugin developers
 
-How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. Written for version 1.4.4.
+How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. Written for version 1.4.5.
 
 - [1. What a license does](#1-what-a-license-does)
 - [2. How the pieces fit](#2-how-the-pieces-fit)
