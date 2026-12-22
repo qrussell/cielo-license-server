@@ -115,6 +115,7 @@ if ( rule( is_array( $json ), 'cielo-license.json is next to the main file and i
 	rule( $good, 'client.premium_features is a list of keys (lower case, digits, -)' );
 	$keys = $good ? $keys : array();
 	rule( ! $keys || ( ! empty( $client['premium_off'] ) && is_string( $client['premium_off'] ) ), 'client.premium_off says what "off" means' );
+	rule( ! isset( $client['closed_off'] ) || is_string( $client['closed_off'] ), 'client.closed_off is one sentence, or left out' );
 	rule( ! isset( $client['local_mode'] ) || in_array( $client['local_mode'], array( 'full', 'free' ), true ), 'client.local_mode is full or free' );
 	rule( ! preg_match( '/CIELO-[A-Z0-9]{20}|"(updates_end|license_key|secret)"/i', (string) file_get_contents( $dir . '/cielo-license.json' ) ), 'no license key, Support ends date or secret in it' );
 }
@@ -134,6 +135,7 @@ rule( (bool) preg_match( '/\bcielo_license_uninstall\s*\(/', $uninstall ), 'unin
 $found = array( 'api' => array(), 'option' => array(), 'client' => array(), 'updater' => array() );
 $asked = array();
 $loose = array();
+$stops = false; // Whether it asks cielo_license_stopped().
 $option = str_replace( '-', '_', $slug ) . '_license';
 $walk   = new RecursiveIteratorIterator(
 	new RecursiveCallbackFilterIterator(
@@ -152,7 +154,7 @@ foreach ( $walk as $f ) {
 	if ( false !== strpos( $text, 'cielo-licenses/v1' ) ) {
 		$found['api'][] = $name;
 	}
-	if ( '' !== $slug && preg_match( '/\b(get|update|add|delete)_(site_)?option\s*\(\s*[\'"]' . preg_quote( $option, '/' ) . '(_offers|_reach)?[\'"]/', $text ) ) {
+	if ( '' !== $slug && preg_match( '/\b(get|update|add|delete)_(site_)?option\s*\(\s*[\'"]' . preg_quote( $option, '/' ) . '(_offers|_terms|_reach)?[\'"]/', $text ) ) {
 		$found['option'][] = $name;
 	}
 	if ( preg_match( '/class\s+\w*License_Client\b/', $text ) ) {
@@ -161,6 +163,7 @@ foreach ( $walk as $f ) {
 	if ( preg_match( '/pre_set_site_transient_update_plugins|site_transient_update_plugins|upgrader_pre_download/', $text ) ) {
 		$found['updater'][] = $name;
 	}
+	$stops = $stops || preg_match( '/\bcielo_license_stopped\s*\(/', $text );
 	if ( preg_match_all( '/\bcielo_license_allowed\s*\(\s*([^,()]+),\s*([^,()]+)\)/', $text, $m, PREG_SET_ORDER ) ) {
 		foreach ( $m as $call ) {
 			if ( preg_match( '/^[\'"]([^\'"]+)[\'"]$/', trim( $call[2] ), $k ) ) {
@@ -183,6 +186,8 @@ if ( $unused && $loose ) {
 } else {
 	rule( ! $unused, 'every declared feature is asked about with cielo_license_allowed()', implode( ', ', $unused ) );
 }
+$closed = ! empty( $json['client']['closed_off'] );
+rule( $closed === (bool) $stops, 'a plugin that can stop declares client.closed_off and asks cielo_license_stopped()', $closed ? 'closed_off is set, but cielo_license_stopped() is never asked' : 'cielo_license_stopped() is asked, but client.closed_off is empty' );
 
 /* Sections 9 and 10: readme.txt. */
 $readme = is_readable( $dir . '/readme.txt' ) ? (string) file_get_contents( $dir . '/readme.txt' ) : '';

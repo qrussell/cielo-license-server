@@ -51,6 +51,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  * need a valid license). A plugin that has never heard from the server works
  * fully either way.
  *
+ * With features "licensed": free_features are the premium features that work
+ * without a license all the same, trial_days (0 = no trial) lets a new site use
+ * everything for that long, and ended says what happens once a license or trial
+ * is over: "same" (default, as without a license), "full" or "stop" (only for a
+ * plugin that declares closed_off; the others turn their premium features off).
+ * usage_terms is a short text the License box shows. These fields, features and
+ * unlicensed can differ for sites first seen before a change: see
+ * CLS_Product_Terms.
+ *
  * @return array<string, array>
  */
 function cls_products() {
@@ -76,22 +85,26 @@ function cls_products() {
 				'unlicensed'     => 'update',
 				'betas'          => 'beta_sites',
 				'features'       => 'full',
+				'free_features'  => '',
+				'trial_days'     => 0,
+				'ended'          => 'same',
+				'usage_terms'    => '',
 				'signed'         => 'off',
 				'multisite'      => 'network',
 				// The plugin's own part of cielo-license.json, kept so a new download has it.
 				'premium_features' => '',
 				'premium_off'    => '',
+				'closed_off'     => '',
 				'local_mode'     => 'full',
 			)
 		);
+		$products[ $slug ] = array_merge( $products[ $slug ], CLS_Product_Terms::pick( $products[ $slug ] ) );
 		$products[ $slug ]['premium_features'] = implode( ', ', cls_clean_feature_keys( $products[ $slug ]['premium_features'] ) );
 		$products[ $slug ]['local_mode'] = cls_clean_local_mode( $products[ $slug ]['local_mode'] );
 		$products[ $slug ]['multisite'] = cls_clean_multisite( $products[ $slug ]['multisite'] );
-		$products[ $slug ]['features'] = cls_clean_features( $products[ $slug ]['features'] );
 		$products[ $slug ]['betas'] = cls_clean_betas( $products[ $slug ]['betas'] );
 		$products[ $slug ]['signed'] = cls_clean_signed( $products[ $slug ]['signed'] );
 		$products[ $slug ]['updates_from'] = cls_clean_updates_from( $products[ $slug ]['updates_from'] );
-		$products[ $slug ]['unlicensed']   = cls_clean_unlicensed( $products[ $slug ]['unlicensed'] );
 	}
 	/**
 	 * Filters the licensed products.
@@ -310,15 +323,24 @@ function cls_has_full_access( $domain, $slug ) {
 }
 
 /**
- * A product as one site sees it: on the allow list, it works fully and can
- * update without a license. Null for an unknown product.
+ * A product as one site sees it: with the terms that apply to a site first seen
+ * when this one was (see CLS_Product_Terms), and since when. On the allow list,
+ * it works fully and can update without a license. Null for an unknown product.
  *
  * @param string $slug   Product slug.
  * @param string $domain Site domain.
+ * @param int    $since  When the site's license was made, if it has one: an
+ *                       earlier license counts instead of the site's first day.
  * @return array|null
  */
-function cls_product_for_site( $slug, $domain ) {
+function cls_product_for_site( $slug, $domain, $since = 0 ) {
 	$product = cls_product( $slug );
+	if ( $product ) {
+		$first            = '' === (string) $domain ? time() : CLS_Product_Terms::first_seen( $slug, $domain );
+		$first            = $since > 0 ? min( $since, $first ) : $first;
+		$product          = CLS_Product_Terms::apply( $slug, $product, $first );
+		$product['since'] = $first;
+	}
 	if ( $product && cls_has_full_access( $domain, $slug ) ) {
 		$product['features']   = 'full';
 		$product['unlicensed'] = 'update';
@@ -602,14 +624,20 @@ add_action( 'cls_send_end_notices', 'cls_send_end_notices' );
  * offers: comma list of "free" (the free window is open) and "buy" (a plan is
  * sold through WooCommerce on this store, so the plugin can open its checkout);
  * unlicensed: nothing | notify | update ("Sites without a license"); buy_url:
- * the product's Buy page, or ""; features: full | licensed (see cls_products()).
- * Null for an unknown product.
+ * the product's Buy page, or ""; features: full | licensed (see cls_products());
+ * terms: the rest of the product's terms as a JSON text, for clients that know
+ * the third signature (SDK 1.2.5). Older clients only read features, so it is
+ * "full" while the site's trial runs, and after the end of a license when the
+ * product then keeps working fully. Null for an unknown product.
  *
- * @param string $slug Product slug.
+ * @param string $slug   Product slug.
+ * @param string $domain The site asking.
+ * @param int    $since  When the site's license was made, or 0.
+ * @param string $status The answer's status.
  * @return array|null
  */
-function cls_product_offers( $slug, $domain = '' ) {
-	$product = '' === (string) $slug ? null : cls_product_for_site( $slug, $domain );
+function cls_product_offers( $slug, $domain = '', $since = 0, $status = '' ) {
+	$product = '' === (string) $slug ? null : cls_product_for_site( $slug, $domain, $since );
 	if ( ! $product ) {
 		return null;
 	}
@@ -625,16 +653,19 @@ function cls_product_offers( $slug, $domain = '' ) {
 			}
 		}
 	}
-	$out = array(
+	$trial = CLS_Product_Terms::trial_end( $product, $product['since'] );
+	$over  = 'expired' === $status || ( $trial && $trial <= time() );
+	$out   = array(
 		'offers'     => implode( ',', $offers ),
 		'unlicensed' => (string) $product['unlicensed'],
 		'buy_url'    => (string) $product['buy_url'],
-		'features'   => (string) $product['features'],
+		'features'   => $trial > time() || ( $over && 'full' === $product['ended'] ) ? 'full' : (string) $product['features'],
+		'terms'      => CLS_Product_Terms::signed_text( $product, $product['since'], $slug, $domain ),
 	);
 	/**
 	 * Filters what a product offers in signed answers.
 	 *
-	 * @param array  $out    offers, unlicensed, buy_url, features.
+	 * @param array  $out    offers, unlicensed, buy_url, features, terms (a JSON text).
 	 * @param string $slug   Product slug.
 	 * @param string $domain The site asking ("" when not known).
 	 */
@@ -1475,6 +1506,7 @@ function cls_mark_seen( $license_id, $domain ) {
 		'version' => substr( (string) $context['version'], 0, 40 ),
 		'host'    => cls_request_host(),
 	);
+	CLS_Product_Terms::saw( $entry['plugin'], $domain );
 	$seen = cls_license_seen( $license_id );
 	if ( isset( $seen[ $domain ] ) ) {
 		$old = $seen[ $domain ];
@@ -1525,6 +1557,7 @@ KEY seen (seen)
 	);
 	dbDelta( CLS_Audit::schema( $charset ) );
 	dbDelta( CLS_Webhooks::schema( $charset ) );
+	dbDelta( CLS_Product_Terms::schema( $charset ) );
 	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ) ) as $sql ) {
 		dbDelta( $sql );
 	}
@@ -1545,6 +1578,7 @@ function cls_mark_unlicensed_seen( $plugin, $domain ) {
 	if ( '' === $domain || '' === $plugin || ! cls_product( $plugin ) ) {
 		return;
 	}
+	CLS_Product_Terms::saw( $plugin, $domain );
 	$context = cls_request_context();
 	$version = substr( (string) $context['version'], 0, 40 );
 	$host    = substr( cls_request_host(), 0, 190 );
@@ -1896,7 +1930,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 10 );
+define( 'CLS_DATA_VERSION', 11 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -1973,6 +2007,10 @@ function cls_upgrade() {
 		cls_create_tables();
 		update_option( 'cls_data_version', 10 );
 		CLS_Store::start();
+	}
+	if ( $from < 11 ) {
+		cls_create_tables(); // 1.4.7: when each site was first seen.
+		CLS_Product_Terms::backfill();
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

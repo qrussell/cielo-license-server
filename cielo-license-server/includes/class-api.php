@@ -102,10 +102,13 @@ class CLS_API {
 		'plugin' => '',
 	);
 
+	/** When the license of this call was made (its site keeps the terms of that day), or 0. */
+	private static $license_made = 0;
+
 	/** An answer, signed (see CLS_Signing) when it answers a client call. */
 	private static function answer( $data, $code = 200 ) {
 		if ( '' !== self::$call['action'] && is_array( $data ) ) {
-			$offers = cls_product_offers( self::$call['plugin'], self::$call['site'] );
+			$offers = cls_product_offers( self::$call['plugin'], self::$call['site'], self::$license_made, isset( $data['status'] ) ? (string) $data['status'] : '' );
 			if ( $offers ) {
 				$data = array_merge( $data, $offers );
 			}
@@ -140,7 +143,8 @@ class CLS_API {
 		if ( ! is_array( $p ) ) {
 			$p = $request->get_body_params();
 		}
-		self::$fresh = ! empty( $p['fresh'] );
+		self::$fresh        = ! empty( $p['fresh'] );
+		self::$license_made = 0;
 		cls_request_context(
 			array(
 				'plugin'  => isset( $p['plugin'] ) ? sanitize_key( (string) $p['plugin'] ) : '',
@@ -227,7 +231,9 @@ class CLS_API {
 		if ( ( $strict || null !== $p['email'] ) && ( null === $p['email'] || '' === $license['email'] || $license['email'] !== $p['email'] ) ) {
 			return array( null, self::answer( array( 'status' => 'email_mismatch', 'error' => __( 'This key belongs to a different email address.', 'cielo-license-server' ) ) ) );
 		}
+		self::$license_made = (int) get_post_time( 'U', true, $id );
 		if ( ! cls_license_covers( $license, $p['plugin'] ) ) {
+			self::$license_made = 0;
 			return array( null, self::answer( array( 'status' => 'wrong_plugin', 'error' => __( 'This key is for a different plugin.', 'cielo-license-server' ) ) ) );
 		}
 		if ( 'revoked' === $license['status'] ) {
@@ -439,7 +445,7 @@ class CLS_API {
 		if ( ! $refusal || 'rate_limited' !== $refusal->get_data()['status'] ) {
 			cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
 		}
-		$product = cls_product( $p['plugin'] );
+		$product = cls_product_for_site( $p['plugin'], $p['domain'], self::$license_made );
 		$release = $product ? self::release_for( $product ) : null;
 		$version = $release ? $release['version'] : '';
 		if ( $refusal ) {

@@ -5,7 +5,7 @@ How every software product that uses Cielo License Server must integrate with it
 | | |
 | --- | --- |
 | Standard version | 1 (2026-12-22) |
-| Applies to | WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
+| Applies to | WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
 | Owner | Quentin. Changes go through a merge request on `lab/cielo-license-server`. |
 | Related | [GUIDE.md](GUIDE.md) (setting up a store and products), [../sdk/README.md](../sdk/README.md) (the SDK), [API.md](API.md) (the wire protocol), [DESIGN.md](DESIGN.md) (decisions) |
 
@@ -67,8 +67,9 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.premium_features` | yes | The feature keys the product gates (section 5). Set them on the product's card (*Premium features*) or here, and *Set up a product from GitHub* reads them back. **Now** (SDK 1.2.4) |
 | `client.premium_off` | yes | One sentence for the site's administrator: what "premium features off" means for this product. The License box shows it while they are off. **Now** (SDK 1.2.4) |
 | `client.local_mode` | yes | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). **Now** (SDK 1.1.2) |
-| `client.closed_off` | **Planned (phase C)** | Only for a product with no free use: one sentence, what the final state *unusable* means under the closing protocol (section 8a). |
-| everything else (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
+| `client.closed_off` | yes | Only for a product with no free use: one sentence, what "the plugin has stopped" means for it, after a license or trial ends (section 7) or under the closing protocol (section 8a). A product that sets it **must** ask `cielo_license_stopped()` (section 5). **Now** (SDK 1.2.5) |
+| `features` | yes | Only for a public site that has not reached the store in its first 7 days (section 8); after that the store's answers decide. **Now** (SDK 1.2.5) |
+| everything else (`plans`, `unlicensed`, `trial_days`, `ended`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
 Example of the `client` block:
 
@@ -119,7 +120,20 @@ if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) {
 
 It says yes while the product's *Features without a license* is *Work fully* (the default) and while this copy has never heard from the store. When the store says *Need a license*, it says yes only with a valid license on this site. The keys `templates` and `addons` also need a plan that includes them; every other key needs only the license. A key that is not in `premium_features` follows the same rule and is reported as a mistake with `WP_DEBUG`.
 
-**Planned (phase C)**: the store switches single features, and per state (trial, ended). The call in the plugin stays the same.
+The store can leave single features free, give new sites a free trial, and say what happens once a license or trial ends. The call in the plugin stays the same. **Now** (SDK 1.2.5)
+
+A product with no free use, which declares `client.closed_off`, also asks whether it must stop altogether, on `plugins_loaded` at priority 2 or later (always false for any other product):
+
+```php
+add_action( 'plugins_loaded', function () {
+	if ( cielo_license_stopped( 'acme-widgets' ) ) {
+		return; // The SDK tells the administrators why. Keep a way to export or delete the site's data.
+	}
+	// Start the plugin.
+}, 10 );
+```
+
+**Now** (SDK 1.2.5)
 
 Before SDK 1.2.4 the same question was `cielo_license( 'acme-widgets' )->features_unlocked()`; it still works.
 
@@ -135,25 +149,25 @@ Rules:
 ## 6. The License box
 
 - **Must** show the SDK's License box to administrators: either the SDK's own License page (the default, with a **License** / **Add license** link on the Plugins screen) or `cielo_license( 'slug' )->render_box()` on the product's settings page with `license_page => false`. **Now**
-- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (price, trial, terms and *Manage my subscription* in the box: **Planned (phases C and E)**)
+- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (trial and usage terms: SDK 1.2.5; price and *Manage my subscription* in the box: **Planned (phase E)**)
 - **Must** show it only to users who can `manage_options`. **Now** (the SDK does this)
 
 ## 7. Behaviour in each state
 
-Every product **must** say, in its own docs before its first release with a premium feature, what it does in each state. The store's product settings choose between the modes; the product only defines what "premium features off" means (`client.premium_off`) and what local mode allows (`client.local_mode`).
+Every product **must** say, in its own docs before its first release with a premium feature, what it does in each state. The store's product settings choose between the modes; the product only defines what "premium features off" means (`client.premium_off`, or `client.closed_off` for a product with no free use) and what local mode allows (`client.local_mode`). `cielo_license( 'slug' )->state()` names the state.
 
 | State | Who decides | Default | Status |
 | --- | --- | --- | --- |
-| New install, no answer yet (first 7 days) | Store: *First check-in window* | Full functionality | **Now**: full until the first answer, with no time limit. 7-day window: **Planned (phase C)** |
+| New install, no answer yet (first 7 days) | The SDK | Full functionality | **Now** (7 days: SDK 1.2.5) |
 | Answer received, no license | Store: *Features without a license* | Full (until a product is switched to paid) | **Now** |
-| Free trial running | Store: *Free trial* | Full; the License box shows days left | **Planned (phase C)** |
-| Trial or license ended | Store: *Functionality after the end date* | Full; updates follow *Updates after the end date* | **Now**: full, no updates unless *Sites without a license* allows them (MR !19, open). Per-product choice: **Planned (phase C)** |
+| Free trial running | Store: *Free trial (days)* | Full; the License box shows days left | **Now** (SDK 1.2.5) |
+| Trial or license ended | Store: *After a license or trial ends* | As without a license; updates follow *Updates without a license* | **Now** (choice per product: SDK 1.2.5) |
 | License revoked (refund, chargeback) | Store | Same as no license | **Now** |
 | Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Now** (SDK 1.1.2) |
 | Closing announced and in effect | Store: `closing` instruction (section 8a) | `usable` until the store says otherwise | **Planned (phase C)** |
-| Public site that never reached the store, after 7 days | Store default carried in the SDK | No-license behaviour | **Planned (phase C)** |
+| Public site that never reached the store, after 7 days | `features` in `cielo-license.json` | Full; premium features off when the file says `licensed` | **Now** (SDK 1.2.5) |
 
-"Stops working" **must never** be a product's default, and a product **must not** switch off core features in any state.
+"Stops working" **must never** be a product's default, and a product **must not** switch off core features in any state, except one that declares `client.closed_off`, once `cielo_license_stopped()` says so.
 
 ## 8. Network, timing and outages
 
@@ -170,8 +184,8 @@ The SDK does all of this; a product **must not** work around it.
 | Had a signed answer, now unreachable | Keeps that answer: licensed stays licensed; signed end dates still apply on their day | **Now** |
 | Unreachable for more than 30 days | Same, plus a notice in the License box with **Check now**; features never switch off for this reason | **Now** |
 | Updates while unreachable | No new update is offered (nothing can be verified); the installed version keeps working | **Now** |
-| Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Planned (phase C)** |
-| Never reached, after 7 days, public site | No-license behaviour; applies the store's answer as soon as one arrives | **Planned (phase C)** |
+| Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Now** (SDK 1.2.5) |
+| Never reached, after 7 days, public site | As `features` in `cielo-license.json` says (full by default); applies the store's answer as soon as one arrives | **Now** (SDK 1.2.5) |
 | Never reached, local mode | `client.local_mode`; no notices | **Now** (SDK 1.1.2) |
 | Store closes, a product is retired, or the server moves | The closing protocol (section 8a) | **Planned (phase C)** |
 
@@ -270,7 +284,7 @@ A product is integrated when it passes the checklist below before **every** rele
 - [ ] On a local test site with a key given by hand: Activate, Check now, an update shows and installs, Deactivate, delete the plugin frees the site.
 - [ ] Without a license: the plugin works fully and Dashboard > Updates behaves as the store's *Sites without a license* setting says.
 
-**Planned (phase C)**: the kit also plays free trials, the 7-day window, a closing in both final states with its lock and unlock, and a move to a successor server, once the SDK has them.
+The kit also plays free trials, what happens after the end, and the 7-day window (SDK 1.2.5). **Planned (phase C)**: a closing in both final states with its lock and unlock, and a move to a successor server, once the SDK has them.
 
 Licenses > Integrate shows, per product, the SDK version each installed plugin version ships and whether it is new enough. It comes from the full system report, so sites that send only the minimum are counted as *Not reported*. The store does not see the test kit's results.
 

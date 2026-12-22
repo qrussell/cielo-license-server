@@ -5,9 +5,13 @@
 The shared integration standard is built: every plugin asks about its features the same way, never holds up a page, and can be tested against a pretend store.
 
 ### New
+- **License types and terms per product** (Settings > Products > Sites without a license): a *License type* shortcut, a **free trial** in days, premium features that stay free, what happens **after a license or trial ends** (the same as without a license, keep working fully, or stop), and usage terms shown in the License box. Nothing changes for existing products: features stay on without a license unless you say otherwise.
+- **New installs only, or from a later day**: a change to those terms can leave sites already using the plugin, and licenses already made, on the terms they have. The card lists who has which terms.
+- The terms travel in every answer under a third signature (`terms`, `signature3`); older plugins ignore them and get what fits best in `features`.
+- **SDK 1.2.5**: follows the terms; `cielo_license_stopped()` for a plugin with no free use; a new site that never reaches the store works fully for 7 days, then as the plugin's own `cielo-license.json` says (fully, by default), and asks again after 1 hour, at 6 hours, then every 12.
 - **`cielo_license_allowed( 'slug', 'feature' )`** (SDK 1.2.4): one call before every premium feature. It reads the last signed answer and follows the product's *Features without a license*; the keys `templates` and `addons` also need a plan that includes them.
 - **Premium features** on the product's card: the feature keys, one sentence on what "off" means (shown in the License box while they are off), and how local sites that never reached the store behave. Licenses > Integrate writes them into `cielo-license.json`; *Set up a product from GitHub* reads them back.
-- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 26 license states and outages against it on a test site. New `tests/conformance_test.sh` (23 checks).
+- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 39 license states and outages against it on a test site. New `tests/conformance_test.sh` (25 checks) and `tests/product_terms_test.py` (38 checks).
 - **Licenses > Integrate** shows the test kit, and which SDK version each installed plugin version ships.
 
 ### Changes
@@ -16,6 +20,7 @@ The shared integration standard is built: every plugin asks about its features t
 - The full system report also names the SDK version the plugin ships. The disclosure in the License box and the External services text say so: paste the new text into each plugin's `readme.txt` with SDK 1.2.4. Sites that send only the minimum don't send it.
 
 ### Upgrading
+- The database gets one more table, `cls_installs`: when each site was first and last seen with a product. A site not heard from for 400 days is forgotten.
 - Plugins get this by shipping the new SDK folder. `features_unlocked()` and `includes()` work as before.
 
 ## 1.4.6 (2026-12-22)

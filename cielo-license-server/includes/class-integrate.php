@@ -127,6 +127,10 @@ class CLS_Integrate {
 			'unlicensed'     => $p['unlicensed'],
 			'betas'          => $p['betas'],
 			'features'       => isset( $p['features'] ) ? $p['features'] : 'full',
+			'free_features'  => cls_clean_feature_keys( $p['free_features'] ),
+			'trial_days'     => (int) $p['trial_days'],
+			'ended'          => $p['ended'],
+			'usage_terms'    => $p['usage_terms'],
 			'signed'         => isset( $p['signed'] ) ? $p['signed'] : 'off',
 			'multisite'      => isset( $p['multisite'] ) ? $p['multisite'] : 'network',
 		);
@@ -160,6 +164,8 @@ class CLS_Integrate {
 			// What the plugin gates with cielo_license_allowed(), and what "off" means.
 			'premium_features' => cls_clean_feature_keys( $p['premium_features'] ),
 			'premium_off'      => (string) $p['premium_off'],
+			// Only for a plugin with no free use: what "stops working" means for it.
+			'closed_off'       => (string) $p['closed_off'],
 		);
 		return $config;
 	}

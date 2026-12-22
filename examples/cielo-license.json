@@ -14,6 +14,10 @@
   "updates_url": "",
   "unlicensed": "notify",
   "features": "full",
+  "trial_days": 0,
+  "ended": "same",
+  "free_features": [],
+  "usage_terms": "",
   "betas": "beta_sites",
   "plans": {
     "free": { "name": "Free", "includes": ["updates"] },

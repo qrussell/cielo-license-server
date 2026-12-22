@@ -21,8 +21,12 @@
  *   new_version, package, package_sha256, includes, offers, unlicensed,
  *   buy_url, features, ts
  * so newer clients can trust the product's offers (what the License box shows)
- * too. `signature` (v 1) stays exactly as before, so clients already shipped
- * keep checking it and ignore the new fields.
+ * too. A third one, `signature3` (v 3, first line cls-sig-v3), covers the same
+ * fields and then `terms`, before ts: a JSON text with the product's other
+ * terms (trial, what happens after the end, usage terms; docs/API.md). New
+ * settings go into that text, so they need no further signature. The earlier
+ * signatures stay exactly as before, so clients already shipped keep checking
+ * them and ignore the new fields.
  *
  * @package Cielo_License_Server
  */
@@ -38,6 +42,9 @@ class CLS_Signing {
 
 	/** Fields covered by the second (v2) signature, in order. */
 	const FIELDS_V2 = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features', 'ts' );
+
+	/** Fields covered by the third (v3) signature, in order: v2's and the terms. */
+	const FIELDS_V3 = array( 'action', 'site', 'plugin', 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features', 'terms', 'ts' );
 
 	/** The 64-byte secret key, or '' when signing is not possible. */
 	private static function secret() {
@@ -275,10 +282,11 @@ class CLS_Signing {
 		return '' === $public ? '' : substr( hash( 'sha256', base64_decode( $public ) ), 0, 16 ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A key, not code.
 	}
 
-	/** The text that is signed for an answer (version 1 or 2). */
+	/** The text that is signed for an answer (version 1, 2 or 3). */
 	public static function message( $fields, $version = 1 ) {
-		$lines = array( 2 === $version ? 'cls-sig-v2' : 'cls-sig-v1' );
-		foreach ( 2 === $version ? self::FIELDS_V2 : self::FIELDS as $field ) {
+		$sets  = array( 1 => self::FIELDS, 2 => self::FIELDS_V2, 3 => self::FIELDS_V3 );
+		$lines = array( 'cls-sig-v' . $version );
+		foreach ( $sets[ $version ] as $field ) {
 			$lines[] = isset( $fields[ $field ] ) ? (string) $fields[ $field ] : '';
 		}
 		return implode( "\n", $lines );
@@ -303,10 +311,10 @@ class CLS_Signing {
 			'plugin' => $plugin,
 			'ts'     => time(),
 		);
-		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features' ) as $field ) {
+		foreach ( array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes', 'offers', 'unlicensed', 'buy_url', 'features', 'terms' ) as $field ) {
 			$fields[ $field ] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
-		foreach ( array( 1 => 'signature', 2 => 'signature2' ) as $version => $key ) {
+		foreach ( array( 1 => 'signature', 2 => 'signature2', 3 => 'signature3' ) as $version => $key ) {
 			$data[ $key ] = array(
 				'v'    => $version,
 				'alg'  => 'ed25519',

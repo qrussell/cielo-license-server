@@ -292,6 +292,53 @@ switch ( getenv( 'STEP' ) ) {
 		remove_filter( 'notebook_license_servers', $dead );
 		update_option( 'notebook_license', $saved, false ); $saved_offers ? update_option( 'notebook_license_offers', $saved_offers, false ) : delete_option( 'notebook_license_offers' ); delete_option( 'notebook_license_reach' ); $no_cache();
 		break;
+	case 'terms':
+		// The product's terms (third signature): trial, after the end, usage terms; and a site that never reached the store.
+		$saved_products = get_option( 'cls_products' );
+		$kept_options   = array();
+		foreach ( array( '', '_offers', '_terms', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
+		$no_cache();
+		$dead = function () { return array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/' ); };
+		$wait = function () { return (int) get_option( '_transient_timeout_cls_client_anon_' . md5( 'notebook_license' ) ) - time(); };
+		$first_try = function ( $ago ) { update_option( 'notebook_license_reach', array( 'heard' => 0, 'failed' => time() - $ago ) ); };
+		add_filter( 'notebook_license_servers', $dead );
+		ok( 'terms: a new install works fully before any answer', 'new' === $c->state() && $c->features_unlocked() );
+		$c->check( true ); $a = $wait();
+		$first_try( HOUR_IN_SECONDS + 60 ); $c->check( true ); $b = $wait();
+		$first_try( 7 * HOUR_IN_SECONDS ); $c->check( true ); $d = $wait();
+		ok( 'terms: a site that never reached the store asks again after 1 hour, at 6 hours, then every 12', abs( $a - HOUR_IN_SECONDS ) < 5 && abs( $b - 5 * HOUR_IN_SECONDS + 60 ) < 5 && abs( $d - 12 * HOUR_IN_SECONDS ) < 5, array( $a, $b, $d ) );
+		$strict = new Acme_License_Client( array( 'servers' => array(), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'features' => 'licensed' ) );
+		$first_try( 6 * DAY_IN_SECONDS );
+		ok( 'terms: fully for its first 7 days', $c->features_unlocked() && $strict->features_unlocked() );
+		$first_try( 8 * DAY_IN_SECONDS );
+		ok( 'terms: after them as the plugin\'s file says: full by default, or as without a license', 'unreached' === $strict->state() && $c->features_unlocked() && ! $strict->features_unlocked(), $strict->state() );
+		remove_filter( 'notebook_license_servers', $dead );
+		$set_product( array( 'features' => 'licensed', 'trial_days' => 10, 'ended' => 'same', 'free_features' => 'export-pdf', 'usage_terms' => "One license, <i>one</i> site.\nSecond line." ) );
+		$c->check( true );
+		ok( 'terms: the first answer brings the trial, and everything works', 'trial' === $c->state() && $strict->features_unlocked() && abs( $c->trial_ends() - time() - 10 * DAY_IN_SECONDS ) < 60, get_option( 'notebook_license_terms' ) );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'terms: the box shows the days left and the usage terms', false !== strpos( $box, 'Free trial: 10 days left' ) && false !== strpos( $box, "One license, one site.<br />\nSecond line." ), $box );
+		$r = $c->request( 'update', array( 'key' => '', 'email' => '' ) );
+		ok( 'terms: changed terms fail the third signature, not the second', $c->signed( 'update', $r, 3 ) && ! $c->signed( 'update', array_merge( $r, array( 'terms' => '{"features":"full"}' ) ), 3 ) && $c->signed( 'update', array_merge( $r, array( 'terms' => '{"features":"full"}' ) ), 2 ) );
+		$kept = get_option( 'notebook_license_terms' );
+		$c->take_update( array_merge( $r, array( 'terms' => '{"features":"licensed","ended":"full"}' ) ) );
+		ok( 'terms: and are not kept', get_option( 'notebook_license_terms' ) === $kept, get_option( 'notebook_license_terms' ) );
+		sleep( 1 );
+		$over = array( 'trial_ends' => time() - 5 ) + $kept; update_option( 'notebook_license_terms', $over );
+		ok( 'terms: the trial ends on this site by itself, without an answer', 'trial_ended' === $c->state() && ! $c->features_unlocked() && @$c->allowed( 'export-pdf' ) && false !== strpos( $c->status_text( '' ), 'free trial has ended' ), array( $c->state(), $c->status_text( '' ) ) );
+		update_option( 'notebook_license_terms', array( 'ts' => time() + 60 ) + $over );
+		$c->check( true );
+		ok( 'terms: an answer signed before the terms kept does not replace them', 'trial_ended' === $c->state(), get_option( 'notebook_license_terms' ) );
+		update_option( 'notebook_license_terms', array( 'ended' => 'stop' ) + $over );
+		$closed = new Acme_License_Client( array( 'servers' => array(), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'closed_off' => 'The shop page is closed.' ) );
+		ob_start(); $closed->stopped_notice(); $c->stopped_notice(); $note = ob_get_clean();
+		ok( 'terms: "Stop working" stops only a plugin that says what that means; others turn premium features off', $closed->stopped() && ! $c->stopped() && ! $c->features_unlocked() && 1 === substr_count( $note, 'has stopped on this site' ) && false !== strpos( $note, 'The shop page is closed.' ), $note );
+		$c->deactivate();
+		ok( 'terms: deactivating forgets them', false === get_option( 'notebook_license_terms' ) );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
+		$no_cache();
+		break;
 	case 'report':
 		delete_option( 'cielo_license_report' ); $no_cache();
 		$r = $c->report();
@@ -470,6 +517,7 @@ OUT=$( {
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode
+  run DOM=terms.example.net STEP=terms
   run DOM=report.example.net STEP=report
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy

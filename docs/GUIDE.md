@@ -150,14 +150,23 @@ The server tells each plugin where to download new versions, in its signed answe
 
 ### Sites without a license
 
-What the plugin does on a site with no license. These sites are counted under Licenses > Installations either way.
+What the plugin does on a site with no license, during a free trial, and after a license ends. These sites are counted under Licenses > Installations either way.
+
+**License type** at the top is a shortcut that fills in the fields under it: *License optional* (the default), *License for updates*, *Free plugin, paid features* or *Free trial, then a license*. Change a field afterwards and it says *Custom*.
 
 | Field | Choices |
 | --- | --- |
 | **Updates without a license** | **Can update** (default): one-click updates like a free plugin. **See new versions**: the site sees that a new version exists but can't install it; good for paid-only updates. **Nothing**: no update is shown. |
-| **Features without a license** | **Work fully** (default): every feature works and a license is optional. **Need a license**: the plugin turns off its licensed (premium) features until it has a valid license; the plugin itself keeps working. The plugin checks this with `features_unlocked()` (section 6). |
+| **Features without a license** | **Work fully** (default): every feature works and a license is optional. **Need a license**: the plugin turns off its licensed (premium) features until it has a valid license; the plugin itself keeps working. The plugin checks this with `cielo_license_allowed()` (section 6). |
+| **Premium features that stay free** | With *Need a license*: feature keys that work without one all the same. |
+| **Free trial (days)** | With *Need a license*: a new site uses everything for this many days from its first check-in. Reinstalling does not start it again. When a product gets a trial, sites already using it get the whole trial from that day. 0: no trial. |
+| **After a license or trial ends** | **The same as without a license** (default), **Keep working fully**, or **Stop working**, which only a plugin made for it does (see *What "stopped" means* below); any other plugin turns its premium features off. |
+| **Usage terms shown in the plugin** | A few plain sentences for the License box. |
+| **A change to this group applies to** | **Every site** (default), or **New installs only**: sites already using the plugin, and licenses already made, keep the terms they have. With a date, the change waits until then. The card lists who has which terms, and a tick box gives every site the same ones again. |
 
-A copy that has never heard from the store always works fully. A site on the [Full access list](#full-access-allow-list) always gets *Work fully* and *Can update*.
+Every site follows at its next check-in, within about 12 hours, without a plugin release. Trials, free features and *After a license or trial ends* need SDK 1.2.5 in the plugin; with an older one, a site works fully during its trial and then as *Features without a license* says.
+
+A new copy works fully until it has heard from the store. If that never happens, a public site follows *Features without a license* as written in the plugin's `cielo-license.json` after 7 days (SDK 1.2.5), so with the default nothing changes; a local site follows *Local sites that never reached this store*. A site on the [Full access list](#full-access-allow-list) always gets *Work fully* and *Can update*.
 
 ### Premium features
 
@@ -167,6 +176,7 @@ What the plugin's developer declares about the features that can need a license.
 | --- | --- |
 | **Feature keys** | The keys the plugin asks about with `cielo_license_allowed()`, separated by commas: `export-pdf, templates`. |
 | **What "off" means** | One sentence the License box shows while they are off, such as "PDF export is hidden; files already made stay available." |
+| **What "stopped" means** | Only for a plugin with no free use that can stop completely: one sentence for the administrator. Leave it empty for every other plugin. |
 | **Local sites that never reached this store** | **Work fully** (default) or **Premium features off**: what the plugin does on a developer's local site that has never reached the store. |
 
 ### Full access (allow list)
@@ -188,6 +198,8 @@ A site using a license still gets that license's answers.
 | Paid only, one year of updates, renew to continue | Free from empty, Paid updates end `+1 year`, WooCommerce product id |
 | Free forever, but you want to know who uses it | Free from today, Free until empty, Free updates end empty |
 | Free core, premium features later | *Features without a license: Work fully* now; switch to *Need a license* when you start selling, with a plan sold through WooCommerce |
+| 14 days free, then paid | *License type: Free trial, then a license*, 14 days, with a plan sold through WooCommerce |
+| Start selling next year without changing anything for today's users | *License type: Free plugin, paid features*, applies to *New installs only* from `2030-01-01` |
 | Agency licence for 5 sites | A plan with Sites 5 and its own WooCommerce product, or give it by hand with *Sites at a time* 5 |
 
 ### Plans: several license types per plugin

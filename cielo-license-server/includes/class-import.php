@@ -144,10 +144,15 @@ class CLS_Import {
 			'unlicensed'     => cls_clean_unlicensed( $text( 'unlicensed' ) ),
 			'betas'          => cls_clean_betas( $text( 'betas' ) ),
 			'features'       => cls_clean_features( $text( 'features' ) ),
+			'free_features'  => implode( ', ', cls_clean_feature_keys( isset( $data['free_features'] ) ? $data['free_features'] : array() ) ),
+			'trial_days'     => CLS_Product_Terms::clean_days( $text( 'trial_days' ) ),
+			'ended'          => CLS_Product_Terms::clean_ended( $text( 'ended' ) ),
+			'usage_terms'    => CLS_Product_Terms::clean_text( isset( $data['usage_terms'] ) ? $data['usage_terms'] : '' ),
 			'signed'         => cls_clean_signed( $text( 'signed' ) ),
 			'multisite'      => cls_clean_multisite( $text( 'multisite' ) ),
 			'premium_features' => implode( ', ', cls_clean_feature_keys( isset( $client['premium_features'] ) ? $client['premium_features'] : array() ) ),
 			'premium_off'    => isset( $client['premium_off'] ) && is_scalar( $client['premium_off'] ) ? sanitize_text_field( (string) $client['premium_off'] ) : '',
+			'closed_off'     => isset( $client['closed_off'] ) && is_scalar( $client['closed_off'] ) ? sanitize_text_field( (string) $client['closed_off'] ) : '',
 			'local_mode'     => cls_clean_local_mode( isset( $client['local_mode'] ) && is_string( $client['local_mode'] ) ? $client['local_mode'] : '' ),
 		);
 		$plans = array();

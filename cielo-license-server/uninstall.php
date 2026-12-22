@@ -32,7 +32,7 @@ do {
 } while ( $cls_ids );
 
 // The plugin's own tables.
-foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_licenses', 'cls_activations', 'cls_old_keys' ) as $cls_table ) {
+foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys' ) as $cls_table ) {
 	$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . $cls_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Uninstall; a fixed table name.
 }
 

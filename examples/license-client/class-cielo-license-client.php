@@ -96,7 +96,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Cielo_License_Client {
 
 	/** This client's version (the SDK's, which ships it). */
-	const VERSION = '1.2.4';
+	const VERSION = '1.2.5';
 
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
@@ -133,6 +133,9 @@ class Cielo_License_Client {
 
 	/** How far a signed answer's time may be from this site's clock. */
 	const MAX_SKEW = DAY_IN_SECONDS;
+
+	/** A new site that never reaches the store works fully for this long, then as "features" says. */
+	const WINDOW = 7 * DAY_IN_SECONDS;
 
 	/** After this long without a good answer, the License box shows a notice. */
 	const GRACE = 30 * DAY_IN_SECONDS;
@@ -172,6 +175,11 @@ class Cielo_License_Client {
 	 *                               allowed(): lower case letters, digits and "-".
 	 *     @type string $premium_off One sentence for administrators: what "premium features off"
 	 *                               means for this plugin. Shown in the License box while they are off.
+	 *     @type string $closed_off  Only for a plugin with no free use, which asks stopped():
+	 *                               one sentence for administrators, what "stopped" means for it.
+	 *     @type string $features    What sites without a license have when they have not reached the
+	 *                               store for WINDOW: "full" (default) or "licensed" (premium
+	 *                               features off). The store's answers replace it.
 	 *     @type array  $release_keys Key id => base64 Ed25519 public key of the plugin's
 	 *                               release key: a zip with a release signature (a
 	 *                               "<zip>.sig" GitHub asset, or "signature" in latest.json)
@@ -199,10 +207,14 @@ class Cielo_License_Client {
 				'local_mode'  => 'full',
 				'premium_features' => array(),
 				'premium_off' => '',
+				'closed_off'  => '',
+				'features'    => 'full',
 			)
 		);
 		$this->args['premium_features'] = array_values( array_unique( array_filter( array_map( array( __CLASS__, 'feature_key' ), array_filter( (array) $this->args['premium_features'], 'is_scalar' ) ) ) ) );
 		$this->args['premium_off']      = is_scalar( $this->args['premium_off'] ) ? trim( (string) $this->args['premium_off'] ) : '';
+		$this->args['closed_off'] = is_scalar( $this->args['closed_off'] ) ? trim( (string) $this->args['closed_off'] ) : '';
+		$this->args['features']   = 'licensed' === $this->args['features'] ? 'licensed' : 'full';
 		$this->args['local_mode'] = 'free' === $this->args['local_mode'] ? 'free' : 'full';
 		$this->args['product'] = sanitize_key( $this->args['product'] );
 		if ( '' === $this->args['option'] ) {
@@ -225,6 +237,7 @@ class Cielo_License_Client {
 		add_filter( 'plugin_row_meta', array( $this, 'row_meta' ), 10, 2 );
 		add_action( 'admin_post_' . $this->args['option'] . '_updates', array( $this, 'check_updates' ) );
 		add_action( 'admin_notices', array( $this, 'updates_notice' ) );
+		add_action( 'admin_notices', array( $this, 'stopped_notice' ) );
 		add_action( $this->checkin_hook(), array( $this, 'checkin' ) );
 	}
 
@@ -299,13 +312,30 @@ class Cielo_License_Client {
 		return is_array( $last ) && $last ? $last : null;
 	}
 
-	/** After a call that reached no address: ask again in an hour. */
+	/** After a call that reached no address: ask again later (see retry_after()). */
 	public function not_reached() {
 		$license  = $this->get();
 		$licensed = '' !== $license['key'] && $this->site() === $license['site'];
-		set_transient( ( $licensed ? 'cls_client_' : 'cls_client_anon_' ) . md5( $this->args['option'] ), array(), HOUR_IN_SECONDS );
 		$this->reached( false );
+		set_transient( ( $licensed ? 'cls_client_' : 'cls_client_anon_' ) . md5( $this->args['option'] ), array(), $this->retry_after() );
 		$this->unreachable = true;
+	}
+
+	/**
+	 * Seconds until the store is asked again after a call that got no good answer:
+	 * an hour. A site that has never reached the store asks 1 hour and 6 hours
+	 * after its first try, then every 12 hours.
+	 */
+	protected function retry_after() {
+		$reach = $this->reach();
+		if ( $reach['heard'] || ! $reach['failed'] || $this->get()['ok'] ) {
+			return HOUR_IN_SECONDS;
+		}
+		$tried = time() - $reach['failed'];
+		if ( $tried < HOUR_IN_SECONDS ) {
+			return HOUR_IN_SECONDS;
+		}
+		return $tried < 6 * HOUR_IN_SECONDS ? max( HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS - $tried ) : self::TTL;
 	}
 
 	/* ---------- Check for updates (Plugins page) ---------- */
@@ -615,7 +645,7 @@ class Cielo_License_Client {
 	 * call, this site and this plugin, and made within a day of this site's clock.
 	 */
 	public function signed( $action, array $data, $version = 1 ) {
-		$key = 2 === $version ? 'signature2' : 'signature';
+		$key = 1 === $version ? 'signature' : 'signature' . $version;
 		$sig = isset( $data[ $key ] ) && is_array( $data[ $key ] ) ? $data[ $key ] : array();
 		$kid = isset( $sig['kid'] ) ? (string) $sig['kid'] : '';
 		if ( '' === $kid || empty( $this->args['public_keys'][ $kid ] ) || empty( $sig['sig'] ) || ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
@@ -627,10 +657,13 @@ class Cielo_License_Client {
 			return false;
 		}
 		$fields = array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' );
-		if ( 2 === $version ) {
+		if ( $version >= 2 ) {
 			array_push( $fields, 'offers', 'unlicensed', 'buy_url', 'features' );
 		}
-		$lines = array( 2 === $version ? 'cls-sig-v2' : 'cls-sig-v1', $action, $site, $this->args['product'] );
+		if ( $version >= 3 ) {
+			$fields[] = 'terms';
+		}
+		$lines = array( 'cls-sig-v' . (int) $version, $action, $site, $this->args['product'] );
 		foreach ( $fields as $field ) {
 			$lines[] = isset( $data[ $field ] ) && is_scalar( $data[ $field ] ) ? (string) $data[ $field ] : '';
 		}
@@ -667,6 +700,128 @@ class Cielo_License_Client {
 		if ( get_option( $this->args['option'] . '_offers' ) !== $kept ) {
 			update_option( $this->args['option'] . '_offers', $kept, false );
 		}
+		$this->keep_terms( $action, $data );
+	}
+
+	/**
+	 * Keeps the product's terms from an answer whose third signature checks out
+	 * (servers before 1.4.7 send none). An answer without them, or one signed
+	 * before the terms already kept, changes nothing.
+	 */
+	protected function keep_terms( $action, array $data ) {
+		if ( ! isset( $data['terms'] ) || ! is_string( $data['terms'] ) || ! $this->signed( $action, $data, 3 ) ) {
+			return;
+		}
+		$got = json_decode( $data['terms'], true );
+		if ( ! is_array( $got ) ) {
+			return;
+		}
+		$kept  = $this->terms();
+		$terms = array(
+			'features'   => isset( $got['features'] ) && 'licensed' === $got['features'] ? 'licensed' : 'full',
+			'free'       => array_values( array_filter( array_map( array( __CLASS__, 'feature_key' ), array_filter( isset( $got['free'] ) ? (array) $got['free'] : array(), 'is_scalar' ) ) ) ),
+			'trial_ends' => isset( $got['trial_ends'] ) && is_numeric( $got['trial_ends'] ) ? max( 0, (int) $got['trial_ends'] ) : 0,
+			'ended'      => isset( $got['ended'] ) && in_array( $got['ended'], array( 'full', 'stop' ), true ) ? $got['ended'] : 'same',
+			'text'       => isset( $got['text'] ) && is_scalar( $got['text'] ) ? sanitize_textarea_field( (string) $got['text'] ) : '',
+		);
+		$ts    = (int) $data['signature3']['ts'];
+		if ( $kept && $ts < $kept['ts'] ) {
+			return; // An older answer, sent again.
+		}
+		if ( ! $kept || array_merge( $kept, $terms ) !== $kept ) {
+			update_option( $this->args['option'] . '_terms', array_merge( $terms, array( 'ts' => $ts ) ), false );
+		}
+	}
+
+	/** @return array|null The product's terms from the store: features, free, trial_ends, ended, text, ts. */
+	protected function terms() {
+		$kept = get_option( $this->args['option'] . '_terms' );
+		return is_array( $kept ) && isset( $kept['features'], $kept['free'], $kept['trial_ends'], $kept['ended'], $kept['text'], $kept['ts'] ) ? $kept : null;
+	}
+
+	/** The store's usage terms for this product, or ''. */
+	public function usage_terms() {
+		$terms = $this->terms();
+		return $terms ? $terms['text'] : '';
+	}
+
+	/** When this site's free trial ends or ended (Unix time), or 0 when there is none. */
+	public function trial_ends() {
+		$terms = $this->terms();
+		return $terms ? $terms['trial_ends'] : 0;
+	}
+
+	/**
+	 * Where this site stands, from saved answers only (no request):
+	 * local (local mode), licensed, trial, ended (its license ended),
+	 * trial_ended, new (no answer yet, first 7 days), unreached (no answer in 7
+	 * days) or unlicensed.
+	 */
+	public function state() {
+		if ( '' !== $this->local_mode() ) {
+			return 'local';
+		}
+		if ( $this->is_active() ) {
+			return 'licensed';
+		}
+		$trial = $this->trial_ends();
+		if ( $trial > time() ) {
+			return 'trial';
+		}
+		$license = $this->get();
+		if ( '' !== $license['key'] && $this->site() === $license['site'] && in_array( $license['status'], array( 'valid', 'expired' ), true ) ) {
+			return 'ended'; // "valid" with a past end date, or the store said so.
+		}
+		if ( $trial ) {
+			return 'trial_ended';
+		}
+		$reach = $this->reach();
+		if ( ! $reach['heard'] && ! $license['ok'] && ! is_array( get_option( $this->args['option'] . '_offers' ) ) ) {
+			return $reach['failed'] && time() - $reach['failed'] > self::WINDOW && ! $this->is_local_site() ? 'unreached' : 'new';
+		}
+		return 'unlicensed';
+	}
+
+	/**
+	 * What the plugin may do here now, apart from what a license unlocks: "full",
+	 * "licensed" (premium features need a license) or "stop".
+	 */
+	protected function rule() {
+		$state = $this->state();
+		if ( 'local' === $state ) {
+			return 'free' === $this->local_mode() ? 'licensed' : 'full';
+		}
+		if ( 'unreached' === $state ) {
+			return $this->args['features'];
+		}
+		$terms    = $this->terms();
+		$features = $terms ? $terms['features'] : $this->offers()['features'];
+		if ( 'licensed' !== $features || in_array( $state, array( 'trial', 'new' ), true ) ) {
+			return 'full';
+		}
+		if ( $terms && in_array( $state, array( 'ended', 'trial_ended' ), true ) && 'same' !== $terms['ended'] ) {
+			return $terms['ended'];
+		}
+		return 'licensed';
+	}
+
+	/**
+	 * Whether the whole plugin must stop here: its license or trial has ended, the
+	 * store's terms say it then stops, and the plugin has declared what that means
+	 * (closed_off). Always false for a plugin that did not: its premium features
+	 * turn off instead. Reads saved answers only; no request.
+	 */
+	public function stopped() {
+		return '' !== $this->args['closed_off'] && 'stop' === $this->rule();
+	}
+
+	/** On every admin screen while the plugin is stopped: why, and where to go. */
+	public function stopped_notice() {
+		if ( ! current_user_can( 'manage_options' ) || ! $this->stopped() ) {
+			return;
+		}
+		/* translators: %s: plugin name */
+		echo '<div class="notice notice-error"><p><strong>' . esc_html( sprintf( __( '%s has stopped on this site.', 'cielo-license-client' ), $this->args['name'] ) ) . '</strong> ' . esc_html( $this->args['closed_off'] ) . ' ' . esc_html__( 'Add a license to use it again.', 'cielo-license-client' ) . '</p></div>';
 	}
 
 	/**
@@ -705,15 +860,14 @@ class Cielo_License_Client {
 	 * Like the rest of the saved answer, the store's last word stays in force
 	 * while it can't be reached. In local mode (see local_mode()) the plugin's own
 	 * local_mode setting decides instead: "full", or "free" (as without a license).
+	 * During the store's free trial they may run too; once a license or trial has
+	 * ended, the store's terms say whether they still do. A public site that has not
+	 * reached the store in its first 7 days follows the plugin's own "features".
 	 *
 	 * @param string $type Optional: what the license's plan must include.
 	 */
 	public function features_unlocked( $type = '' ) {
-		$local = $this->local_mode();
-		if ( 'full' === $local ) {
-			return true;
-		}
-		if ( 'licensed' !== $this->offers()['features'] && 'free' !== $local ) {
+		if ( 'full' === $this->rule() ) {
 			return true;
 		}
 		return '' === $type ? $this->is_active() : $this->includes( $type );
@@ -733,7 +887,8 @@ class Cielo_License_Client {
 	 * Whether one premium feature may run here now, from saved answers only (no
 	 * request, so ask every time instead of keeping the result). The same rules as
 	 * features_unlocked(): yes until the store says the product's features need a
-	 * license, then only with a valid license here. A feature named after something
+	 * license, then only with a valid license here, during the free trial, or when
+	 * the store leaves this feature free. A feature named after something
 	 * plans include ("templates" or "addons") also needs a plan that includes it.
 	 *
 	 * @param string $feature A key from premium_features in cielo-license.json.
@@ -742,6 +897,10 @@ class Cielo_License_Client {
 		$key = self::feature_key( $feature );
 		if ( ! in_array( $key, $this->args['premium_features'], true ) ) {
 			_doing_it_wrong( __METHOD__, esc_html( sprintf( 'The premium feature "%1$s" of %2$s is not in premium_features in cielo-license.json.', (string) $feature, $this->args['product'] ) ), '1.2.4' );
+		}
+		$terms = $this->terms();
+		if ( $terms && in_array( $key, $terms['free'], true ) && ! $this->stopped() ) {
+			return true;
 		}
 		return $this->features_unlocked( in_array( $key, array( 'templates', 'addons' ), true ) ? $key : '' );
 	}
@@ -912,6 +1071,7 @@ class Cielo_License_Client {
 		}
 		delete_option( $this->args['option'] );
 		delete_option( $this->args['option'] . '_offers' );
+		delete_option( $this->args['option'] . '_terms' );
 		delete_option( $this->args['option'] . '_reach' );
 		foreach ( array( 'cls_client_', 'cls_client_anon_' ) as $cache ) {
 			delete_transient( $cache . md5( $this->args['option'] ) );
@@ -947,7 +1107,7 @@ class Cielo_License_Client {
 		}
 		$data = $this->request( 'update', $license );
 		if ( is_wp_error( $data ) ) {
-			set_transient( $cache, array(), HOUR_IN_SECONDS ); // Try again in an hour; keep the saved status.
+			set_transient( $cache, array(), $this->retry_after() ); // Try again later; keep the saved status.
 			return null;
 		}
 		return $this->take_update( $data, false );
@@ -1042,7 +1202,7 @@ class Cielo_License_Client {
 			)
 		);
 		if ( is_wp_error( $data ) || 'no_license' !== $data['status'] ) {
-			set_transient( $cache, array(), HOUR_IN_SECONDS );
+			set_transient( $cache, array(), $this->retry_after() );
 			return null;
 		}
 		$this->keep_answer( $cache, $data );
@@ -1606,6 +1766,12 @@ class Cielo_License_Client {
 			case 'staging_limit':
 				return __( 'This license already has 3 staging copies running. Wait for one to end, or deactivate it there.', 'cielo-license-client' );
 			case 'expired':
+				if ( $this->stopped() ) {
+					return __( 'This license has ended, and the plugin has stopped. Renew the license to use it again.', 'cielo-license-client' );
+				}
+				if ( ! $this->features_unlocked() ) {
+					return __( 'This license has ended. The plugin keeps working without its premium features; renew the license to use them again.', 'cielo-license-client' );
+				}
 				if ( 'update' === $this->offers()['unlicensed'] ) {
 					return __( 'This license has ended. The plugin keeps working and still gets updates.', 'cielo-license-client' );
 				}
@@ -1622,6 +1788,19 @@ class Cielo_License_Client {
 			default:
 				// The store may let sites without a license update too (its "Sites without
 				// a license: Can update"): then a license brings no updates of its own.
+				if ( 'trial' === $this->state() ) {
+					$days = max( 1, (int) ceil( ( $this->trial_ends() - time() ) / DAY_IN_SECONDS ) );
+					/* translators: 1: days left, 2: date */
+					return sprintf( _n( 'Free trial: %1$d day left (through %2$s). Everything works until then.', 'Free trial: %1$d days left (through %2$s). Everything works until then.', $days, 'cielo-license-client' ), $days, wp_date( 'Y-m-d', $this->trial_ends() ) );
+				}
+				if ( $this->stopped() ) {
+					return __( 'The free trial has ended, and the plugin has stopped. Add a license to use it.', 'cielo-license-client' );
+				}
+				if ( ! $this->features_unlocked() ) {
+					return 'trial_ended' === $this->state()
+						? __( 'The free trial has ended. The plugin keeps working; its premium features need a license.', 'cielo-license-client' )
+						: __( 'No license yet. The plugin works without one; its premium features need a license.', 'cielo-license-client' );
+				}
 				$unlicensed = $this->offers()['unlicensed'];
 				if ( '' === $unlicensed ) { // Older server: go by its last keyless answer.
 					$anon       = get_transient( 'cls_client_anon_' . md5( $this->args['option'] ) );
@@ -1673,8 +1852,13 @@ class Cielo_License_Client {
 					&middot; <?php echo esc_html( 'lifetime' === $license['expires'] || '' === $license['expires'] ? __( 'Lifetime', 'cielo-license-client' ) : sprintf( /* translators: %s: date */ __( 'Through %s', 'cielo-license-client' ), $license['expires'] ) ); ?>
 				<?php endif; ?>
 			</p>
-			<?php if ( '' !== $this->args['premium_off'] && ! $this->features_unlocked() ) : ?>
+			<?php if ( $this->stopped() ) : ?>
+				<p><strong><?php esc_html_e( 'The plugin has stopped on this site:', 'cielo-license-client' ); ?></strong> <?php echo esc_html( $this->args['closed_off'] ); ?></p>
+			<?php elseif ( '' !== $this->args['premium_off'] && ! $this->features_unlocked() ) : ?>
 				<p><strong><?php esc_html_e( 'Premium features are off on this site:', 'cielo-license-client' ); ?></strong> <?php echo esc_html( $this->args['premium_off'] ); ?></p>
+			<?php endif; ?>
+			<?php if ( '' !== $this->usage_terms() ) : ?>
+				<p class="description"><?php echo nl2br( esc_html( $this->usage_terms() ) ); ?></p>
 			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>">

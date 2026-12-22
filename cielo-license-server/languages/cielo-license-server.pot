@@ -904,6 +904,39 @@ msgstr ""
 msgid "the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working."
 msgstr ""
 
+msgid "Premium features that stay free"
+msgstr ""
+
+msgid "With Need a license: the feature keys (see Premium features below) that work without one all the same, separated by commas. Empty: every premium feature needs a license."
+msgstr ""
+
+msgid "Free trial (days)"
+msgstr ""
+
+msgid "With Need a license: a new site uses everything for this many days, counted from its first check-in. Reinstalling the plugin does not start it again. 0: no trial."
+msgstr ""
+
+msgid "After a license or trial ends"
+msgstr ""
+
+msgid "With Need a license. When features work fully without a license, they do after one ends too."
+msgstr ""
+
+msgid "the default. The premium features turn off; the plugin keeps working."
+msgstr ""
+
+msgid "everything keeps working. Updates follow Updates without a license."
+msgstr ""
+
+msgid "the whole plugin stops. Only plugins that say what stopping means for them can (see Premium features below); the others turn their premium features off."
+msgstr ""
+
+msgid "Usage terms shown in the plugin"
+msgstr ""
+
+msgid "A few plain sentences for the site's administrator, shown in the License box, such as how many sites one license covers. Up to 1000 characters. Empty: nothing is shown."
+msgstr ""
+
 msgid "Premium features"
 msgstr ""
 
@@ -923,6 +956,12 @@ msgid "One sentence for the site's administrator, shown in the License box while
 msgstr ""
 
 msgid "PDF export is hidden; files already made stay available."
+msgstr ""
+
+msgid "What \"stopped\" means"
+msgstr ""
+
+msgid "Only for a plugin that has no free use and can stop completely (it asks cielo_license_stopped()). One sentence for the site's administrator. Leave empty for every other plugin."
 msgstr ""
 
 msgid "Local sites that never reached this store"
@@ -946,6 +985,54 @@ msgid "+ Add a product"
 msgstr ""
 
 msgid "Open to fill in a new plugin, then click Save Changes."
+msgstr ""
+
+msgid "License type"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "A shortcut: picking one fills in the fields below. Changing a field makes it Custom."
+msgstr ""
+
+msgid "A change to this group applies to"
+msgstr ""
+
+msgid "Every site"
+msgstr ""
+
+msgid "New installs only"
+msgstr ""
+
+msgid "from"
+msgstr ""
+
+msgid "New installs only: sites already using the plugin, and licenses already made, keep the terms they have. Without a date it starts when you save; a date starts at midnight UTC. Sites follow at their next check-in, within about 12 hours."
+msgstr ""
+
+msgid "Different sites have different terms now:"
+msgstr ""
+
+msgid "Earlier terms"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Sites installed from %s"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Every site, starting %s"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Every site since %s"
+msgstr ""
+
+msgid "Give every site the terms on this form now, and forget the earlier ones"
 msgstr ""
 
 msgid "Sign-up form for this product"
@@ -2190,9 +2277,64 @@ msgstr ""
 msgid "Erased license #%d"
 msgstr ""
 
-#. translators: 1: days, 2: days, 3: days
+#. translators: 1: days, 2: days, 3: days, 4: days
 #, php-format
-msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
+msgstr ""
+
+msgid "The same as without a license"
+msgstr ""
+
+msgid "Keep working fully"
+msgstr ""
+
+msgid "Stop working"
+msgstr ""
+
+msgid "License optional"
+msgstr ""
+
+msgid "everything works and updates without a license."
+msgstr ""
+
+msgid "License for updates"
+msgstr ""
+
+msgid "everything works; new versions need a license."
+msgstr ""
+
+msgid "Free plugin, paid features"
+msgstr ""
+
+msgid "the plugin works and updates; its premium features need a license."
+msgstr ""
+
+msgid "Free trial, then a license"
+msgstr ""
+
+msgid "premium features work for the trial, then need a license."
+msgstr ""
+
+#. translators: %s: work fully / need a license
+#, php-format
+msgid "features without a license: %s"
+msgstr ""
+
+#. translators: %s: what sites without a license get
+#, php-format
+msgid "updates without a license: %s"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "%d day of free trial"
+msgid_plural "%d days of free trial"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: what happens then
+#, php-format
+msgid "after the end: %s"
 msgstr ""
 
 msgid "Paid licenses (default)"
@@ -2885,9 +3027,6 @@ msgid "No one"
 msgstr ""
 
 msgid "Sites running a beta"
-msgstr ""
-
-msgid "Every site"
 msgstr ""
 
 msgid "Not required"

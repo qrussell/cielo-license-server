@@ -217,8 +217,8 @@ class Cielo_License_SDK {
 	}
 
 	/**
-	 * Settings from cielo-license.json next to the main plugin file: "slug", "name"
-	 * and the "client" object. Other fields in the file are the store's and are not read.
+	 * Settings from cielo-license.json next to the main plugin file: "slug", "name",
+	 * "features" and the "client" object. Other fields in the file are the store's and are not read.
 	 *
 	 * @param string $file The plugin's main file.
 	 * @return array
@@ -238,6 +238,10 @@ class Cielo_License_SDK {
 		}
 		if ( ! empty( $json['name'] ) && empty( $settings['name'] ) ) {
 			$settings['name'] = (string) $json['name'];
+		}
+		if ( ! empty( $json['features'] ) ) {
+			// Only for a site that has not reached the store in its first 7 days.
+			$settings['features'] = (string) $json['features'];
 		}
 		return $settings;
 	}
