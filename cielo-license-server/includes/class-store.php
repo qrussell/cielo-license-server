@@ -389,11 +389,13 @@ KEY license_id (license_id)
 		$like  = '%' . $wpdb->esc_like( $search ) . '%';
 		$lower = '%' . $wpdb->esc_like( strtolower( $search ) ) . '%';
 		$l     = self::table();
+		$o     = self::table( 'old_keys' );
+		$a     = self::table( 'activations' );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own tables.
 		$ids = array_merge(
 			(array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$l} WHERE license_key LIKE %s OR email LIKE %s OR title LIKE %s LIMIT 500", $like, $lower, $like ) ),
-			(array) $wpdb->get_col( $wpdb->prepare( 'SELECT license_id FROM ' . self::table( 'old_keys' ) . ' WHERE license_key LIKE %s LIMIT 500', $like ) ),
-			(array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT license_id FROM ' . self::table( 'activations' ) . ' WHERE site LIKE %s LIMIT 500', $lower ) )
+			(array) $wpdb->get_col( $wpdb->prepare( "SELECT license_id FROM {$o} WHERE license_key LIKE %s LIMIT 500", $like ) ),
+			(array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT license_id FROM {$a} WHERE site LIKE %s LIMIT 500", $lower ) )
 		);
 		// Staging copies are in data: find candidates, then check the domains.
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, data FROM {$l} WHERE data LIKE %s LIMIT 500", '%' . $wpdb->esc_like( '"_license_staging"' ) . '%' ), ARRAY_A ) as $row ) {
