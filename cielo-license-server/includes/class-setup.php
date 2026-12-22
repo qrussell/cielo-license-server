@@ -339,6 +339,7 @@ class CLS_Setup {
 			self::button( 'cls_test_email', __( 'Send me a test email', 'cielo-license-server' ) );
 			self::button( 'cls_backup_key', __( 'Download the signing key backup', 'cielo-license-server' ), true );
 			self::button( 'cls_backup_licenses', __( 'Download a backup of all licenses', 'cielo-license-server' ) );
+			self::button( 'cls_export_csv', __( 'Download licenses as CSV', 'cielo-license-server' ) );
 			?>
 			</p>
 			<?php $key = CLS_Signing::key_state(); ?>

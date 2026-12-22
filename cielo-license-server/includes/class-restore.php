@@ -165,13 +165,27 @@ class CLS_Restore {
 	/** Whether the license here holds what the backup's says (sites, dates, plan, owner email). */
 	private static function same( $id, array $license ) {
 		foreach ( array( '_license_plugin', '_license_email', '_license_expires', '_license_domains', '_license_status', '_license_plan', '_license_max_domains' ) as $key ) {
-			$here  = get_post_meta( $id, $key, true );
-			$there = isset( $license['meta'][ $key ] ) ? $license['meta'][ $key ] : '';
+			$here  = self::plain( $key, get_post_meta( $id, $key, true ) );
+			$there = self::plain( $key, isset( $license['meta'][ $key ] ) ? $license['meta'][ $key ] : '' );
 			if ( wp_json_encode( $here ) !== wp_json_encode( $there ) && ! ( '' === $here && ( '' === $there || null === $there ) ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/** A value as compared by same(): no status is "active", no sites is an empty list, numbers as numbers. */
+	private static function plain( $key, $value ) {
+		if ( '_license_status' === $key && ( '' === $value || null === $value ) ) {
+			return 'active';
+		}
+		if ( '_license_domains' === $key && ! is_array( $value ) ) {
+			return array();
+		}
+		if ( '_license_max_domains' === $key && is_numeric( $value ) ) {
+			return (int) $value;
+		}
+		return $value;
 	}
 
 	/**
@@ -296,7 +310,18 @@ class CLS_Restore {
 		if ( ! $file || ! empty( $file['error'] ) || empty( $file['tmp_name'] ) || ! is_uploaded_file( $file['tmp_name'] ) || (int) $file['size'] > self::MAX_BYTES ) {
 			self::back( array( 'cls_done' => 'restore_no_file' ) );
 		}
-		$data = self::read( (string) file_get_contents( $file['tmp_name'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- An uploaded file.
+		$text = (string) file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- An uploaded file.
+		if ( CLS_Csv::looks_like_csv( $text ) ) {
+			$data = CLS_Csv::to_backup(
+				$text,
+				array(
+					'plugin' => isset( $_POST['cls_csv_plugin'] ) ? sanitize_key( wp_unslash( $_POST['cls_csv_plugin'] ) ) : '',
+					'plan'   => isset( $_POST['cls_csv_plan'] ) ? sanitize_key( wp_unslash( $_POST['cls_csv_plan'] ) ) : '',
+				)
+			);
+		} else {
+			$data = self::read( $text );
+		}
 		if ( is_wp_error( $data ) ) {
 			set_transient( self::pending_key() . '_error', $data->get_error_message(), 5 * MINUTE_IN_SECONDS );
 			self::back( array( 'cls_done' => 'restore_error' ) );
@@ -351,10 +376,21 @@ class CLS_Restore {
 		if ( ! $data ) {
 			?>
 			<p><?php esc_html_e( 'Adds licenses from a licenses backup (the JSON file above) to this site, for example after a site was rebuilt or when moving the store. You see what would happen before anything changes. Licenses whose key is already here are never changed.', 'cielo-license-server' ); ?></p>
+			<p><?php esc_html_e( 'A CSV file works too: the CSV download above, or an export from another license plugin (Easy Digital Downloads Software Licensing, License Manager for WooCommerce, or any file with a key column). Columns are matched by name; choose the plugin and plan for rows that name none of this store\'s plugins.', 'cielo-license-server' ); ?></p>
 			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cls_restore_check">
 				<?php wp_nonce_field( 'cls_restore_check', 'cls_nonce' ); ?>
-				<input type="file" name="cls_backup" accept=".json,application/json" required>
+				<input type="file" name="cls_backup" accept=".json,application/json,.csv,text/csv" required>
+				<label for="cls-csv-plugin"><?php esc_html_e( 'CSV rows without a plugin:', 'cielo-license-server' ); ?></label>
+				<select id="cls-csv-plugin" name="cls_csv_plugin">
+					<option value=""><?php esc_html_e( 'Leave them out', 'cielo-license-server' ); ?></option>
+					<?php foreach ( cls_products() as $slug => $product ) : ?>
+						<option value="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $product['name'] ); ?></option>
+					<?php endforeach; ?>
+					<option value="all-access"><?php esc_html_e( 'All plugins (all-access)', 'cielo-license-server' ); ?></option>
+				</select>
+				<label for="cls-csv-plan"><?php esc_html_e( 'plan', 'cielo-license-server' ); ?></label>
+				<input type="text" id="cls-csv-plan" name="cls_csv_plan" value="paid" class="small-text code">
 				<button type="submit" class="button"><?php esc_html_e( 'Check the backup', 'cielo-license-server' ); ?></button>
 			</form>
 			<?php
@@ -365,14 +401,19 @@ class CLS_Restore {
 			'new'      => __( 'New: will be added', 'cielo-license-server' ),
 			'same'     => __( 'Already here, the same: left as they are', 'cielo-license-server' ),
 			'conflict' => __( 'Already here, but different here: left as they are (check them by hand)', 'cielo-license-server' ),
-			'invalid'  => __( 'Unreadable (no key, or a key twice in the file): left out', 'cielo-license-server' ),
+			'invalid'  => __( 'Unreadable (no key, a key twice in the file, or a CSV row without a plugin): left out', 'cielo-license-server' ),
 		);
 		?>
 		<p>
 		<?php
-		/* translators: 1: site address, 2: date, 3: version */
-		echo esc_html( sprintf( __( 'Backup of %1$s, made %2$s by version %3$s.', 'cielo-license-server' ), isset( $data['site'] ) ? (string) $data['site'] : '?', isset( $data['made'] ) ? (string) $data['made'] : '?', isset( $data['version'] ) ? (string) $data['version'] : '?' ) );
-		if ( empty( $data['format'] ) ) {
+		if ( isset( $data['source'] ) && 'csv' === $data['source'] ) {
+			/* translators: %d: number of rows */
+			echo esc_html( sprintf( _n( 'CSV file with %d license.', 'CSV file with %d licenses.', count( $data['licenses'] ), 'cielo-license-server' ), count( $data['licenses'] ) ) );
+		} else {
+			/* translators: 1: site address, 2: date, 3: version */
+			echo esc_html( sprintf( __( 'Backup of %1$s, made %2$s by version %3$s.', 'cielo-license-server' ), isset( $data['site'] ) ? (string) $data['site'] : '?', isset( $data['made'] ) ? (string) $data['made'] : '?', isset( $data['version'] ) ? (string) $data['version'] : '?' ) );
+		}
+		if ( empty( $data['format'] ) && empty( $data['source'] ) ) {
 			echo ' ' . esc_html__( 'It is from before 1.4.3 and has no checksum, so it can\'t be shown to be complete.', 'cielo-license-server' );
 		}
 		if ( ! empty( $data['key_id'] ) && CLS_Signing::key_id() !== $data['key_id'] ) {
