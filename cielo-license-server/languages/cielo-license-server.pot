@@ -106,6 +106,9 @@ msgstr ""
 msgid "Account: %s."
 msgstr ""
 
+msgid "Everything for this email"
+msgstr ""
+
 msgid "Plugin"
 msgstr ""
 
@@ -205,6 +208,12 @@ msgstr ""
 
 #. translators: %s: date
 msgid "ended"
+msgstr ""
+
+msgid "Internal notes"
+msgstr ""
+
+msgid "For administrators only; never shown to the customer or sent to sites. Changes are kept in the audit log, and the notes are part of the customer's personal data export."
 msgstr ""
 
 msgid "History"
@@ -1366,6 +1375,67 @@ msgstr ""
 msgid "Something went wrong. Please try again later."
 msgstr ""
 
+msgid "Customer"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "Customer email"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Enter an email to see its licenses, sites, orders and changes. \"Customer\" under a license on the list opens this screen too."
+msgstr ""
+
+#. translators: %s: user name
+#, php-format
+msgid "Account: %s"
+msgstr ""
+
+msgid "No account on this store (free licenses need none)."
+msgstr ""
+
+msgid "Export personal data"
+msgstr ""
+
+msgid "Erase personal data"
+msgstr ""
+
+msgid "No licenses for this email."
+msgstr ""
+
+msgid "Key"
+msgstr ""
+
+msgid "In the trash"
+msgstr ""
+
+#. translators: %s: email address
+#, php-format
+msgid "Owned by the account; license email %s"
+msgstr ""
+
+msgid "Orders"
+msgstr ""
+
+msgid "No orders for this email."
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "None."
+msgstr ""
+
 msgid "Get a free license"
 msgstr ""
 
@@ -1419,9 +1489,6 @@ msgstr ""
 #. translators: %s: product name
 #, php-format
 msgid "Buy a %s license"
-msgstr ""
-
-msgid "Email"
 msgstr ""
 
 #. translators: %s: product name
@@ -1649,9 +1716,6 @@ msgid "Add a product first under <a href=\"%s\">Licenses &gt; Settings</a>."
 msgstr ""
 
 msgid "Plugin:"
-msgstr ""
-
-msgid "Show"
 msgstr ""
 
 msgid "This server has no signing key (PHP's sodium extension is missing), so plugins could not check its answers. Fix that first."

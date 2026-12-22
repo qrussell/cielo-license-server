@@ -85,6 +85,7 @@ class CLS_Privacy {
 					array( 'name' => __( 'Active on', 'cielo-license-server' ), 'value' => implode( ', ', $license['domains'] ) ),
 					array( 'name' => __( 'Last check per site', 'cielo-license-server' ), 'value' => implode( "\n", $checks ) ),
 					array( 'name' => __( 'History', 'cielo-license-server' ), 'value' => implode( "\n", $history ) ),
+					array( 'name' => __( 'Internal notes', 'cielo-license-server' ), 'value' => (string) get_post_meta( $license['id'], '_license_notes', true ) ),
 				),
 			);
 		}
@@ -148,6 +149,7 @@ class CLS_Privacy {
 			delete_post_meta( $license['id'], '_license_log' );
 			delete_post_meta( $license['id'], '_license_seen' );
 			delete_post_meta( $license['id'], '_license_news_consent' );
+			delete_post_meta( $license['id'], '_license_notes' );
 			CLS_Audit::erase_details( array( $license['id'] ) );
 			cls_log( $license['id'], 'erased' );
 			wp_update_post(

@@ -163,6 +163,9 @@ class CLS_Admin {
 					/* translators: %s: user name */
 					echo ' ' . esc_html( sprintf( __( 'Account: %s.', 'cielo-license-server' ), $owner->user_login ) );
 				}
+				if ( '' !== $license['email'] ) {
+					echo ' <a href="' . esc_url( CLS_Customer::url( $license['email'] ) ) . '">' . esc_html__( 'Everything for this email', 'cielo-license-server' ) . '</a>';
+				}
 				?>
 				</p></td></tr>
 			<tr><th><label for="cielo_license_plugin"><?php esc_html_e( 'Plugin', 'cielo-license-server' ); ?></label></th>
@@ -264,6 +267,9 @@ class CLS_Admin {
 					<?php endforeach; ?>
 				<?php endif; ?>
 				</td></tr>
+			<tr><th><label for="cielo_license_notes"><?php esc_html_e( 'Internal notes', 'cielo-license-server' ); ?></label></th>
+				<td><textarea id="cielo_license_notes" name="cielo_license_notes" rows="3" class="large-text"><?php echo esc_textarea( (string) get_post_meta( $post->ID, '_license_notes', true ) ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'For administrators only; never shown to the customer or sent to sites. Changes are kept in the audit log, and the notes are part of the customer\'s personal data export.', 'cielo-license-server' ); ?></p></td></tr>
 			<?php $log = cls_license_log( $post->ID ); ?>
 			<?php if ( $log ) : ?>
 			<tr><th><?php esc_html_e( 'History', 'cielo-license-server' ); ?></th>
@@ -314,6 +320,14 @@ class CLS_Admin {
 				remove_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10 );
 				wp_update_post( array( 'ID' => $post_id, 'post_author' => $user->ID ) );
 				add_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10, 2 );
+			}
+		}
+		if ( isset( $_POST['cielo_license_notes'] ) ) {
+			$notes = sanitize_textarea_field( wp_unslash( $_POST['cielo_license_notes'] ) );
+			if ( '' === $notes ) {
+				delete_post_meta( $post_id, '_license_notes' );
+			} else {
+				update_post_meta( $post_id, '_license_notes', $notes );
 			}
 		}
 		if ( isset( $_POST['cielo_license_plugin'] ) ) {

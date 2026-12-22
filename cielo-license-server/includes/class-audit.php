@@ -127,13 +127,18 @@ KEY license_id (license_id)
 		$args  = wp_parse_args(
 			$args,
 			array(
-				'license_id' => 0,
-				'limit'      => 50,
+				'license_id'  => 0,
+				'license_ids' => array(),
+				'limit'       => 50,
 				'offset'     => 0,
 			)
 		);
 		$table = self::table();
 		$where = $args['license_id'] ? $wpdb->prepare( 'WHERE license_id = %d', (int) $args['license_id'] ) : '';
+		$ids   = array_filter( array_map( 'intval', (array) $args['license_ids'] ) );
+		if ( $ids ) {
+			$where = 'WHERE license_id IN (' . implode( ',', $ids ) . ')'; // Whole numbers only.
+		}
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, at, user_id, license_id, action, detail FROM {$table} {$where} ORDER BY at DESC, id DESC LIMIT %d OFFSET %d", max( 1, (int) $args['limit'] ), max( 0, (int) $args['offset'] ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; $where is prepared.
 		foreach ( (array) $rows as $i => $row ) {
 			$detail                = json_decode( (string) $row['detail'], true );
@@ -174,6 +179,7 @@ KEY license_id (license_id)
 		foreach ( array( 'plugin', 'status', 'expires', 'domains', 'max_domains', 'email', 'kind', 'plan', 'owner' ) as $field ) {
 			$out[ $field ] = $license[ $field ];
 		}
+		$out['notes'] = (string) get_post_meta( $id, '_license_notes', true );
 		$includes          = get_post_meta( $id, '_license_includes', true );
 		$out['includes']   = is_array( $includes ) ? $includes : null;
 		return $out;
