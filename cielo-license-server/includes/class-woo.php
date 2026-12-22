@@ -117,6 +117,7 @@ class CLS_Woo {
 						'status'  => (string) get_post_meta( $id, '_license_status', true ),
 					);
 					update_post_meta( $id, '_cls_renewed', $renewed );
+					cls_terms_accept( $id ); // Accepted again at checkout.
 					update_post_meta( $id, '_license_kind', 'paid' );
 					update_post_meta( $id, '_license_plan', $plan_slug );
 					update_post_meta( $id, '_license_status', 'active' );
