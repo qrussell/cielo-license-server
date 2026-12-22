@@ -241,11 +241,11 @@ Rules for products:
   cielo_license_uninstall( 'acme-widgets' );
   ```
 
-- Report plugin deactivation (not deletion) to the store, so Installations shows inactive copies. **Planned (phase D)**; the SDK will hook it, no product code needed.
+- Tell the store when the plugin is turned off or deleted, so it is not counted as in use. **Now** (SDK 1.2.5): the SDK does it, no product code needed. It sends the domain, slug, version and what happened, no key, and nobody waits for it.
 
 ## 10. Privacy and disclosure
 
-- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain, the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
+- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain (on a multisite network where the plugin is turned on for the whole network, the main site's domain too), the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
 - **Must not** send anything else to the store, or to any other service for licensing or analytics. **Now**
 - System report (WordPress, PHP, web server, database, memory limits, language, multisite, theme, parent theme, other active plugins) sent by the SDK with the update check, with a disclosure in the License box and the admin's *Send only the minimum* opt-out (one choice per site, for every plugin using the SDK). The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. No names, emails, users or content. **Now** (SDK 1.1.2; from 1.2.4 the full report also names the SDK version the plugin ships): a product **must not** collect any of this itself.
 
@@ -258,7 +258,7 @@ A product listed on WordPress.org **must** ship a second build without licensing
 The server and the SDK keep this promise, so products don't have to release in step with the store:
 
 - New answer fields are optional. An older SDK ignores what it doesn't know (as the second signature `signature2` did in 1.4.1).
-- The server never sends a value an older SDK can misread, and keeps answering every SDK version still in use (Licenses > Installations shows which).
+- The server never sends a value an older SDK can misread, and keeps answering every SDK version still in use (Licenses > Sites and Installations show which).
 - Function names in `cielo-license.php` never change; new ones are only added.
 - A product picks up a newer SDK by replacing the `cielo-license/` folder in its next release; it **should** do so within one release of a new SDK.
 
@@ -300,6 +300,6 @@ Licenses > Integrate shows, per product, the SDK version each installed plugin v
 | 6 | Show the SDK's License box | 6 | Now |
 | 7 | Send the system report only through the SDK | 10 | Now |
 | 8 | Install updates only from the signed package | 9 | Now |
-| 9 | Free the license on uninstall (and report deactivation) | 9 | Now (deactivation: planned) |
+| 9 | Free the license on uninstall (and report deactivation) | 9 | Now |
 | 10 | Disclose it in `readme.txt` | 10 | Now |
 | 11 | Pass the conformance checklist before each release | 14 | Now |

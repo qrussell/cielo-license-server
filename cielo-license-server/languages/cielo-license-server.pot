@@ -364,6 +364,24 @@ msgstr ""
 msgid "No site has checked in during the last 30 days."
 msgstr ""
 
+msgid "Product"
+msgstr ""
+
+msgid "Sites (30 days)"
+msgstr ""
+
+msgid "Licensed"
+msgstr ""
+
+msgid "Without a license"
+msgstr ""
+
+msgid "Newest version in use"
+msgstr ""
+
+msgid "Its sites"
+msgstr ""
+
 msgid "Active in the last 7 days"
 msgstr ""
 
@@ -385,84 +403,7 @@ msgstr ""
 msgid "The address each site called. When an old address has no sites left, it can be retired."
 msgstr ""
 
-msgid "Sites"
-msgstr ""
-
-#. translators: %d: days
-#, php-format
-msgid "The last system report from each site (plugins with the SDK 1.1.2 or later send one with their update check). Sites that chose \"Send only the minimum\" send only the WordPress and PHP versions and their plugins' state. Reports are deleted %d days after a site's last check."
-msgstr ""
-
-msgid "Site"
-msgstr ""
-
-msgid "Find"
-msgstr ""
-
-msgid "No system report yet."
-msgstr ""
-
-msgid "Last report"
-msgstr ""
-
-msgid "WordPress"
-msgstr ""
-
-msgid "PHP"
-msgstr ""
-
-msgid "Products"
-msgstr ""
-
-msgid "Details"
-msgstr ""
-
-msgid "(local or test)"
-msgstr ""
-
-#. translators: %s: time
-#, php-format
-msgid "%s ago"
-msgstr ""
-
-msgid "licensed"
-msgstr ""
-
-msgid "inactive"
-msgstr ""
-
-msgid "Minimum only (the site opted out)"
-msgstr ""
-
-msgid "System report"
-msgstr ""
-
-msgid "Web server:"
-msgstr ""
-
-msgid "Database:"
-msgstr ""
-
-msgid "Memory (PHP / WordPress):"
-msgstr ""
-
-msgid "Language:"
-msgstr ""
-
-msgid "multisite"
-msgstr ""
-
-msgid "Theme:"
-msgstr ""
-
-#. translators: %s: theme
-#, php-format
-msgid "child of %s"
-msgstr ""
-
-#. translators: %d: count
-#, php-format
-msgid "Active plugins (%d):"
+msgid "See every site"
 msgstr ""
 
 msgid "Settings saved."
@@ -525,6 +466,9 @@ msgid "GitHub repo link"
 msgstr ""
 
 msgid "Fill in from GitHub"
+msgstr ""
+
+msgid "Products"
 msgstr ""
 
 msgid "Help: Products"
@@ -812,6 +756,9 @@ msgid "Paid updates end"
 msgstr ""
 
 msgid "How long a paid license gets updates, counted from the order: a date, a length of time (+1 year), or empty for lifetime."
+msgstr ""
+
+msgid "Sites"
 msgstr ""
 
 msgid "Sites a new license can be active on at a time. 0 = no limit. Local, test and staging sites never count."
@@ -1257,6 +1204,9 @@ msgstr ""
 msgid "Sorry, you are not allowed to do that."
 msgstr ""
 
+msgid "This store does not serve this site. Please contact the store."
+msgstr ""
+
 msgid "This license key was replaced by a new one. Enter the new key from your license email or My licenses."
 msgstr ""
 
@@ -1344,6 +1294,12 @@ msgstr ""
 msgid "Webhook test sent"
 msgstr ""
 
+msgid "Site blocked"
+msgstr ""
+
+msgid "Site unblocked"
+msgstr ""
+
 msgid "Closing announced"
 msgstr ""
 
@@ -1387,6 +1343,9 @@ msgid "When"
 msgstr ""
 
 msgid "What"
+msgstr ""
+
+msgid "Details"
 msgstr ""
 
 msgid "System"
@@ -2151,6 +2110,15 @@ msgstr ""
 msgid "Store name, pages, terms, the License API address, signing key and proxies."
 msgstr ""
 
+msgid "The list, its filters, a site's page, CSV, and blocking a site."
+msgstr ""
+
+msgid "System report"
+msgstr ""
+
+msgid "What a site sends about its setup, and what \"minimum\" leaves out."
+msgstr ""
+
 msgid "How sites are counted, with and without a license, and what the system report holds."
 msgstr ""
 
@@ -2365,7 +2333,7 @@ msgstr ""
 
 #. translators: 1: store name, 2: host name
 #, php-format
-msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain, the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent."
+msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain (and, on a multisite network where the plugin is turned on for the whole network, the main site's domain), the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent."
 msgstr ""
 
 msgid "Update downloads come from GitHub (api.github.com, github.com), which receives only an ordinary download request."
@@ -2432,6 +2400,9 @@ msgstr ""
 msgid "System reports"
 msgstr ""
 
+msgid "Site"
+msgstr ""
+
 msgid "Report"
 msgstr ""
 
@@ -2448,7 +2419,7 @@ msgstr ""
 
 #. translators: 1: days, 2: days, 3: days, 4: days
 #, php-format
-msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
 msgstr ""
 
 msgid "The same as without a license"
@@ -2933,6 +2904,182 @@ msgstr ""
 
 #. translators: %s: store name
 msgid "This site can send email. License keys and password links will reach your customers the same way."
+msgstr ""
+
+msgid "No license"
+msgstr ""
+
+msgid "License freed from this site"
+msgstr ""
+
+msgid "lifetime"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "trial ended %s"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Removed %s"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Turned off %s"
+msgstr ""
+
+#. translators: %s: time
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+msgid "Every site that checked in with one of your products, with or without a license, the last one first. Open a site to see its setup, for example to reproduce a problem."
+msgstr ""
+
+#. translators: %s: number
+#, php-format
+msgid "%s site"
+msgid_plural "%s sites"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Download as CSV"
+msgstr ""
+
+msgid "No site matches."
+msgstr ""
+
+msgid "No site has checked in yet."
+msgstr ""
+
+msgid "WordPress"
+msgstr ""
+
+msgid "PHP"
+msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "Last seen"
+msgstr ""
+
+#. translators: 1: licensed products, 2: products
+#, php-format
+msgid "%1$d of %2$d"
+msgstr ""
+
+msgid "local or test"
+msgstr ""
+
+msgid "staging copy"
+msgstr ""
+
+msgid "blocked"
+msgstr ""
+
+msgid "Any"
+msgstr ""
+
+msgid "Site or license key"
+msgstr ""
+
+msgid "Its version"
+msgstr ""
+
+msgid "Checked in"
+msgstr ""
+
+msgid "Last 7 days"
+msgstr ""
+
+msgid "Last 30 days"
+msgstr ""
+
+msgid "Live sites"
+msgstr ""
+
+msgid "Local and test sites"
+msgstr ""
+
+msgid "Plugin turned off or removed"
+msgstr ""
+
+msgid "Blocked sites"
+msgstr ""
+
+msgid "Filter"
+msgstr ""
+
+msgid "Clear"
+msgstr ""
+
+msgid "All sites"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Blocked since %s: this site can't activate a license and gets no updates."
+msgstr ""
+
+msgid "This site has not checked in."
+msgstr ""
+
+#. translators: 1: date, 2: time ago
+#, php-format
+msgid "First seen %1$s, last seen %2$s."
+msgstr ""
+
+msgid "Visit"
+msgstr ""
+
+msgid "Version"
+msgstr ""
+
+msgid "Turned on"
+msgstr ""
+
+msgid "Until"
+msgstr ""
+
+msgid "Last check"
+msgstr ""
+
+msgid "Server address"
+msgstr ""
+
+msgid "No system report: the plugin is older than SDK 1.1.2, or the site has been silent for long."
+msgstr ""
+
+#. translators: %s: time ago
+#, php-format
+msgid "From the system report of %s."
+msgstr ""
+
+msgid "Minimum only (the site opted out)"
+msgstr ""
+
+msgid "Copy setup"
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
+msgid "A blocked site can't activate a license, get a free one or get updates from this store. The plugin on it keeps working as it does without a license."
+msgstr ""
+
+msgid "Why (only you see it)"
+msgstr ""
+
+msgid "Unblock this site"
+msgstr ""
+
+msgid "Block this site"
 msgstr ""
 
 msgid "The license tables are made on the next page load."

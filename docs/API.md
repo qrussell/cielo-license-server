@@ -25,9 +25,10 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below). The body may carry `report`, the site's system report (below) |
+| `event` | `ok` · `invalid`. `{"domain", "plugin", "version", "event": "deactivated" \| "removed"}`: the plugin was turned off or deleted on this site (1.4.7, SDK 1.2.5). No key, not signed, nothing to wait for: it is only a note under Licenses > Sites, and the site leaves the counts until its next check. It never changes a license |
 | `download` (GET) | for products whose updates come from this server only: the signed link from `update`, redirects to the release zip; 403 once expired, changed or no longer licensed; 404 `not_served` for other products |
 
-Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
+Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (1.4.7: the store blocked this site; without a key a blocked site gets `no_license` with no version and no package, and `claim` answers `site_blocked` too; `deactivate` still works).
 
 **Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the store's Test and staging sites list (by default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`) (filter `cls_is_dev_domain`). Since 1.4.5 public IP addresses count, except those already active before. They activate, verify and update like any site. Staging subdomains of real domains count. `domain_limit` names only the sites that count.
 
@@ -41,7 +42,7 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 
 **Older clients** (1.0.x) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
-Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Sites and Installations). No IP addresses are kept.
 
 ## Where updates come from (1.4.0)
 
@@ -68,7 +69,7 @@ The store decides, per product (Licenses > Settings > Products), never the plugi
 | `mode` | What happens |
 | --- | --- |
 | `staging` | This domain is a test copy: `valid` for 14 days without using a site, with `expires` (signed) set to its last day when that is sooner and `staging_until`. Up to 3 running per license (`staging_limit`); a domain whose 14 days ended can't start again (`staging_used`). `verify`, `update` and downloads treat it as active until then; `deactivate` frees it. |
-| `move` | Frees the license's counted sites when it is full, then activates this domain. 5 moves a day per license. |
+| `move` | Frees the license's sites when it is full (all subsites of a multisite network too; local and test sites stay), then activates this domain. 5 moves a day per license. |
 
 **Sites without a license.** A plugin with no saved license (or a copy on another domain) calls `update` with an empty `license_key` and `email`, at most every 12 hours. The answer is signed for that `domain`, has `status: no_license`, and follows the product's **Sites without a license** setting: *Can update* (default since 1.4.1: `package` as for a licensed site), *See new versions* (`new_version` only) or *Nothing* (empty `new_version` and `package`). Each call is counted under Licenses > Installations (1.4.1): only the `domain`, `plugin`, `version`, the server address called and the time are kept, in the table `{prefix}cls_sites`, for products set up on the server; rows older than 90 days are removed. With *Can update*, a licensed call that would get no `package` (ended, revoked, not active on the site, wrong key or email, or a plan without `updates`) gets the same `package` as a keyless call, with its own `status`.
 

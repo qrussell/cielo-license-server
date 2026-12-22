@@ -170,8 +170,8 @@ It frees this site's license on the store (using the settings saved the last tim
 
 Paste the text from Licenses > Integrate and keep it current. It must say:
 
-- the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, on delete, and about twice a day with WordPress's update check;
-- what it receives: license key and email once saved, the site's domain, the plugin slug and installed version; with the update check a system report (whether the plugin is active and licensed, WordPress and PHP versions, and unless the admin ticks *Send only the minimum* in the License box, web server, database, memory limits, language, theme, parent theme and other active plugins with versions); nothing about users or content;
+- the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check;
+- what it receives: license key and email once saved, the site's domain (and the network's main site when the plugin is network-activated), the plugin slug and installed version; with the update check a system report (whether the plugin is active and licensed, WordPress and PHP versions, and unless the admin ticks *Send only the minimum* in the License box, web server, database, memory limits, language, theme, parent theme and other active plugins with versions); nothing about users or content;
 - update downloads come from GitHub (`api.github.com`, `github.com`) or the named host, which receives an ordinary download request; answers are signed and zips checksum-checked;
 - links to the store's terms and privacy policy.
 

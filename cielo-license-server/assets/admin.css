@@ -11,6 +11,10 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 .cls-howto li:last-child { margin-bottom: 0; }
 .cls-howto-title { margin: 0 0 6px -20px; font-weight: 600; }
 
+/* Licenses > Sites. */
+.cls-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 12px 0; }
+.cls-site h1 .cls-chip { vertical-align: middle; }
+
 /* Cards: one per product or plan. */
 .cls-cards { max-width: 1100px; }
 .cls-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; margin: 0 0 12px; }

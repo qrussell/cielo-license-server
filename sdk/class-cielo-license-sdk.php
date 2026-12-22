@@ -211,6 +211,7 @@ class Cielo_License_SDK {
 			}
 		}
 		if ( $client ) {
+			$client->tell( 'removed' );
 			$client->deactivate();
 		}
 		delete_option( self::option( $product ) );

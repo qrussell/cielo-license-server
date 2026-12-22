@@ -31,10 +31,11 @@ curl -s -X POST https://licenses.example.com/wp-json/cielo-licenses/v1/activate 
 | `verify` | `valid` · `site_inactive` · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (only when valid and `includes` has `updates`, or when the product lets sites without a license update). Empty key and email: `no_license`. Also `info` (unsigned, display only): `requires`, `requires_php`, `tested`, `changelog` (Markdown), `date`. |
 | `update-many` | `{"domain", "items": [{"plugin","version","license_key","email"}, …]}` (up to 20) → `{"status":"ok","items":{"<plugin>": <update answer>}}`, each signed for its own plugin. Older servers answer 404: fall back to `update` per product. |
+| `event` | `{"domain","plugin","version","event":"deactivated"}` or `"removed"` → `ok`. Tells the store the product was turned off or deleted there; no key, unsigned, don't wait for the answer. Older servers answer 404: ignore it. |
 | `download` (GET) | Only for *Updates from: This server*: the one-hour signed link from `update`; redirects to the zip. 403 when expired/changed/unlicensed. |
 | `public-key` (GET) | `{ alg, kid, public_key }`. For setting up a client only; never fetch at run time. |
 
-Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`. An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
+Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (the store blocked this site: say to contact the store; core features keep working). An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
 
 Local/test domains never count toward a site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, IP addresses. Staging subdomains of real domains do count (use `mode: staging`).
 

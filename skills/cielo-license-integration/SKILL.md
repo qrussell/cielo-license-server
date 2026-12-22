@@ -93,7 +93,7 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 
 ## Statuses you will see
 
-`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`. Local/test domains (`localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, IP addresses) never count toward a site limit.
+`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`. Local/test domains (`localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, IP addresses) never count toward a site limit.
 
 ## Gotchas
 
@@ -104,4 +104,5 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 - **`cielo_license()` returns `null` before `plugins_loaded` priority 2.** Handle `null` as "no answer yet", which means full functionality.
 - **Version suffixes:** never `-preview` or other suffixes PHP's `version_compare` sorts after the final release; use `-beta.N` / `-rc.N`.
 - **Trials, closing and moving** need SDK 1.2.5: the store sends them in signed terms, and the SDK applies them. Product code only asks `cielo_license_allowed()`.
+- **Turned off or deleted:** the SDK (1.2.5) tells the store by itself; don't add your own call.
 - **Key replacement:** when the store's signing key changes, ship a release with both keys (old and new) before the old one is retired.

@@ -302,28 +302,72 @@ plugin varchar(64) NOT NULL,
 domain varchar(190) NOT NULL,
 first_seen bigint(20) unsigned NOT NULL DEFAULT 0,
 last_seen bigint(20) unsigned NOT NULL DEFAULT 0,
+version varchar(40) NOT NULL DEFAULT '',
+host varchar(190) NOT NULL DEFAULT '',
+license_id bigint(20) unsigned NOT NULL DEFAULT 0,
+kind varchar(10) NOT NULL DEFAULT '',
+state varchar(12) NOT NULL DEFAULT '',
+state_at bigint(20) unsigned NOT NULL DEFAULT 0,
 PRIMARY KEY  (plugin,domain),
+KEY domain (domain),
 KEY last_seen (last_seen)
 ) {$charset};";
 	}
 
-	/** A site checked in: keeps the first time, and the last to the day. */
-	public static function saw( $plugin, $domain ) {
+	/**
+	 * A site checked in: keeps the first time, the last to the hour, the version and
+	 * server address of the call, and the license it used (0 without one). A check
+	 * also means the plugin is turned on there.
+	 */
+	public static function saw( $plugin, $domain, $license_id = 0 ) {
 		global $wpdb;
 		$plugin = (string) $plugin;
 		$domain = substr( (string) $domain, 0, 190 );
 		if ( '' === $plugin || '' === $domain || ! cls_product( $plugin ) ) {
 			return;
 		}
-		$table = self::table();
-		$last  = $wpdb->get_var( $wpdb->prepare( "SELECT last_seen FROM {$table} WHERE plugin = %s AND domain = %s", $plugin, $domain ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
-		if ( null === $last ) {
+		$table   = self::table();
+		$context = cls_request_context();
+		$now     = array(
+			'version'    => substr( (string) $context['version'], 0, 40 ),
+			'host'       => substr( cls_request_host(), 0, 190 ),
+			'license_id' => (string) (int) $license_id,
+			'kind'       => self::kind( $domain, $license_id ),
+			'state'      => '',
+		);
+		$old     = $wpdb->get_row( $wpdb->prepare( "SELECT last_seen, version, host, license_id, kind, state FROM {$table} WHERE plugin = %s AND domain = %s", $plugin, $domain ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		if ( ! $old ) {
 			$shown = $wpdb->suppress_errors(); // Two calls at once: the first one's row stays.
-			$wpdb->insert( $table, array( 'plugin' => $plugin, 'domain' => $domain, 'first_seen' => time(), 'last_seen' => time() ), array( '%s', '%s', '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			$wpdb->insert( $table, array( 'plugin' => $plugin, 'domain' => $domain, 'first_seen' => time(), 'last_seen' => time() ) + $now ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 			$wpdb->suppress_errors( $shown );
-		} elseif ( (int) $last < time() - DAY_IN_SECONDS ) {
-			$wpdb->update( $table, array( 'last_seen' => time() ), array( 'plugin' => $plugin, 'domain' => $domain ), array( '%d' ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+		} elseif ( (int) $old['last_seen'] < time() - HOUR_IN_SECONDS || array_intersect_key( $old, $now ) != $now ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- The same keys and values, in any order.
+			$wpdb->update( $table, array( 'last_seen' => time() ) + $now, array( 'plugin' => $plugin, 'domain' => $domain ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 		}
+	}
+
+	/** What kind of site: test (local or test address), staging (a license's staging copy) or '' (live). */
+	private static function kind( $domain, $license_id ) {
+		if ( cls_is_dev_domain( $domain ) ) {
+			return 'test';
+		}
+		return $license_id && isset( cls_license( $license_id )['staging'][ $domain ] ) ? 'staging' : '';
+	}
+
+	/**
+	 * A plugin says it was turned off or removed on a site. Only for a site known
+	 * here, and only a note: licenses stay as they are, and its next check says it
+	 * is on again.
+	 */
+	public static function turned( $plugin, $domain, $state ) {
+		global $wpdb;
+		$wpdb->update( self::table(), array( 'state' => $state, 'state_at' => time() ), array( 'plugin' => (string) $plugin, 'domain' => (string) $domain ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+	}
+
+	/** Installs turned off or removed, as "plugin|domain" => true: not counted as active. */
+	public static function off() {
+		global $wpdb;
+		$table = self::table();
+		return array_fill_keys( (array) $wpdb->get_col( "SELECT CONCAT( plugin, '|', domain ) FROM {$table} WHERE state <> ''" ), true ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; a report.
 	}
 
 	/** When a site was first seen with a product (Unix time); now for one never seen. */
@@ -339,11 +383,23 @@ KEY last_seen (last_seen)
 		global $wpdb;
 		$table = self::table();
 		$first = array();
+		$last  = array();
 		$sites = cls_sites_table();
-		foreach ( (array) $wpdb->get_results( "SELECT plugin, domain, seen FROM {$sites}", ARRAY_A ) as $site ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; once, on upgrade.
+		$known = function ( $plugin, $domain, $time, $version, $host, $license_id ) use ( &$last ) {
+			if ( ! isset( $last[ $plugin ][ $domain ] ) || $last[ $plugin ][ $domain ]['last_seen'] < $time ) {
+				$last[ $plugin ][ $domain ] = array(
+					'last_seen'  => $time,
+					'version'    => (string) $version,
+					'host'       => (string) $host,
+					'license_id' => $license_id,
+				);
+			}
+		};
+		foreach ( (array) $wpdb->get_results( "SELECT plugin, domain, seen, version, host FROM {$sites}", ARRAY_A ) as $site ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; once, on upgrade.
 			$first[ $site['plugin'] ][ $site['domain'] ] = (int) $site['seen'];
+			$known( $site['plugin'], $site['domain'], (int) $site['seen'], $site['version'], $site['host'], 0 );
 		}
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT p.post_date_gmt, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s", '_license_seen', 'cielo_license' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Once, on upgrade.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_date_gmt, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s", '_license_seen', 'cielo_license' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Once, on upgrade.
 		foreach ( (array) $rows as $row ) {
 			$made = (int) strtotime( $row->post_date_gmt . ' UTC' );
 			$seen = maybe_unserialize( $row->meta_value );
@@ -351,25 +407,26 @@ KEY last_seen (last_seen)
 				if ( ! empty( $entry['plugin'] ) && ! empty( $entry['t'] ) ) {
 					$have = isset( $first[ $entry['plugin'] ][ $domain ] ) ? $first[ $entry['plugin'] ][ $domain ] : time();
 					$first[ $entry['plugin'] ][ $domain ] = min( $have, $made > 0 ? $made : $have, (int) $entry['t'] );
+					$known( $entry['plugin'], $domain, (int) $entry['t'], isset( $entry['version'] ) ? $entry['version'] : '', isset( $entry['host'] ) ? $entry['host'] : '', (int) $row->ID );
 				}
 			}
 		}
 		foreach ( $first as $plugin => $domains ) {
 			foreach ( $domains as $domain => $time ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
-				$wpdb->replace( $table, array( 'plugin' => $plugin, 'domain' => substr( (string) $domain, 0, 190 ), 'first_seen' => $time, 'last_seen' => time() ), array( '%s', '%s', '%d', '%d' ) );
+				$more = $last[ $plugin ][ $domain ];
+				$wpdb->replace( $table, array( 'plugin' => $plugin, 'domain' => substr( (string) $domain, 0, 190 ), 'first_seen' => $time, 'kind' => self::kind( $domain, $more['license_id'] ) ) + $more ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 			}
 		}
 	}
 
-	/** Every install as [plugin, domain, first seen, last seen], for the licenses backup. */
+	/** Every install as [plugin, domain, first seen, last seen, version], for the licenses backup. */
 	public static function export() {
 		global $wpdb;
 		$table = self::table();
-		$rows  = $wpdb->get_results( "SELECT plugin, domain, first_seen, last_seen FROM {$table}", ARRAY_N ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; a backup.
+		$rows  = $wpdb->get_results( "SELECT plugin, domain, first_seen, last_seen, version FROM {$table}", ARRAY_N ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; a backup.
 		return array_map(
 			function ( $row ) {
-				return array( $row[0], $row[1], (int) $row[2], (int) $row[3] );
+				return array( $row[0], $row[1], (int) $row[2], (int) $row[3], $row[4] );
 			},
 			(array) $rows
 		);
@@ -380,14 +437,14 @@ KEY last_seen (last_seen)
 		global $wpdb;
 		$table = self::table();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			if ( ! is_array( $row ) || 4 !== count( $row ) || ! is_string( $row[0] ) || ! is_string( $row[1] ) || (int) $row[2] < 1 || ! cls_product( sanitize_key( $row[0] ) ) ) {
+			if ( ! is_array( $row ) || count( $row ) < 4 || ! is_string( $row[0] ) || ! is_string( $row[1] ) || (int) $row[2] < 1 || ! cls_product( sanitize_key( $row[0] ) ) ) {
 				continue;
 			}
 			$site  = array( 'plugin' => sanitize_key( $row[0] ), 'domain' => substr( cls_normalize_domain( $row[1] ), 0, 190 ) );
 			$first = min( time(), (int) $row[2] );
 			$here  = $wpdb->get_var( $wpdb->prepare( "SELECT first_seen FROM {$table} WHERE plugin = %s AND domain = %s", $site['plugin'], $site['domain'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
 			if ( null === $here ) {
-				$wpdb->insert( $table, $site + array( 'first_seen' => $first, 'last_seen' => min( time(), max( $first, (int) $row[3] ) ) ), array( '%s', '%s', '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+				$wpdb->insert( $table, $site + array( 'first_seen' => $first, 'last_seen' => min( time(), max( $first, (int) $row[3] ) ), 'version' => isset( $row[4] ) && is_string( $row[4] ) ? substr( sanitize_text_field( $row[4] ), 0, 40 ) : '', 'kind' => self::kind( $site['domain'], 0 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 			} elseif ( $first < (int) $here ) {
 				$wpdb->update( $table, array( 'first_seen' => $first ), $site, array( '%d' ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 			}

@@ -164,6 +164,9 @@ class CLS_Claims {
 		if ( '' === $domain ) {
 			return self::answer( array( 'status' => 'invalid', 'error' => __( 'No domain given.', 'cielo-license-server' ) ) );
 		}
+		if ( CLS_Sites::blocked( $domain ) ) {
+			return self::answer( array( 'status' => 'site_blocked', 'error' => __( 'This store does not serve this site. Please contact the store.', 'cielo-license-server' ) ) );
+		}
 		// The way back must be on the site asking, never somewhere else.
 		if ( '' !== $return && cls_normalize_domain( $return ) !== $domain ) {
 			$return = '';

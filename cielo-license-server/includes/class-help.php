@@ -82,6 +82,10 @@ class CLS_Help {
 				array( 'full-access-allow-list', __( 'Full access (allow list)', 'cielo-license-server' ), __( 'Sites that get a product in full without a license.', 'cielo-license-server' ) ),
 				array( '3-set-up-your-store', __( 'Store and Client plugins', 'cielo-license-server' ), __( 'Store name, pages, terms, the License API address, signing key and proxies.', 'cielo-license-server' ) ),
 			),
+			'cls-sites'        => array(
+				array( 'sites', __( 'Sites', 'cielo-license-server' ), __( 'The list, its filters, a site\'s page, CSV, and blocking a site.', 'cielo-license-server' ) ),
+				array( 'system-report', __( 'System report', 'cielo-license-server' ), __( 'What a site sends about its setup, and what "minimum" leaves out.', 'cielo-license-server' ) ),
+			),
 			'cls-installs'     => array(
 				array( 'active-installations', __( 'Active installations', 'cielo-license-server' ), __( 'How sites are counted, with and without a license, and what the system report holds.', 'cielo-license-server' ) ),
 				array( '8-day-to-day', __( 'Day to day', 'cielo-license-server' ), __( 'Common customer requests and what to do.', 'cielo-license-server' ) ),

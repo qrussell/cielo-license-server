@@ -38,7 +38,7 @@ class CLS_API {
 	}
 
 	public static function routes() {
-		foreach ( array( 'activate', 'deactivate', 'verify', 'update' ) as $action ) {
+		foreach ( array( 'activate', 'deactivate', 'verify', 'update', 'event' ) as $action ) {
 			register_rest_route(
 				self::NS,
 				'/' . $action,
@@ -196,6 +196,9 @@ class CLS_API {
 		// misbehaving site or key never holds off anyone else.
 		if ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], $limits['site'], $limits['window'] ) ) {
 			return array( null, self::rate_limited() );
+		}
+		if ( CLS_Sites::blocked( $p['domain'] ) && 'deactivate' !== self::$call['action'] ) {
+			return array( null, self::answer( array( 'status' => 'site_blocked', 'error' => __( 'This store does not serve this site. Please contact the store.', 'cielo-license-server' ) ) ) );
 		}
 		$id = cls_find_license( $p['key'] );
 		if ( ! $id ) {
@@ -369,8 +372,10 @@ class CLS_API {
 			}
 			$counted = cls_counted_domains( $license['domains'], cls_license_networks( $license['id'] ) );
 			if ( $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
-				foreach ( $counted as $old ) {
-					cls_remove_domain( $license['id'], $old, 'moved' );
+				foreach ( $license['domains'] as $old ) { // Every site that counts, a network's subsites too.
+					if ( ! cls_is_dev_domain( $old ) ) {
+						cls_remove_domain( $license['id'], $old, 'moved' );
+					}
 				}
 				$license = cls_license( $license['id'] );
 			}
@@ -446,18 +451,21 @@ class CLS_API {
 			cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
 		}
 		$product = cls_product_for_site( $p['plugin'], $p['domain'], self::$license_made );
-		$release = $product ? self::release_for( $product ) : null;
+		$release = $product && ! CLS_Sites::blocked( $p['domain'] ) ? self::release_for( $product ) : null;
 		$version = $release ? $release['version'] : '';
 		if ( $refusal ) {
 			$data                = $refusal->get_data();
 			$data['new_version'] = $version;
 			$data['package']     = '';
 			if ( 'rate_limited' !== $data['status'] ) {
+				// Known on Licenses > Sites with its ended, revoked or blocked license; a wrong key counts as none.
+				CLS_Product_Terms::saw( $p['plugin'], $p['domain'], in_array( $data['status'], array( 'expired', 'revoked', 'site_blocked' ), true ) ? cls_find_license( $p['key'] ) : 0 );
 				$data = self::as_unlicensed( $data, $release, $p, $product );
 			}
 			return self::answer( $data, $refusal->get_status() );
 		}
 		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
+			CLS_Product_Terms::saw( $p['plugin'], $p['domain'], $license['id'] );
 			return self::answer( self::as_unlicensed( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ), $release, $p, $product ) );
 		}
 		cls_mark_seen( $license['id'], $p['domain'] );
@@ -473,6 +481,32 @@ class CLS_API {
 			$out['info'] = self::release_info( $release );
 		}
 		return self::answer( $out );
+	}
+
+	/**
+	 * A plugin was turned off or removed on a site (SDK 1.2.5): { domain, plugin,
+	 * event: deactivated | removed }. Without a key it is only a note on Licenses >
+	 * Sites and in the counts; the site's next check clears it. Not signed: the
+	 * client does not wait for the answer.
+	 */
+	public static function event( WP_REST_Request $request ) {
+		$p           = self::params( $request );
+		$body        = $request->get_json_params();
+		$event       = is_array( $body ) && isset( $body['event'] ) ? $body['event'] : '';
+		$limits      = cls_rate_limits();
+		self::$call  = array(
+			'action' => '',
+			'site'   => '',
+			'plugin' => '',
+		);
+		if ( ! cls_rate_limit( 'event-' . cls_client_ip(), $limits['ip'], $limits['window'] ) || ! cls_rate_limit( 'event-' . $p['domain'], 20, $limits['window'] ) ) {
+			return self::rate_limited();
+		}
+		if ( '' === $p['domain'] || '' === $p['plugin'] || ! in_array( $event, array( 'deactivated', 'removed' ), true ) ) {
+			return self::answer( array( 'status' => 'invalid' ) );
+		}
+		CLS_Product_Terms::turned( $p['plugin'], $p['domain'], $event );
+		return self::answer( array( 'status' => 'ok' ) );
 	}
 
 	/** Most items in one update-many call. */
@@ -548,7 +582,7 @@ class CLS_API {
 			'new_version' => '',
 			'package'     => '',
 		);
-		if ( ! $product || '' === $p['domain'] || 'nothing' === $product['unlicensed'] ) {
+		if ( ! $product || '' === $p['domain'] || 'nothing' === $product['unlicensed'] || CLS_Sites::blocked( $p['domain'] ) ) {
 			return self::answer( $out );
 		}
 		$release            = self::release_for( $product );
@@ -591,7 +625,7 @@ class CLS_API {
 	 * except for "server" products.
 	 */
 	private static function add_package( $out, $release, $license_id, $p, $product ) {
-		if ( ! $product || cls_updates_ended( $product ) || CLS_Closing::closed( $p['plugin'] ) ) {
+		if ( ! $product || cls_updates_ended( $product ) || CLS_Closing::closed( $p['plugin'] ) || CLS_Sites::blocked( $p['domain'] ) ) {
 			return $out;
 		}
 		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );

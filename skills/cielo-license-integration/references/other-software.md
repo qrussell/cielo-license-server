@@ -30,7 +30,7 @@ Product code calls only these. Nothing else talks to the server or reads the sto
 6. **Offers and features.** A copy that never had a signed answer works fully. After one, follow the last `signature2`-verified `features` (`licensed` = premium features need a valid license) and show Get license / Buy / buy link and no-license wording from `offers`, `unlicensed`, `buy_url`. When `signature3` verifies, follow its `terms` instead (free trial, what happens after the end, free features, usage terms): api.md, "Terms".
 7. **Plans.** Offer updates only when `includes` has `updates`; unlock templates/add-ons only from a signed answer that includes them.
 8. **Without a key** send only a keyless `update` (domain, product, version), at most every 12 hours, and follow its answer. Nothing is stored server-side beyond domain, product, version, address and time.
-9. **Uninstall** frees the license (`deactivate`), then deletes the stored state.
+9. **Uninstall** tells the store (`event` with `removed`) and frees the license (`deactivate`), then deletes the stored state.
 10. **Notices.** Show `notice` (end of support) to the admin. No nagging: one line in the license screen, at most one dismissible notice per state change.
 11. **Disclosure.** Document the license server, what is sent and when, the update host, and link the store's terms and privacy policy.
 12. **Get license** (`claim`, `claim/status`) answers are unsigned: only activate the handed-over key through signed `activate`. Open checkout links only on a click.

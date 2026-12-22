@@ -412,12 +412,13 @@ To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or
 In `uninstall.php`, build the client with the same settings (keep them in one function you can call from both files) and call:
 
 ```php
+$acme_license->tell( 'removed' );
 $acme_license->deactivate();
 ```
 
 #### Step 5: say what it sends
 
-In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme, the version of the license code and other active plugins), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
+In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme, the version of the license code and other active plugins), when (on Get license, Activate, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check; without a saved license no key or email is sent), and link your terms and privacy policy.
 
 ### Client rules
 
@@ -489,11 +490,13 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | Extend or renew by hand | Change *Updates through* (or clear it for lifetime). An expired license with a future date becomes active again. |
 | Abuse, chargeback | Set *Status* to Revoked. The site keeps the plugin but gets no updates; the client shows "turned off". |
 | A second site | Sell or give a second license, or raise *Sites at a time* on the license. |
+| What a customer's site runs | Licenses > Sites: open the site, *Copy setup*. |
+| A site misuses your store | Licenses > Sites: open the site, *Block this site*. |
 | How many sites use version X | Licenses > Installations: sites active in the last 7 and 30 days per plugin, with and without a license (the part without one on its own line), by version and by the server address they called. Sites without a license are counted from the plugin's keyless check every 12 hours, so they need the 1.4.0 drop-in client or newer. |
 
 ### Active installations
 
-Licenses > Installations shows, per plugin, how many sites checked in during the last 7 and 30 days, with and without a license (the part without one on its own line), by plugin version and by the server address they called. Local and test sites are shown apart.
+Licenses > Installations shows, per plugin, how many sites checked in during the last 7 and 30 days, with and without a license (the part without one on its own line), by plugin version and by the server address they called. Local and test sites are shown apart. The table at the top compares your products; click a number for the sites behind it.
 
 - Sites with a license are counted from their license checks; sites without one from the plugin's keyless update check (about every 12 hours, drop-in client 1.4.0 or newer). Anyone can send such a check, so treat the count without a license as an estimate.
 - Sites without a license are forgotten 90 days after their last check.
@@ -501,9 +504,21 @@ Licenses > Installations shows, per plugin, how many sites checked in during the
 
 **Trends** (1.4.5): under each product, a chart of active sites over the last 90 days (hover a day for its numbers, or *Show as a table*), new and lost sites by week (new: first check-in, or back after 30 days; lost: no check-in for 30 days), and the WordPress and PHP versions of sites that send a system report. A snapshot is taken once a day, so the chart starts after two days.
 
+### Sites
+
+Licenses > **Sites** (1.4.7) lists every site that checked in with one of your products, with or without a license, the last one first: WordPress, PHP, theme, products with their versions, how many of them are licensed, and when it was last seen.
+
+- **Filter** by product and version, WordPress or PHP version (`8.3` also finds 8.3.4), theme, licensed or not, checked in during the last 7 or 30 days, and kind: live, local and test, staging copies, plugin turned off or removed, blocked. **Search** by site address or by a whole license key.
+- **Download as CSV** gives the list with its filters, one row per site and product, without license keys.
+- **Open a site** for each product's version, license, plan, status, end or trial date and last check, and its setup. **Copy setup** copies all of it as text, for a ticket or to build the same site for a test.
+- **Block this site** (on its page): it can't activate a license, get a free one or get updates from your store, also when it is on the Full access list. The plugin on it keeps working as it does without a license, and the License box says to contact the store. *Unblock* undoes it; both are in the audit log. Use it for a site that shares a key or misuses the store. It blocks that exact address only, and other sites with the same license are not affected.
+- **Turned off or removed:** plugins with SDK 1.2.5 tell the store when they are turned off or deleted. Such a site leaves the counts under Installations until its next check. Its license stays as it is when the plugin is turned off; deleting the plugin frees it, as before. Anyone can send such a note, so it never changes a license.
+
+A site not heard from for 400 days is forgotten.
+
 ### System report
 
-The **Sites** list under Installations holds the last system report from each site (plugins with SDK 1.1.2 or later send one with their update check): WordPress and PHP versions, web server, database, theme and parent theme, and the other active plugins, so you can reproduce a customer's problem. Search it by site address.
+The setup on a site's page (Licenses > **Sites**, open a site) is its last system report (plugins with SDK 1.1.2 or later send one with their update check): WordPress and PHP versions, web server, database, theme and parent theme, and the other active plugins, so you can reproduce a customer's problem.
 
 A site whose admin chose **Send only the minimum** sends only the WordPress and PHP versions and the state of your plugins (domain, slug, version, licensed or not). Reports are deleted 90 days after a site's last check.
 
@@ -593,6 +608,7 @@ What the License box shows, why, and what to do:
 | `domain_limit` | Active on another site (named in `domain`). | Deactivate there, or free that site on My licenses or the license screen. |
 | `site_inactive` | The site's domain changed since activation (moved, or a copy). | Activate again on this domain. |
 | `expired` | *Updates through* has passed. | Renew (WooCommerce, same key) or extend by hand. |
+| `site_blocked` | You blocked the site under Licenses > Sites. | *Unblock this site* on its page. |
 | `revoked` | You turned it off, or a refund did. | Set *Status* back to Active if that was a mistake. |
 | "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Settings), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
 | `rate_limited` (HTTP 429) | Too many calls: 60 per 10 minutes for one site or key; from one address, 600 per 10 minutes with known keys or no key (120 with unknown keys), or 30 unknown keys an hour. The filter `cls_rate_limits` changes the numbers. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |

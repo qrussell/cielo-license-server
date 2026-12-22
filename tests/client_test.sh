@@ -513,6 +513,36 @@ switch ( getenv( 'STEP' ) ) {
 		delete_option( 'clt_release_keys' ); delete_option( 'clt_release_secret' );
 		$no_cache();
 		break;
+	case 'turned-off':
+		$told = array();
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$told ) {
+			if ( '/event' !== substr( $url, -6 ) ) { return $pre; }
+			$told[] = $args; return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() );
+		}, 10, 3 );
+		$state = function () use ( $domain ) { global $wpdb; return $wpdb->get_var( $wpdb->prepare( 'SELECT state FROM ' . CLS_Product_Terms::table() . " WHERE plugin = 'notebook' AND domain = %s", $domain ) ); };
+		$c->check( true );
+		deactivate_plugins( 'acme-widgets/acme-widgets.php', true );
+		ok( 'client: a silent deactivation, as during an update, tells nothing', ! $told, $told );
+		activate_plugin( 'acme-widgets/acme-widgets.php' );
+		deactivate_plugins( 'acme-widgets/acme-widgets.php' );
+		$body = $told ? json_decode( $told[0]['body'], true ) : array();
+		ok( 'client: turning the plugin off tells the store once, without waiting', 1 === count( $told ) && false === $told[0]['blocking'] && 'deactivated' === $body['event'] && $domain === $body['domain'], $told );
+		ok( 'client: and sends no key or email', array( 'domain', 'event', 'plugin', 'version' ) === ( ksort( $body ) ? array_keys( $body ) : 0 ), $body );
+		wp_remote_post( 'http://localhost:8098/wp-json/cielo-licenses/v1/event/', array( 'headers' => array( 'Content-Type' => 'application/json' ), 'body' => $told[0]['body'] ) );
+		ok( 'client: the store notes it', 'deactivated' === $state(), $state() );
+		activate_plugin( 'acme-widgets/acme-widgets.php' );
+		$c->check();
+		ok( 'client: turned on again, the next check asks the store at once', '' === (string) $state(), $state() );
+		CLS_Sites::block( $domain );
+		$r = $c->activate( 'pat@example.com', $key );
+		ok( 'client: a blocked site is told to contact the store', is_wp_error( $r ) && 'site_blocked' === $c->get()['status'] && false !== strpos( $r->get_error_message(), 'contact the store' ), $r );
+		CLS_Sites::unblock( $domain );
+		$c->deactivate();
+		$told = array();
+		delete_option( 'notebook_license_terms' ); delete_option( 'notebook_license_reach' );
+		$c->tell( 'removed' );
+		ok( 'client: a site the store never answered tells nothing', ! $told, $told );
+		break;
 	case 'revoked':
 		update_post_meta( $id, '_license_status', 'revoked' );
 		$c->activate( 'pat@example.com', $key );
@@ -549,6 +579,7 @@ OUT=$( {
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked
   run DOM=claim.example.net STEP=get-license
+  run DOM=off.example.net STEP=turned-off
 } 2>&1 )
 echo "$OUT"
 echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"

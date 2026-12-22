@@ -195,11 +195,14 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'move back to the first site', true === $r && in_array( 'sdk.example.net', cls_license( (int) get_option( 'sdk_test_license' ) )['domains'], true ), $r );
 		break;
 	case 'uninstall':
-		$id = (int) get_option( 'sdk_test_license' );
+		$id   = (int) get_option( 'sdk_test_license' );
+		$told = array();
+		add_filter( 'http_request_args', function ( $a, $url ) use ( &$told ) { if ( '/event' === substr( $url, -6 ) ) { $told[] = json_decode( $a['body'], true )['event']; } return $a; }, 10, 2 );
 		// As WordPress runs it: the plugin's main file is not loaded, uninstall.php is.
 		include WP_PLUGIN_DIR . '/acme-sdk/uninstall.php';
 		wp_cache_flush();
 		ok( 'sdk: uninstall frees the site on the server', ! in_array( 'sdk.example.net', cls_license( $id )['domains'], true ), cls_license( $id )['domains'] );
+		ok( 'sdk: uninstall tells the store the plugin was removed', array( 'removed' ) === $told, $told );
 		ok( 'sdk: uninstall forgets the saved settings', false === get_option( 'cielo_license_sdk_notebook' ) );
 		break;
 	case 'missing':

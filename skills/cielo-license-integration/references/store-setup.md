@@ -82,6 +82,7 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 
 - **Full access** (allow list): sites that get a product in full without a license (`partner.example.com`, `staging.example.com acme-widgets`, `*.agency.example`).
 - **Renewal reminders**: emails 30 and 7 days before a dated license's updates end.
+- **Sites**: every site using your products, with filters, CSV, and a page per site: licenses, setup (**Copy setup**), **Block this site**.
 - **Installations**: active sites per product in the last 7/30 days, with and without a license, by version and address called.
 - **My licenses** (customer page): free a site, email the key, see notices.
 

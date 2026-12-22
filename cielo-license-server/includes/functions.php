@@ -1513,7 +1513,7 @@ function cls_mark_seen( $license_id, $domain ) {
 		'version' => substr( (string) $context['version'], 0, 40 ),
 		'host'    => cls_request_host(),
 	);
-	CLS_Product_Terms::saw( $entry['plugin'], $domain );
+	CLS_Product_Terms::saw( $entry['plugin'], $domain, $license_id );
 	$seen = cls_license_seen( $license_id );
 	if ( isset( $seen[ $domain ] ) ) {
 		$old = $seen[ $domain ];
@@ -1557,6 +1557,7 @@ seen bigint(20) unsigned NOT NULL DEFAULT 0,
 level varchar(10) NOT NULL DEFAULT '',
 wp varchar(40) NOT NULL DEFAULT '',
 php varchar(40) NOT NULL DEFAULT '',
+theme varchar(100) NOT NULL DEFAULT '',
 data longtext NOT NULL,
 PRIMARY KEY  (domain),
 KEY seen (seen)
@@ -1663,6 +1664,7 @@ function cls_install_stats( $each = null ) {
 	$stats    = array();
 	$now      = time();
 	$licensed = array(); // plugin|domain counted as licensed, so a site is never counted twice.
+	$off      = CLS_Product_Terms::off();
 	$count    = function ( $slug, $domain, $entry, $free ) use ( &$stats, $now, $each ) {
 		if ( ! isset( $stats[ $slug ] ) ) {
 			$stats[ $slug ] = array(
@@ -1702,11 +1704,14 @@ function cls_install_stats( $each = null ) {
 			}
 			$slug                               = '' !== $entry['plugin'] ? $entry['plugin'] : $license['plugin'];
 			$licensed[ $slug . '|' . $domain ] = true;
+			if ( isset( $off[ $slug . '|' . $domain ] ) ) {
+				continue; // Turned off or removed since its last check.
+			}
 			$count( $slug, $domain, $entry, false );
 		}
 	}
 	foreach ( cls_unlicensed_sites() as $site ) {
-		if ( isset( $licensed[ $site['plugin'] . '|' . $site['domain'] ] ) ) {
+		if ( isset( $licensed[ $site['plugin'] . '|' . $site['domain'] ] ) || isset( $off[ $site['plugin'] . '|' . $site['domain'] ] ) ) {
 			continue;
 		}
 		$count(
@@ -1843,9 +1848,10 @@ function cls_save_report( $domain, $plugin, $version, $report ) {
 			'level'  => $report['level'],
 			'wp'     => $report['wp'],
 			'php'    => $report['php'],
+			'theme'  => isset( $data['env']['theme']['name'] ) ? substr( $data['env']['theme']['name'], 0, 100 ) : '',
 			'data'   => wp_json_encode( $data ),
 		),
-		array( '%s', '%d', '%s', '%s', '%s', '%s' )
+		array( '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
 	);
 }
 
@@ -1875,6 +1881,22 @@ function cls_reports( $limit = 200, $domain = '' ) {
 		? $wpdb->get_results( $wpdb->prepare( "SELECT domain, seen, level, wp, php, data FROM {$table} WHERE domain = %s", $domain ), ARRAY_A )
 		: $wpdb->get_results( $wpdb->prepare( "SELECT domain, seen, level, wp, php, data FROM {$table} ORDER BY seen DESC LIMIT %d", max( 1, (int) $limit ) ), ARRAY_A );
 	// phpcs:enable
+	return cls_report_rows( $rows );
+}
+
+/** The system reports of these sites. */
+function cls_reports_of( array $domains ) {
+	global $wpdb;
+	if ( ! $domains ) {
+		return array();
+	}
+	$table = cls_reports_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- Own table; one placeholder per site.
+	return cls_report_rows( $wpdb->get_results( $wpdb->prepare( "SELECT domain, seen, level, wp, php, data FROM {$table} WHERE domain IN (" . implode( ',', array_fill( 0, count( $domains ), '%s' ) ) . ')', $domains ), ARRAY_A ) );
+}
+
+/** Report rows from the table, unpacked. */
+function cls_report_rows( $rows ) {
 	$out = array();
 	foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 		$data  = json_decode( (string) $row['data'], true );
@@ -1937,7 +1959,7 @@ function cls_get_or_create_customer( $email, $name = '' ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 11 );
+define( 'CLS_DATA_VERSION', 12 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -2017,6 +2039,9 @@ function cls_upgrade() {
 	}
 	if ( $from < 11 ) {
 		cls_create_tables(); // 1.4.7: when each site was first seen.
+	}
+	if ( $from < 12 ) {
+		cls_create_tables(); // 1.4.7: Licenses > Sites.
 		CLS_Product_Terms::backfill();
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );

@@ -59,6 +59,8 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | `notice` / `updates_end` | Notice shown; no package after the date |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |
 | Deactivate / uninstall | `deactivate` sent; local state removed |
+| Product turned off / deleted | One `event` call (`deactivated` / `removed`), without a key, only when the store has answered before; nothing waits for it |
+| `site_blocked` | Says to contact the store; works as without a license |
 | Non-admin user | Can't see the box or post its forms |
 | What is sent | Only key, email, domain, product, version (inspect request bodies) |
 

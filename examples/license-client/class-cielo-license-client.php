@@ -239,6 +239,9 @@ class Cielo_License_Client {
 		add_action( 'admin_notices', array( $this, 'updates_notice' ) );
 		add_action( 'admin_notices', array( $this, 'stopped_notice' ) );
 		add_action( 'admin_notices', array( $this, 'closing_notice' ) );
+		if ( '' !== $this->basename ) {
+			add_action( 'deactivate_' . $this->basename, array( $this, 'turned_off' ) );
+		}
 		add_action( $this->checkin_hook(), array( $this, 'checkin' ) );
 	}
 
@@ -1242,6 +1245,44 @@ class Cielo_License_Client {
 	}
 
 	/**
+	 * Tells the store that the plugin was turned off ("deactivated") or deleted
+	 * ("removed") here, so it is not counted as in use. Sent without a key, and
+	 * nobody waits for the answer. Only when the store has answered this site before.
+	 */
+	public function tell( $event ) {
+		$servers = $this->servers();
+		$reach   = get_option( $this->args['option'] . '_reach' );
+		if ( ! $servers || ( ! $this->terms() && empty( $reach['heard'] ) ) || $this->closed() ) {
+			return;
+		}
+		wp_remote_post(
+			reset( $servers ) . 'event',
+			array(
+				'timeout'  => 1,
+				'blocking' => false,
+				'headers'  => array( 'Content-Type' => 'application/json' ),
+				'body'     => wp_json_encode(
+					array(
+						'domain'  => $this->site(),
+						'plugin'  => $this->args['product'],
+						'version' => $this->version(),
+						'event'   => $event,
+					)
+				),
+			)
+		);
+	}
+
+	/** The plugin is being turned off: tells the store, and asks it again soon after it is turned on. */
+	public function turned_off() {
+		$this->tell( 'deactivated' );
+		foreach ( array( 'cls_client_', 'cls_client_anon_' ) as $cache ) {
+			delete_transient( $cache . md5( $this->args['option'] ) );
+		}
+		wp_clear_scheduled_hook( $this->checkin_hook() );
+	}
+
+	/**
 	 * Asks the server about the license and the latest version, at most every
 	 * 12 hours unless $force. Keeps the last answer when the server can't be
 	 * reached. Returns the update answer (with "package" when valid) or null.
@@ -1923,6 +1964,8 @@ class Cielo_License_Client {
 			case 'domain_limit':
 				/* translators: %s: the site that holds the license */
 				return sprintf( __( 'This license is already active on %s. Move it here, use this site as a staging copy for 14 days, or deactivate it there first.', 'cielo-license-client' ), ! empty( $data['domain'] ) ? sanitize_text_field( (string) $data['domain'] ) : ( '' !== $this->get()['held_by'] ? $this->get()['held_by'] : __( 'another site', 'cielo-license-client' ) ) );
+			case 'site_blocked':
+				return __( 'The store does not serve this site. Please contact the store.', 'cielo-license-client' );
 			case 'staging_used':
 				return __( 'This staging copy\'s 14 days have ended. Move the license here, or use a key of its own.', 'cielo-license-client' );
 			case 'staging_limit':
@@ -2149,7 +2192,7 @@ class Cielo_License_Client {
 				<p class="description">
 					<?php
 					/* translators: %s: plugin name */
-					echo esc_html( sprintf( __( 'About twice a day, with WordPress\'s update check, %s tells the license server this site\'s address, the plugin\'s version, whether it is active and licensed, and the WordPress and PHP versions. Unless you choose the minimum, it also sends a system report so problems can be reproduced: web server, database, memory limits, language, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-client' ), $this->args['name'] ) );
+					echo esc_html( sprintf( __( 'About twice a day, with WordPress\'s update check, %s tells the license server this site\'s address, the plugin\'s version, whether it is active and licensed, and the WordPress and PHP versions. Unless you choose the minimum, it also sends a system report so problems can be reproduced: web server, database, memory limits, language, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent. When the plugin is turned off or deleted, it tells the license server that too.', 'cielo-license-client' ), $this->args['name'] ) );
 					?>
 				</p>
 				<p><label><input type="checkbox" name="report_minimum" value="1" <?php checked( 'minimum', self::report_level() ); ?>> <?php esc_html_e( 'Send only the minimum', 'cielo-license-client' ); ?></label>
