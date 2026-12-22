@@ -135,7 +135,7 @@ Free keys come from the sign-up form (`[cielo_license_signup product="slug"]`) a
 | **WooCommerce product id** | The WooCommerce product that sells this license. Find the id under Products > All Products (point at a product; the id shows under its name). 0 or empty: no paid licenses through this card, unless you set a *Price* (then a product is made for you); [plans](#plans-several-license-types-per-plugin) can still sell some. |
 | **Price** | What a paid license costs, such as `49` or `9.99`, in the store's currency. See [Prices](#prices). Empty: set the price in WooCommerce as before. |
 | **Paid updates end** | How long a paid license gets updates, counted from the order: a date, a length of time (`+1 year`), or empty for lifetime. |
-| **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local and test sites (`localhost`, `.local`, `.test`, IP addresses) never count. Changing it affects new licenses only; change an existing license on its own screen. |
+| **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local, test and staging sites (`localhost`, `.local`, `.test`, private IP addresses, and the Test and staging sites list) never count. Changing it affects new licenses only; change an existing license on its own screen. |
 
 ### Where updates come from
 
@@ -520,7 +520,7 @@ Three ways to work with licenses from outside the admin screens (1.4.4). Each ch
 
 ## 9. Test before you ship
 
-- **Local and test sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses activate, verify and update like any site but never use up a license's site. Staging subdomains of real domains (`staging.example.com`) count. Add your own patterns with the `cls_is_dev_domain` filter.
+- **Local, test and staging sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the addresses in Settings > **Test and staging sites** activate, verify and update like any site but never use up a license's site. That list starts with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`; change it as you like (`*.host.com`, `name.*` or an exact address, one per line). Since 1.4.5 a public IP address counts like any site; public addresses already active before then stay free. The `cls_is_dev_domain` filter has the last word.
 - Give yourself a license by hand (section 5) and activate it on a local site.
 - Publish a normal (not pre-release) release on a test repo, point a test product at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
 - Remove the license and check the update still shows, with your "add your license" note and no download.

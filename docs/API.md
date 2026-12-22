@@ -29,7 +29,7 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 
 Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
 
-**Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` and IP addresses (filter `cls_is_dev_domain`). They activate, verify and update like any site. Staging subdomains of real domains count. `domain_limit` names only the sites that count.
+**Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the store's Test and staging sites list (by default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`) (filter `cls_is_dev_domain`). Since 1.4.5 public IP addresses count, except those already active before. They activate, verify and update like any site. Staging subdomains of real domains count. `domain_limit` names only the sites that count.
 
 **Release lookups:** `update` asks GitHub for the latest release at most once an hour per product. When GitHub fails or refuses, the last release seen is used (and GitHub is asked again after 5 minutes). An optional GitHub token in Settings raises GitHub's limit.
 
