@@ -243,6 +243,12 @@ class CLS_Admin {
 				</tbody></table>
 				<p class="description"><?php esc_html_e( 'Activations and freed sites, newest first. No IP addresses are kept.', 'cielo-license-server' ); ?></p></td></tr>
 			<?php endif; ?>
+			<?php $audit = $new ? array() : CLS_Audit::entries( array( 'license_id' => $post->ID, 'limit' => 20 ) ); ?>
+			<?php if ( $audit ) : ?>
+			<tr><th><?php esc_html_e( 'Changes by administrators', 'cielo-license-server' ); ?></th>
+				<td><table class="widefat striped"><tbody><?php CLS_Audit::rows( $audit ); ?></tbody></table>
+				<p class="description"><a href="<?php echo esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-audit&license=' . $post->ID ) ); ?>"><?php esc_html_e( 'Full audit log for this license', 'cielo-license-server' ); ?></a></p></td></tr>
+			<?php endif; ?>
 			<?php if ( ! $new && $license['email'] ) : ?>
 			<tr><th></th><td><label><input type="checkbox" name="cielo_license_send" value="1"> <?php esc_html_e( 'Email the key to the owner when I update', 'cielo-license-server' ); ?></label></td></tr>
 			<?php endif; ?>
@@ -258,6 +264,8 @@ class CLS_Admin {
 			return;
 		}
 		$key = isset( $_POST['cielo_license_key'] ) ? preg_replace( '/[^A-Za-z0-9\-]/', '', sanitize_text_field( wp_unslash( $_POST['cielo_license_key'] ) ) ) : '';
+		$made   = '' === (string) get_post_meta( $post_id, '_license_key', true );
+		$before = CLS_Audit::snapshot( $post_id );
 		if ( '' === (string) get_post_meta( $post_id, '_license_key', true ) ) {
 			// A new license: keep the shown key unless another license has it.
 			$other = cls_find_license( $key );
@@ -313,8 +321,10 @@ class CLS_Admin {
 				cls_remove_domain( $post_id, cls_normalize_domain( $domain ), 'freed_admin' );
 			}
 		}
+		CLS_Audit::edited( $post_id, $before, $made ? 'create' : 'edit' );
 		if ( ! empty( $_POST['cielo_license_send'] ) ) {
 			cls_send_license_email( $post_id );
+			CLS_Audit::log( 'send', $post_id );
 		}
 	}
 
