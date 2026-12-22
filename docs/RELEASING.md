@@ -13,7 +13,7 @@ Versions before 1.4.2 have no updater (`Update URI: false`): install the first r
 
 ## Steps (only on Quentin's go)
 
-1. Branch `release/X.Y.Z`. Run `bin/make-pot.sh` (the translation template; the tag pipeline fails if it is stale). Set the version in `cielo-license-server/cielo_license_server.php` (` * Version:` and `CLS_VERSION`) and `docs/index.html` (`data-version`), and anywhere else the previous release did (`docs/GUIDE.md`).
+1. Branch `release/X.Y.Z`. Set the version in `cielo-license-server/cielo_license_server.php` (` * Version:` and `CLS_VERSION`) and `docs/index.html` (`data-version` and the script's fallback), and anywhere else the previous release did (`docs/GUIDE.md`). **Then** run `bin/make-pot.sh` (the translation template carries the version, and the tag pipeline fails if it is stale); `bin/make-pot.sh --check` should say it is current.
 2. `CHANGELOG.md`: `## X.Y.Z (YYYY-MM-DD)`, a one-line summary, then `### New`, `### Fixes`, `### Upgrading` as needed. Full URLs only: the section is the release text on both sites (`bin/release-notes.sh X.Y.Z` prints it).
 3. Check: `RELEASE_TAG=vX.Y.Z bin/build-zip.sh && unzip -l dist/cielo-license-server.zip`.
 4. MR, merge, then tag the merge commit: `git tag -a vX.Y.Z -m "Cielo License Server X.Y.Z" && git push origin vX.Y.Z`. The builds fail if the tag and the version differ.
