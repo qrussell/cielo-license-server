@@ -1,0 +1,42 @@
+<?php
+/**
+ * Runs when the plugin is deleted (Plugins > Delete). Keeps everything unless
+ * Licenses > Settings > "Remove all license data when the plugin is deleted" is
+ * ticked; then removes licenses, their sites, reports, logs, settings, the
+ * signing key kept in the database and scheduled tasks. WooCommerce orders and
+ * products are left as they are.
+ *
+ * @package Cielo_License_Server
+ */
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
+
+if ( ! get_option( 'cls_remove_data', false ) ) {
+	return;
+}
+
+global $wpdb;
+
+foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge' ) as $cls_hook ) {
+	wp_clear_scheduled_hook( $cls_hook );
+}
+
+// Licenses (posts and their meta), in batches.
+do {
+	$cls_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s LIMIT 200", 'cielo_license' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
+	foreach ( $cls_ids as $cls_id ) {
+		wp_delete_post( (int) $cls_id, true );
+	}
+} while ( $cls_ids );
+
+// The plugin's own tables.
+foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit' ) as $cls_table ) {
+	$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . $cls_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Uninstall; a fixed table name.
+}
+
+// Settings, keys, logs and transients (cls_*), and the consent kept on accounts.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'cls_' ) . '%', $wpdb->esc_like( '_transient_cls_' ) . '%', $wpdb->esc_like( '_transient_timeout_cls_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", 'cls_news_consent' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
+wp_cache_flush();

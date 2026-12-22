@@ -939,6 +939,9 @@ class CLS_Admin {
 						<td><input type="password" id="cls-token" name="github_token" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( get_option( 'cls_github_token', '' ) ? __( 'Saved (leave empty to keep)', 'cielo-license-server' ) : '' ); ?>">
 						<label><input type="checkbox" name="github_token_clear" value="1"> <?php esc_html_e( 'Remove', 'cielo-license-server' ); ?></label>
 						<p class="description"><?php esc_html_e( 'Optional. A read-only token raises GitHub\'s limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets "Fill in from GitHub" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos).', 'cielo-license-server' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'When the plugin is deleted', 'cielo-license-server' ); ?></th>
+						<td><label><input type="checkbox" name="remove_data" value="1" <?php checked( (bool) get_option( 'cls_remove_data', false ) ); ?>> <?php esc_html_e( 'Remove all license data when the plugin is deleted', 'cielo-license-server' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Off by default: deleting the plugin keeps every license, setting and log, so installing it again brings them back. When ticked, deleting the plugin (Plugins > Delete, not Deactivate) removes all licenses, sites, reports, the audit and email logs, these settings and the signing key kept in the database, at once and without asking again. Download the signing key backup and a backup of all licenses (Licenses > Setup) first: client plugins cannot trust a new key.', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
 				<?php submit_button(); ?>
 			</form>
@@ -1544,6 +1547,7 @@ class CLS_Admin {
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		cls_terms_record(); // A changed text becomes a new version; licenses keep the version they accepted.
 		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
+		update_option( 'cls_remove_data', ! empty( $_POST['remove_data'] ), false );
 		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
 		update_option( 'cls_look', CLS_Theme::clean( isset( $_POST['look'] ) ? map_deep( wp_unslash( $_POST['look'] ), 'sanitize_text_field' ) : array() ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep and clean().
 		CLS_Theme::forget();
