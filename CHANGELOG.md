@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4 (unreleased)
+
+### New
+- **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
+- **Issue a new key** (license screen) for a key that leaked or was shared: the license keeps its sites, plan and dates; the old key stops working at once and, for 30 days (`CLS_REPLACED_DAYS`), answers `replaced` without naming the new key. Logged in the audit log. The drop-in client and SDK 1.2.1 tell the admin to enter the new key; older copies show "key not found".
+
 ## 1.4.3 (2026-12-22)
 
 Safer updates and store upkeep: pinned and signed release zips, a two-step signing key change, restore from a backup, versioned license terms and an audit log of admin changes.

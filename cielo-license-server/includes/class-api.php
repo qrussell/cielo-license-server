@@ -156,6 +156,23 @@ class CLS_API {
 		}
 		$id = cls_find_license( $p['key'] );
 		if ( ! $id ) {
+			$replaced = cls_find_replaced_key( $p['key'] );
+			if ( $replaced ) {
+				// A key that was replaced (Issue a new key): say so, without the new key.
+				if ( ! cls_rate_limit( 'api-known-' . $ip, $limits['ip_known'], $limits['window'] ) || ! cls_rate_limit( 'key-' . $replaced['id'], $limits['key'], $limits['window'] ) ) {
+					return array( null, self::rate_limited() );
+				}
+				return array(
+					null,
+					self::answer(
+						array(
+							'status' => 'replaced',
+							'until'  => gmdate( 'Y-m-d', $replaced['until'] ),
+							'error'  => __( 'This license key was replaced by a new one. Enter the new key from your license email or My licenses.', 'cielo-license-server' ),
+						)
+					),
+				);
+			}
 			if ( ! cls_rate_limit( 'api-' . $ip, $limits['ip'], $limits['window'] ) ) {
 				return array( null, self::rate_limited() );
 			}

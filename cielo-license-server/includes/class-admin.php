@@ -18,6 +18,9 @@ class CLS_Admin {
 		add_action( 'save_post_cielo_license', array( __CLASS__, 'save' ), 10, 2 );
 		add_filter( 'manage_cielo_license_posts_columns', array( __CLASS__, 'columns' ) );
 		add_action( 'manage_cielo_license_posts_custom_column', array( __CLASS__, 'column' ), 10, 2 );
+		add_action( 'restrict_manage_posts', array( __CLASS__, 'list_filters' ), 10, 2 );
+		add_action( 'pre_get_posts', array( __CLASS__, 'list_query' ) );
+		add_filter( 'posts_search', array( __CLASS__, 'list_search_sql' ), 10, 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_post_cls_settings', array( __CLASS__, 'save_settings' ) );
 	}
@@ -120,7 +123,37 @@ class CLS_Admin {
 		<table class="form-table" role="presentation">
 			<tr><th><label for="cielo_license_key"><?php esc_html_e( 'License key', 'cielo-license-server' ); ?></label></th>
 				<td><input type="text" id="cielo_license_key" name="cielo_license_key" value="<?php echo esc_attr( $key ); ?>" class="regular-text code" readonly>
-				<p class="description"><?php esc_html_e( 'Made automatically. It never changes, also when the license is renewed or upgraded.', 'cielo-license-server' ); ?></p></td></tr>
+				<p class="description"><?php esc_html_e( 'Made automatically. It stays the same when the license is renewed or upgraded.', 'cielo-license-server' ); ?></p>
+				<?php if ( ! $new ) : ?>
+					<p><label><input type="checkbox" name="cielo_license_new_key" value="1"> <?php esc_html_e( 'Issue a new key when I update (for a key that leaked or was shared)', 'cielo-license-server' ); ?></label></p>
+					<p class="description">
+					<?php
+					/* translators: %d: number of days */
+					echo esc_html( sprintf( __( 'The old key stops working at once. Sites, plan and dates stay with the license. For %d days, sites still using the old key are told to enter the new one, which they are never shown. Tick "Email the key to the owner" below to send the new key.', 'cielo-license-server' ), CLS_REPLACED_DAYS ) );
+					?>
+					</p>
+					<?php
+					$old_keys = cls_old_keys( $post->ID );
+					if ( $old_keys ) :
+						?>
+						<p><strong><?php esc_html_e( 'Replaced keys', 'cielo-license-server' ); ?></strong></p>
+						<ul>
+						<?php foreach ( array_reverse( $old_keys, true ) as $old_key => $until ) : ?>
+							<li><code><?php echo esc_html( $old_key ); ?></code> &ndash;
+							<?php
+							echo esc_html(
+								$until > time()
+									/* translators: %s: date */
+									? sprintf( __( 'told to use the new key until %s', 'cielo-license-server' ), wp_date( get_option( 'date_format' ), $until ) )
+									: __( 'unknown to the License API now', 'cielo-license-server' )
+							);
+							?>
+							</li>
+						<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				<?php endif; ?>
+				</td></tr>
 			<tr><th><label for="cielo_license_email"><?php esc_html_e( 'Owner email', 'cielo-license-server' ); ?></label></th>
 				<td><input type="email" id="cielo_license_email" name="cielo_license_email" value="<?php echo esc_attr( $license['email'] ); ?>" class="regular-text">
 				<p class="description"><?php esc_html_e( 'Sites activate with this email and the key. The account with this email sees the license under My licenses.', 'cielo-license-server' ); ?>
@@ -322,6 +355,12 @@ class CLS_Admin {
 			}
 		}
 		CLS_Audit::edited( $post_id, $before, $made ? 'create' : 'edit' );
+		if ( ! $made && ! empty( $_POST['cielo_license_new_key'] ) ) {
+			$old_key = (string) get_post_meta( $post_id, '_license_key', true );
+			if ( '' !== cls_replace_key( $post_id ) ) {
+				CLS_Audit::log( 'new_key', $post_id, array( 'old_key' => $old_key ) );
+			}
+		}
 		if ( ! empty( $_POST['cielo_license_send'] ) ) {
 			cls_send_license_email( $post_id );
 			CLS_Audit::log( 'send', $post_id );
@@ -393,6 +432,209 @@ class CLS_Admin {
 		} elseif ( 'cls_domains' === $column ) {
 			echo esc_html( $license['domains'] ? implode( ', ', $license['domains'] ) : '—' );
 		}
+	}
+
+	/** Filters above the license list: plugin, status and kind. */
+	public static function list_filters( $post_type, $which = 'top' ) {
+		if ( 'cielo_license' !== $post_type || 'top' !== $which ) {
+			return;
+		}
+		$plugins = array( '' => __( 'All plugins', 'cielo-license-server' ) );
+		foreach ( cls_products() as $slug => $product ) {
+			$plugins[ $slug ] = $product['name'];
+		}
+		$plugins['all-access'] = __( 'All plugins (all-access)', 'cielo-license-server' );
+		$selects               = array(
+			'cls_plugin' => array( __( 'Plugin', 'cielo-license-server' ), $plugins ),
+			'cls_state'  => array(
+				__( 'Status', 'cielo-license-server' ),
+				array(
+					''        => __( 'Any status', 'cielo-license-server' ),
+					'active'  => __( 'Active', 'cielo-license-server' ),
+					'ended'   => __( 'Ended', 'cielo-license-server' ),
+					'revoked' => __( 'Revoked', 'cielo-license-server' ),
+				),
+			),
+			'cls_kind'   => array(
+				__( 'Kind', 'cielo-license-server' ),
+				array(
+					''       => __( 'Any kind', 'cielo-license-server' ),
+					'free'   => __( 'Free', 'cielo-license-server' ),
+					'paid'   => __( 'Paid', 'cielo-license-server' ),
+					'manual' => __( 'Made by hand', 'cielo-license-server' ),
+				),
+			),
+		);
+		foreach ( $selects as $name => $select ) {
+			$current = isset( $_GET[ $name ] ) ? sanitize_key( wp_unslash( $_GET[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A list filter.
+			echo '<label class="screen-reader-text" for="' . esc_attr( $name ) . '">' . esc_html( $select[0] ) . '</label><select name="' . esc_attr( $name ) . '" id="' . esc_attr( $name ) . '">';
+			foreach ( $select[1] as $value => $label ) {
+				echo '<option value="' . esc_attr( $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
+			}
+			echo '</select>';
+		}
+	}
+
+	/**
+	 * The license list's search and filters. Search finds a license by its key
+	 * (also a replaced one), owner email, one of its sites or its title.
+	 *
+	 * @param WP_Query $query The query.
+	 */
+	public static function list_query( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || 'cielo_license' !== $query->get( 'post_type' ) || ! function_exists( 'get_current_screen' ) ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen || 'edit-cielo_license' !== $screen->id ) {
+			return;
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
+		$meta   = array();
+		$plugin = isset( $_GET['cls_plugin'] ) ? sanitize_key( wp_unslash( $_GET['cls_plugin'] ) ) : '';
+		if ( '' !== $plugin ) {
+			$meta[] = array(
+				'key'   => '_license_plugin',
+				'value' => $plugin,
+			);
+		}
+		$kind = isset( $_GET['cls_kind'] ) ? sanitize_key( wp_unslash( $_GET['cls_kind'] ) ) : '';
+		if ( 'manual' === $kind ) {
+			$meta[] = array(
+				'relation' => 'OR',
+				array(
+					'key'   => '_license_kind',
+					'value' => 'manual',
+				),
+				array(
+					'key'     => '_license_kind',
+					'compare' => 'NOT EXISTS',
+				),
+			);
+		} elseif ( in_array( $kind, array( 'free', 'paid' ), true ) ) {
+			$meta[] = array(
+				'key'   => '_license_kind',
+				'value' => $kind,
+			);
+		}
+		$state = isset( $_GET['cls_state'] ) ? sanitize_key( wp_unslash( $_GET['cls_state'] ) ) : '';
+		$today = gmdate( 'Y-m-d' );
+		if ( 'revoked' === $state ) {
+			$meta[] = array(
+				'key'   => '_license_status',
+				'value' => 'revoked',
+			);
+		} elseif ( 'ended' === $state ) {
+			$meta[] = array(
+				'relation' => 'OR',
+				array(
+					'key'   => '_license_status',
+					'value' => 'expired',
+				),
+				array(
+					'relation' => 'AND',
+					array(
+						'key'     => '_license_status',
+						'value'   => 'revoked',
+						'compare' => '!=',
+					),
+					array(
+						'key'     => '_license_expires',
+						'value'   => $today,
+						'compare' => '<',
+					),
+					array(
+						'key'     => '_license_expires',
+						'value'   => '',
+						'compare' => '!=',
+					),
+				),
+			);
+		} elseif ( 'active' === $state ) {
+			$meta[] = array(
+				'relation' => 'AND',
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_license_status',
+						'value'   => 'active',
+					),
+					array(
+						'key'     => '_license_status',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_license_expires',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_license_expires',
+						'value'   => '',
+					),
+					array(
+						'key'     => '_license_expires',
+						'value'   => $today,
+						'compare' => '>=',
+					),
+				),
+			);
+		}
+		$search = trim( (string) $query->get( 's' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $search ) {
+			$term   = strtolower( $search );
+			$by     = function ( $key ) use ( $search, $term ) {
+				return get_posts(
+					array(
+						'post_type'        => 'cielo_license',
+						'post_status'      => 'any',
+						'posts_per_page'   => 500,
+						'fields'           => 'ids',
+						'no_found_rows'    => true,
+						'suppress_filters' => true,
+						'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- An admin search.
+							array(
+								'key'     => $key,
+								'value'   => '_license_email' === $key || '_license_domains' === $key ? $term : $search,
+								'compare' => 'LIKE',
+							),
+						),
+					)
+				);
+			};
+			$ids = array();
+			foreach ( array( '_license_key', '_license_old_keys', '_license_email', '_license_domains', '_license_staging' ) as $key ) {
+				$ids = array_merge( $ids, $by( $key ) );
+			}
+			$ids = array_merge(
+				$ids,
+				get_posts(
+					array(
+						'post_type'        => 'cielo_license',
+						'post_status'      => 'any',
+						'posts_per_page'   => 500,
+						'fields'           => 'ids',
+						'no_found_rows'    => true,
+						'suppress_filters' => true,
+						's'                => $search,
+					)
+				)
+			);
+			// The matches are found above; the search term stays for the search box.
+			$query->set( 'post__in', $ids ? array_values( array_unique( array_map( 'intval', $ids ) ) ) : array( 0 ) );
+			$query->set( 'cls_search', 1 );
+		}
+		if ( $meta ) {
+			$query->set( 'meta_query', array_merge( array( 'relation' => 'AND' ), $meta ) );
+		}
+	}
+
+	/** The license list's search is done by list_query(): no title search on top. */
+	public static function list_search_sql( $sql, $query ) {
+		return $query->get( 'cls_search' ) ? '' : $sql;
 	}
 
 	/* ---------- Licenses > Settings ---------- */

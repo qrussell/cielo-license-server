@@ -1294,6 +1294,8 @@ class Cielo_License_Client {
 				return __( 'This license has ended. The plugin keeps working; updates need a renewed license.', 'cielo-license-client' );
 			case 'revoked':
 				return __( 'This license has been turned off. Please contact the store.', 'cielo-license-client' );
+			case 'replaced':
+				return __( 'The store replaced this license key with a new one. Enter the new key from your license email, or from your licenses on the store.', 'cielo-license-client' );
 			case 'email_mismatch':
 				return __( 'This key belongs to a different email address. Use the email the key was sent to.', 'cielo-license-client' );
 			case 'invalid':

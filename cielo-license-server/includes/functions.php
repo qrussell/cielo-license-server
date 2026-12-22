@@ -11,6 +11,7 @@
  *   _license_max_domains  int; missing = no limit (licenses made before 1.1.0)
  *   _license_email        owner's email
  *   _license_kind         free | paid | manual
+ *   _license_old_keys     replaced keys: old key => time its "replaced" answers end
  *   post_author           owner's user id (0 when unknown)
  *
  * @package Cielo_License_Server
@@ -628,6 +629,91 @@ function cls_find_license( $key ) {
 		}
 	}
 	return 0;
+}
+
+/** Days a replaced key still answers "replaced" (instead of "not found") after a new key is issued. */
+const CLS_REPLACED_DAYS = 30;
+
+/**
+ * Gives a license a new key, for example when the old one leaked. The license
+ * itself (sites, plan, dates, history) stays as it is. The old key stops working
+ * at once; for CLS_REPLACED_DAYS the License API answers it with "replaced", so
+ * the plugin can tell its admin to enter the new key, which it never names.
+ *
+ * Old keys are kept in _license_old_keys (old key => Unix time its notice ends).
+ *
+ * @param int $id License post id.
+ * @return string The new key, or '' when the license has no key.
+ */
+function cls_replace_key( $id ) {
+	$old = (string) get_post_meta( $id, '_license_key', true );
+	if ( '' === $old ) {
+		return '';
+	}
+	$new = cls_new_key();
+	update_post_meta( $id, '_license_key', $new );
+	$keys         = cls_old_keys( $id );
+	$keys[ $old ] = time() + CLS_REPLACED_DAYS * DAY_IN_SECONDS;
+	update_post_meta( $id, '_license_old_keys', $keys );
+	/**
+	 * A license got a new key.
+	 *
+	 * @param int    $id  License post id.
+	 * @param string $old The key it replaced.
+	 */
+	do_action( 'cls_key_replaced', $id, $old );
+	return $new;
+}
+
+/**
+ * A license's replaced keys: old key => Unix time its "replaced" answers end.
+ *
+ * @param int $id License post id.
+ * @return array<string, int>
+ */
+function cls_old_keys( $id ) {
+	$keys = get_post_meta( $id, '_license_old_keys', true );
+	return is_array( $keys ) ? array_map( 'intval', $keys ) : array();
+}
+
+/**
+ * The license an old key was replaced on, while its notice lasts.
+ *
+ * @param string $key A key that cls_find_license() did not find.
+ * @return array|null { id, until } or null.
+ */
+function cls_find_replaced_key( $key ) {
+	$key = (string) $key;
+	if ( '' === $key || strlen( $key ) > 64 || ! preg_match( '/^[A-Za-z0-9\-]+$/', $key ) ) {
+		return null;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'        => 'cielo_license',
+			'post_status'      => 'any',
+			'posts_per_page'   => 5,
+			'fields'           => 'ids',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
+			'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Only for keys that were not found.
+				array(
+					'key'     => '_license_old_keys',
+					'value'   => '"' . $key . '"',
+					'compare' => 'LIKE',
+				),
+			),
+		)
+	);
+	foreach ( $ids as $id ) {
+		$keys = cls_old_keys( $id );
+		if ( isset( $keys[ $key ] ) && $keys[ $key ] > time() ) {
+			return array(
+				'id'    => (int) $id,
+				'until' => $keys[ $key ],
+			);
+		}
+	}
+	return null;
 }
 
 /** A license as an array. */
