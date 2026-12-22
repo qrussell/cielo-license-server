@@ -521,6 +521,7 @@ Three ways to work with licenses from outside the admin screens (1.4.4). Each ch
 ## 9. Test before you ship
 
 - **Local, test and staging sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the addresses in Settings > **Test and staging sites** activate, verify and update like any site but never use up a license's site. That list starts with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`; change it as you like (`*.host.com`, `name.*` or an exact address, one per line). Since 1.4.5 a public IP address counts like any site; public addresses already active before then stay free. The `cls_is_dev_domain` filter has the last word.
+- **Multisite networks:** on a product's card, *Multisite networks* decides what a network-activated plugin uses up: by default the whole network shares one site (subdomains of the main site always, subsites with their own domain up to 10), or *Count each subsite*. Plugins need SDK 1.2.2 or later for this; with older copies each subsite counts.
 - Give yourself a license by hand (section 5) and activate it on a local site.
 - Publish a normal (not pre-release) release on a test repo, point a test product at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
 - Remove the license and check the update still shows, with your "add your license" note and no download.

@@ -229,6 +229,28 @@ class Cielo_License_Client {
 	}
 
 	/**
+	 * The main site of this multisite network when the plugin is network-activated
+	 * (the store may count the whole network as one site), or ''.
+	 */
+	public function network() {
+		if ( ! is_multisite() || '' === $this->basename ) {
+			return '';
+		}
+		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( ! is_plugin_active_for_network( $this->basename ) ) {
+			return '';
+		}
+		$main = wp_parse_url( network_home_url() );
+		$host = strtolower( isset( $main['host'] ) ? $main['host'] : '' );
+		if ( 0 === strpos( $host, 'www.' ) ) {
+			$host = substr( $host, 4 );
+		}
+		return $host . ( ! empty( $main['port'] ) ? ':' . (int) $main['port'] : '' );
+	}
+
+	/**
 	 * Whether this site's license includes something: "updates", "templates" or
 	 * "addons" (the store's plan decides). From the last signed answer, no request.
 	 * Unlock licensed templates or add-ons only when this is true.
@@ -283,6 +305,7 @@ class Cielo_License_Client {
 								'plugin'      => $this->args['product'],
 								'version'     => $this->version(),
 							),
+							'' !== $this->network() ? array( 'network' => $this->network() ) : array(),
 							'update' === $action ? array( 'report' => $this->report() ) : array()
 						)
 					),

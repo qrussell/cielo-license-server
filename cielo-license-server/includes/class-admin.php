@@ -1029,6 +1029,7 @@ class CLS_Admin {
 		$betas        = cls_betas_choices();
 		$features     = cls_features_choices();
 		$signed       = cls_signed_choices();
+		$multisite    = cls_multisite_choices();
 		return array(
 			'basics'     => array(
 				__( 'Basics', 'cielo-license-server' ),
@@ -1060,7 +1061,11 @@ class CLS_Admin {
 					/* translators: %s: currency code */
 					'price'          => array( sprintf( __( 'Price (%s)', 'cielo-license-server' ), CLS_Prices::currency() ), 'text', __( 'What a paid license costs, such as 49 or 9.99. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead.', 'cielo-license-server' ), '' ),
 					'paid_expires'   => array( __( 'Paid updates end', 'cielo-license-server' ), 'text', __( 'How long a paid license gets updates, counted from the order: a date, a length of time (+1 year), or empty for lifetime.', 'cielo-license-server' ), '+1 year' ),
-					'max_domains'    => array( __( 'Sites', 'cielo-license-server' ), 'number', __( 'Sites a new license can be active on at a time. 0 = no limit. Local and test sites (localhost, .local, .test) never count.', 'cielo-license-server' ), '1' ),
+					'max_domains'    => array( __( 'Sites', 'cielo-license-server' ), 'number', __( 'Sites a new license can be active on at a time. 0 = no limit. Local, test and staging sites never count.', 'cielo-license-server' ), '1' ),
+					'multisite'      => array( __( 'Multisite networks', 'cielo-license-server' ), 'select', __( 'When the plugin is network-activated on a WordPress multisite (needs SDK 1.2.2 or later in the plugin).', 'cielo-license-server' ), array(
+						'network' => array( $multisite['network'], __( 'the default. Every subsite of the network shares one site of the license, counted as the main site.', 'cielo-license-server' ) ),
+						'site'    => array( $multisite['site'], __( 'each subsite with its own address uses up a site.', 'cielo-license-server' ) ),
+					) ),
 				),
 			),
 			'updates'    => array(
@@ -1528,6 +1533,7 @@ class CLS_Admin {
 				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
 				'signed'         => cls_clean_signed( isset( $row['signed'] ) ? sanitize_key( $row['signed'] ) : '' ),
+				'multisite'      => cls_clean_multisite( isset( $row['multisite'] ) ? sanitize_key( $row['multisite'] ) : '' ),
 			);
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.

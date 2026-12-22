@@ -81,6 +81,7 @@ test:
     - python3 tests/extras_test.py
     - python3 tests/allow_test.py
     - python3 tests/staging_test.py
+    - python3 tests/multisite_test.py
     - python3 tests/security_test.py
     - python3 tests/restore_test.py
     - python3 tests/terms_test.py

@@ -139,6 +139,8 @@ class CLS_API {
 			'version' => isset( $p['version'] ) ? sanitize_text_field( (string) $p['version'] ) : '',
 			// activate only: "move" frees the license's other sites first; "staging" marks a test copy.
 			'mode'    => isset( $p['mode'] ) && in_array( $p['mode'], array( 'move', 'staging' ), true ) ? $p['mode'] : '',
+			// The main site of the multisite network the plugin is network-activated on (SDK 1.2.2).
+			'network' => isset( $p['network'] ) ? cls_normalize_domain( (string) $p['network'] ) : '',
 			// update only: the site's system report (SDK 1.1.2 and later), kept per site.
 			'report'  => isset( $p['report'] ) ? cls_clean_report( $p['report'] ) : null,
 		);
@@ -236,15 +238,28 @@ class CLS_API {
 		return $out;
 	}
 
-	/** Adds a domain if the license has room. Returns null or a domain_limit answer. */
-	private static function add_domain( $license, $domain ) {
+	/**
+	 * Adds a domain if the license has room. Returns null or a domain_limit answer.
+	 *
+	 * @param string $network The network's main site when the plugin is network-activated, or ''.
+	 */
+	private static function add_domain( $license, $domain, $network = '' ) {
 		if ( in_array( $domain, $license['domains'], true ) ) {
 			cls_mark_seen( $license['id'], $domain );
 			return null;
 		}
-		// Local and test sites (localhost, .local, .test, IPs) never use up the limit.
-		$counted = cls_counted_domains( $license['domains'] );
-		if ( ! cls_is_dev_domain( $domain ) && $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
+		// Subsites of a network count once when the product says so (the default).
+		$product  = cls_product( $license['plugin'] );
+		$networks = cls_license_networks( $license['id'] );
+		if ( '' !== $network && $network !== $domain && ( ! $product || 'network' === $product['multisite'] ) && cls_network_has_room( $networks, $domain, $network ) ) {
+			$networks[ $domain ] = $network;
+		} else {
+			$network = '';
+		}
+		// Local and test sites (localhost, .local, .test, private IPs) never use up the limit.
+		$counted = cls_counted_domains( $license['domains'], $networks );
+		$key     = '' !== $network ? $network : $domain;
+		if ( ! cls_is_dev_domain( $domain ) && ! in_array( $key, $counted, true ) && $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
 			return self::answer(
 				array(
 					'status' => 'domain_limit',
@@ -255,6 +270,9 @@ class CLS_API {
 		}
 		$license['domains'][] = $domain;
 		update_post_meta( $license['id'], '_license_domains', $license['domains'] );
+		if ( '' !== $network ) {
+			update_post_meta( $license['id'], '_license_networks', $networks );
+		}
 		cls_log( $license['id'], 'activated', $domain );
 		cls_mark_seen( $license['id'], $domain );
 		/**
@@ -290,7 +308,7 @@ class CLS_API {
 			if ( ! cls_rate_limit( 'move-' . $license['id'], 5, DAY_IN_SECONDS ) ) {
 				return self::answer( array( 'status' => 'rate_limited', 'error' => __( 'This license has moved too often today. Try again tomorrow, or free a site under My licenses.', 'cielo-license-server' ) ), 429 );
 			}
-			$counted = cls_counted_domains( $license['domains'] );
+			$counted = cls_counted_domains( $license['domains'], cls_license_networks( $license['id'] ) );
 			if ( $license['max_domains'] > 0 && count( $counted ) >= $license['max_domains'] ) {
 				foreach ( $counted as $old ) {
 					cls_remove_domain( $license['id'], $old, 'moved' );
@@ -298,7 +316,7 @@ class CLS_API {
 				$license = cls_license( $license['id'] );
 			}
 		}
-		$limit = self::add_domain( $license, $p['domain'] );
+		$limit = self::add_domain( $license, $p['domain'], $p['network'] );
 		return $limit ? $limit : self::answer( self::valid( $license, $p['plugin'] ) );
 	}
 
@@ -345,7 +363,7 @@ class CLS_API {
 		if ( $legacy ) {
 			// 1.0.x clients (key + domain only) activate by verifying.
 			if ( '' !== $p['domain'] ) {
-				$limit = self::add_domain( $license, $p['domain'] );
+				$limit = self::add_domain( $license, $p['domain'], $p['network'] );
 				if ( $limit ) {
 					return $limit;
 				}
@@ -885,6 +903,11 @@ function cls_remove_domain( $license_id, $domain, $how = 'deactivated' ) {
 	}
 	$domains = array_values( array_diff( $license['domains'], array( $domain ) ) );
 	update_post_meta( $license_id, '_license_domains', $domains );
+	$networks = cls_license_networks( $license_id );
+	if ( isset( $networks[ $domain ] ) ) {
+		unset( $networks[ $domain ] );
+		update_post_meta( $license_id, '_license_networks', $networks );
+	}
 	$seen = cls_license_seen( $license_id );
 	if ( isset( $seen[ $domain ] ) ) {
 		unset( $seen[ $domain ] );
