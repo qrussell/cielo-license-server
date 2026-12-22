@@ -201,6 +201,7 @@ A site using a license still gets that license's answers.
 | Free core, premium features later | *Features without a license: Work fully* now; switch to *Need a license* when you start selling, with a plan sold through WooCommerce |
 | 14 days free, then paid | *License type: Free trial, then a license*, 14 days, with a plan sold through WooCommerce |
 | Start selling next year without changing anything for today's users | *License type: Free plugin, paid features*, applies to *New installs only* from `2030-01-01` |
+| Do that safely | First on copies: [Rehearse selling a free plugin](#rehearse-selling-a-free-plugin) |
 | Agency licence for 5 sites | A plan with Sites 5 and its own WooCommerce product, or give it by hand with *Sites at a time* 5 |
 
 ### Plans: several license types per plugin
@@ -714,6 +715,53 @@ Three ways to work with licenses from outside the admin screens (1.4.4). Each ch
 - Publish a normal (not pre-release) release on a test repo, point a test product at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
 - Remove the license and check the update still shows, with your "add your license" note and no download.
 - The server's own tests: `tests/setup-site.sh`, then `python3 tests/api_test.py`, `python3 tests/woo_test.py` and `tests/client_test.sh` (see the README).
+
+### Rehearse selling a free plugin
+
+Before a plugin that has been free starts to cost money, play the change on copies. Do it a few weeks ahead, so there is time for a plugin release if one turns out to be needed.
+
+**1. Make a quiet copy of the store.** Copy the store's site (files and database) to an address nobody uses, such as `store-copy.example.com`. A copy has your customers and your settings, so before anyone opens it, add to its `wp-config.php`:
+
+```php
+define( 'DISABLE_WP_CRON', true );          // No reminders, webhooks or renewals from the copy.
+define( 'WP_ENVIRONMENT_TYPE', 'staging' );
+```
+
+Then stop its email (a plugin that turns `wp_mail` off or catches it), set WooCommerce's payment methods to test mode, turn off Licenses > Settings > Webhooks there, and set *License API address* to the copy's. Keep search engines and visitors out with a password on the web server, but let `/wp-json/cielo-licenses/` through for your test sites. Don't use a backup server (section 8) for this: its copies would undo your changes.
+
+**2. Make three test sites** with the released version of the plugin, exactly as customers have it. They must not be on local addresses: those never count as customers' sites. On each, point the plugin at the copy with a small mu-plugin. The copy has the store's signing key, so its answers are accepted:
+
+```php
+add_filter( 'acme-widgets_license_servers', function () {   // <slug>_license_servers
+	return array( 'https://store-copy.example.com/wp-json/cielo-licenses/v1/' );
+} );
+```
+
+| Site | Prepare it | It stands for |
+| --- | --- | --- |
+| A | **Check now** before the change, no license | someone who uses the free plugin today |
+| B | a free license, activated before the change | someone who took a free license |
+| C | nothing yet: first check after the change | someone who installs it once it costs money |
+
+**3. Make the change on the copy.** On the product's card: *Features without a license: Need a license*, *A change to this group applies to: New installs only*, and leave the date empty, so it starts now. (For the real change, enter the day.) End the free licenses with *Free until*. Give the paid plan its price and publish its WooCommerce product.
+
+**4. Look at the License box** on each site after **Check now**, and use the premium features:
+
+- [ ] A: every feature still works, updates still come, and the box has no warning.
+- [ ] B: the license is valid until the day it always had, and every feature works.
+- [ ] C: the plugin itself works. Premium features are off, and each says so where it would be. The box shows the plans with the right prices, and Buy opens the copy's checkout.
+- [ ] C: buy with a test payment. The key arrives, activates, and the features turn on.
+- [ ] C: refund that order. The features turn off at the next check, and what was made with them can still be opened.
+- [ ] B: let its license end (*Updates through* yesterday). It keeps every feature, because it was here before the change. If you want ended free licenses to need a paid one, use *Every site* instead, and rehearse that.
+- [ ] A site with an older version of the plugin: Licenses > Installations shows which SDK each version ships. Older ones than 1.2.5 don't know trials, free features or *After a license or trial ends*, and follow *Features without a license*.
+- [ ] My licenses shows the plans, a plan change and a renewal with the right amounts.
+- [ ] The product's card lists who has which terms.
+
+**5. Undo it once.** Tick the box that gives every site the same terms, with *Work fully*, and check that site C has everything again. Now you know the way back works.
+
+**6. Delete the copy.** It has customer data and the signing key.
+
+Then set the same on the real store with the day it starts: it reaches every site by itself, and nothing happens before that day. Take a licenses backup that morning.
 
 ## 10. Troubleshooting
 

@@ -74,3 +74,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 - In CI where api.wordpress.org is reachable, WordPress's own update check runs during admin page loads and makes the keyless call: assert "only keyless calls", not "no calls".
 - If api.wordpress.org is unreachable, WordPress never calls the update filter (`checked` is empty); call the client's check directly or fill `checked` from the plugin header.
 - Test domains (`localhost`, `*.test`, …) never use a site slot; use a real-looking domain when testing `domain_limit`.
+
+## Before a free plugin starts to cost money
+
+Rehearse it on a quiet copy of the store (no cron, no email, test payments) with three sites that run the released plugin: one that used it before the change, one with a free license, and one that installs it afterwards. Point them at the copy with the filter `<slug>_license_servers`. With *New installs only*, the first two keep every feature; the third has premium features off until it has a paid license, on after buying, off again after a refund. Then undo the change once to see that the way back works. Steps and checklist: the guide, section 9, "Rehearse selling a free plugin".

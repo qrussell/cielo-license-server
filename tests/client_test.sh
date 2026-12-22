@@ -401,6 +401,51 @@ switch ( getenv( 'STEP' ) ) {
 		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
 		$no_cache();
 		break;
+	case 'rehearsal':
+		// The guide's "Rehearse selling a free plugin", played by three sites: here before, here before with a license, and new.
+		$saved_products = get_option( 'cls_products' );
+		$options = array( '', '_offers', '_terms', '_moves', '_reach' );
+		$home    = function () { return $GLOBALS['cls_site']; };
+		add_filter( 'home_url', $home, 20 );
+		$sites   = array();
+		$as      = function ( $site ) use ( &$sites, $options, $no_cache ) { // This plugin's options become that site's.
+			if ( isset( $GLOBALS['cls_site'] ) ) { foreach ( $options as $o ) { $sites[ $GLOBALS['cls_site'] ][ $o ] = get_option( 'notebook_license' . $o ); } }
+			$GLOBALS['cls_site'] = 'https://' . $site;
+			foreach ( $options as $o ) { $v = isset( $sites[ $GLOBALS['cls_site'] ][ $o ] ) ? $sites[ $GLOBALS['cls_site'] ][ $o ] : false; false === $v ? delete_option( 'notebook_license' . $o ) : update_option( 'notebook_license' . $o, $v, false ); }
+			$no_cache();
+		};
+		$box     = function () use ( $c ) { ob_start(); $c->render_box(); return ob_get_clean(); };
+		wp_set_current_user( 1 );
+		$before  = array(); foreach ( $options as $o ) { $before[ $o ] = get_option( 'notebook_license' . $o ); }
+		$set_product( array( 'features' => 'full', 'unlicensed' => 'update' ) );
+		$as( 'a.example.net' ); $c->check( true );
+		$as( 'b.example.net' );
+		$free = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'b@example.com', 'kind' => 'free', 'max_domains' => 1, 'expires' => gmdate( 'Y-m-d', time() + 90 * DAY_IN_SECONDS ) ) );
+		$c->activate( 'b@example.com', cls_license( $free )['key'] );
+		sleep( 2 );
+		CLS_Product_Terms::plan( 'notebook', 'new' ); $set_product( array( 'features' => 'licensed', 'unlicensed' => 'nothing' ) );
+		sleep( 1 );
+		$as( 'a.example.net' ); $c->check( true );
+		ok( 'rehearsal: a site from before keeps every feature and its updates', $c->features_unlocked() && ! $c->is_active() && 'update' === $c->offers()['unlicensed'], array( $c->state(), $c->offers() ) );
+		$as( 'b.example.net' ); $c->check( true );
+		ok( 'rehearsal: a free license from before still counts', $c->is_active() && $c->features_unlocked() );
+		update_post_meta( $free, '_license_expires', gmdate( 'Y-m-d', time() - 2 * DAY_IN_SECONDS ) ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: and when it has ended, that site keeps its features', ! $c->is_active() && $c->features_unlocked(), array( $c->state(), get_option( 'notebook_license_terms' ) ) );
+		$as( 'c.example.net' ); $c->check( true );
+		ok( 'rehearsal: a new site has premium features off, and is not stopped', ! $c->features_unlocked() && ! $c->stopped() && 'nothing' === $c->offers()['unlicensed'], array( $c->state(), $c->offers() ) );
+		$paid = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'c@example.com', 'kind' => 'paid', 'max_domains' => 1 ) );
+		$c->activate( 'c@example.com', cls_license( $paid )['key'] );
+		ok( 'rehearsal: with a paid license they are on', $c->is_active() && $c->features_unlocked() );
+		update_post_meta( $paid, '_license_status', 'revoked' ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: refunded, they are off again', ! $c->features_unlocked(), $c->state() );
+		$set_product( array( 'features' => 'full', 'unlicensed' => 'update' ) ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: undone for every site, the new one has everything', $c->features_unlocked(), get_option( 'notebook_license_terms' ) );
+		$as( 'a.example.net' );
+		remove_filter( 'home_url', $home, 20 );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $before as $o => $value ) { false === $value ? delete_option( 'notebook_license' . $o ) : update_option( 'notebook_license' . $o, $value, false ); }
+		$no_cache();
+		break;
 	case 'library':
 		// The store's library: the signed list, installing, updates, and after the license.
 		$saved_products = get_option( 'cls_products' );
@@ -665,6 +710,7 @@ OUT=$( {
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode
   run DOM=terms.example.net STEP=terms
+  run DOM=rehearsal.example.net STEP=rehearsal
   run DOM=library.example.net STEP=library
   run DOM=report.example.net STEP=report
   run DOM=shop.example.net STEP=grace
