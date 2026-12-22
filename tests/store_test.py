@@ -89,6 +89,29 @@ php("while (CLS_Store::migrate()) {} wp_clear_scheduled_hook('cls_store_migrate'
 
 check('the posts are still the source: reading a license is unchanged', php("$l = cls_license(%d); echo $l['status'] . ',' . implode('|', $l['domains']);" % lid) == 'revoked,one-store.com')
 
+# Once every license is copied, the tables are the source.
+check('with the copy done, licenses are read from the tables', php("echo CLS_Store::live() ? 'y' : 'n';") == 'y')
+php("global $wpdb; $wpdb->update(CLS_Store::table(), array('expires' => '2031-01-01'), array('id' => %d));" % ids[4])
+check('cls_license() reads the row (a change made only in the table shows)', php("echo cls_license(%d)['expires'];" % ids[4]) == '2031-01-01')
+php("update_post_meta(%d, '_license_expires', '2032-02-02'); echo cls_license(%d)['expires'];" % (ids[4], ids[4]))
+check('a change to the post is in the row before the next read in the same request', php("update_post_meta(%d, '_license_expires', '2033-03-03'); echo cls_license(%d)['expires'];" % (ids[4], ids[4])) == '2033-03-03')
+k4 = php("echo get_post_meta(%d, '_license_key', true);" % ids[4])
+check('a key is found through the table, exactly', php("echo cls_find_license('%s') . ',' . cls_find_license(strtolower('%s'));" % (k4, k4)) == '%d,0' % ids[4])
+php("update_post_meta(%d, '_license_max_domains', 1);" % ids[4])
+def act(domain):
+    return requests.post(SITE + '/wp-json/cielo-licenses/v1/activate', json={'license_key': k4, 'email': 'store4@example.com', 'domain': domain, 'plugin': 'storey'}).json().get('status')
+check('activating adds one row; the same site again keeps one row', act('race-a.com') == 'valid' and act('race-a.com') == 'valid' and [x['site'] for x in acts(ids[4])] == ['race-a.com'])
+check('a second site over the limit is refused and leaves no row', act('race-b.com') == 'domain_limit' and [x['site'] for x in acts(ids[4])] == ['race-a.com'])
+check('the post keeps a copy of the sites (the backup)', php("echo implode('|', get_post_meta(%d, '_license_domains', true));" % ids[4]) == 'race-a.com')
+php("cls_remove_domain(%d, 'race-a.com');" % ids[4])
+check('deactivating removes the row and the post copy', acts(ids[4]) == [] and php("echo count(get_post_meta(%d, '_license_domains', true));" % ids[4]) == '0')
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(max_workers=4) as pool:
+    got = list(pool.map(act, ['race-%d.com' % i for i in range(8)]))
+rows = acts(ids[4])
+check('eight sites racing for one free site: at most one gets it', got.count('valid') <= 1 and len(rows) <= 1 and len(rows) == got.count('valid'), (got, rows))
+check('verify still finds nothing to fix', php("echo wp_json_encode(CLS_Store::verify());") == '[]')
+
 php("foreach (array(%s) as $i) { wp_delete_post($i, true); }" % ','.join(str(i) for i in ids))
 check('test licenses removed with their rows', php("global $wpdb; echo $wpdb->get_var(\"SELECT COUNT(*) FROM \" . CLS_Store::table() . \" WHERE plugin = 'storey'\");") == '0')
 passed = sum(1 for _, ok in results if ok)

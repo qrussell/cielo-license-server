@@ -102,6 +102,15 @@ class CLS_Claims {
 		if ( cls_is_dev_domain( $domain ) ) {
 			return false;
 		}
+		if ( CLS_Store::live() ) {
+			foreach ( CLS_Store::ids_on_site( $domain ) as $id ) {
+				$license = cls_license( $id );
+				if ( $slug === $license['plugin'] && 'free' === $license['kind'] && $license['email'] !== $email && 'publish' === get_post_status( $id ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
 		$ids = get_posts(
 			array(
 				'post_type'      => 'cielo_license',

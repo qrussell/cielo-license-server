@@ -268,10 +268,41 @@ class CLS_API {
 				)
 			);
 		}
-		$license['domains'][] = $domain;
-		update_post_meta( $license['id'], '_license_domains', $license['domains'] );
-		if ( '' !== $network ) {
-			update_post_meta( $license['id'], '_license_networks', $networks );
+		if ( CLS_Store::live() ) {
+			// One row insert, checked again against every row then present: two
+			// requests can't both take the last free site.
+			$max  = $license['max_domains'];
+			$done = CLS_Store::add_site(
+				$license['id'],
+				$domain,
+				$network,
+				function ( $sites, $networks ) use ( $domain, $max ) {
+					if ( cls_is_dev_domain( $domain ) || $max <= 0 ) {
+						return true;
+					}
+					$counted = cls_counted_domains( $sites, $networks );
+					return count( $counted ) <= $max;
+				}
+			);
+			if ( 'exists' === $done ) {
+				cls_mark_seen( $license['id'], $domain );
+				return null;
+			}
+			if ( 'full' === $done ) {
+				return self::answer(
+					array(
+						'status' => 'domain_limit',
+						'domain' => implode( ', ', array_diff( $counted, array( $key ) ) ),
+						'error'  => __( 'This license is active on another site. Deactivate it there first, or free it under My licenses.', 'cielo-license-server' ),
+					)
+				);
+			}
+		} else {
+			$license['domains'][] = $domain;
+			update_post_meta( $license['id'], '_license_domains', $license['domains'] );
+			if ( '' !== $network ) {
+				update_post_meta( $license['id'], '_license_networks', $networks );
+			}
 		}
 		cls_log( $license['id'], 'activated', $domain );
 		cls_mark_seen( $license['id'], $domain );
@@ -901,12 +932,16 @@ function cls_remove_domain( $license_id, $domain, $how = 'deactivated' ) {
 	if ( ! in_array( $domain, $license['domains'], true ) ) {
 		return;
 	}
-	$domains = array_values( array_diff( $license['domains'], array( $domain ) ) );
-	update_post_meta( $license_id, '_license_domains', $domains );
-	$networks = cls_license_networks( $license_id );
-	if ( isset( $networks[ $domain ] ) ) {
-		unset( $networks[ $domain ] );
-		update_post_meta( $license_id, '_license_networks', $networks );
+	if ( CLS_Store::live() ) {
+		CLS_Store::remove_site( $license_id, $domain );
+	} else {
+		$domains = array_values( array_diff( $license['domains'], array( $domain ) ) );
+		update_post_meta( $license_id, '_license_domains', $domains );
+		$networks = cls_license_networks( $license_id );
+		if ( isset( $networks[ $domain ] ) ) {
+			unset( $networks[ $domain ] );
+			update_post_meta( $license_id, '_license_networks', $networks );
+		}
 	}
 	$seen = cls_license_seen( $license_id );
 	if ( isset( $seen[ $domain ] ) ) {
