@@ -4,6 +4,7 @@
 
 ### New
 - **Find licenses** (Licenses): search by key (also a replaced one), owner email or site, and filter by plugin, status (Active, Ended, Revoked) and kind.
+- **Bulk actions** on the license list: revoke, turn back on, extend by a term, change plan, and email the key. A confirm screen lists the licenses first; every license changed is in the audit log (up to 500 at a time).
 - **Issue a new key** (license screen) for a key that leaked or was shared: the license keeps its sites, plan and dates; the old key stops working at once and, for 30 days (`CLS_REPLACED_DAYS`), answers `replaced` without naming the new key. Logged in the audit log. The drop-in client and SDK 1.2.1 tell the admin to enter the new key; older copies show "key not found".
 
 ## 1.4.3 (2026-12-22)

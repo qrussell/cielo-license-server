@@ -84,6 +84,7 @@ test:
     - python3 tests/terms_test.py
     - python3 tests/audit_test.py
     - python3 tests/find_test.py
+    - python3 tests/bulk_test.py
     - python3 tests/look_test.py
   after_script:
     - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
