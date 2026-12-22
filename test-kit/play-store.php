@@ -49,6 +49,7 @@ if ( ! isset( $opt['test-site'] ) ) {
 
 $pair  = sodium_crypto_sign_keypair();
 $other = sodium_crypto_sign_keypair();
+$moved = sodium_crypto_sign_keypair(); // The key of the server the pretend store moves to.
 $base  = array(
 	'wp'     => realpath( $opt['wp'] ),
 	'plugin' => $opt['plugin'],
@@ -56,6 +57,7 @@ $base  = array(
 	'secret' => base64_encode( sodium_crypto_sign_secretkey( $pair ) ),
 	'public' => base64_encode( sodium_crypto_sign_publickey( $pair ) ),
 	'forged' => base64_encode( sodium_crypto_sign_secretkey( $other ) ),
+	'moved'  => base64_encode( sodium_crypto_sign_secretkey( $moved ) ),
 	'domain' => 'shop.example.com',
 	'local'  => false,
 	'store'  => array( 'down' ),
@@ -105,7 +107,8 @@ if ( $unknown ) {
 /*
  * The states. Each: name, steps, expected (on, off, or plan: only what the plan
  * includes), and settings. A step is [what, store answers]: activate and ask call
- * the pretend store; age makes the saved answer older; past moves its end date to
+ * the pretend store (with two or three answers: the fallback's and the first
+ * address's, or the new server's, the first address's and the fallback's); age makes the saved answer older; past moves its end date to
  * yesterday; never moves the first failed call back that many days. "store" is how the store behaves while the plugin is then used.
  */
 $valid   = array( 'status' => 'valid', 'expires' => 'lifetime', 'includes' => 'updates,templates,addons' );
@@ -120,6 +123,14 @@ $terms   = function ( array $more = array() ) {
 };
 $running = array( 'trial_ends' => time() + 5 * 86400 );
 $over    = array( 'trial_ends' => time() - 86400 );
+$closing = function ( $state, $at ) {
+	return array( 'closing' => array( 'at' => time() + $at * 86400, 'state' => $state, 'text' => '' ) );
+};
+$new_key = sodium_crypto_sign_publickey( $moved );
+$new_id  = substr( hash( 'sha256', $new_key ), 0, 16 );
+$move    = array( 'successor' => array( 'at' => time() - 60, 'url' => 'https://store-three.invalid/wp-json/cielo-licenses/v1/', 'keys' => array( $new_id => base64_encode( $new_key ) ) ) );
+$later   = array( 'successor' => array( 'at' => time() + 86400 ) + $move['successor'] );
+$there   = array( '_sign' => 'moved', '_kid' => $new_id );
 $first   = $info['features'] ? $info['features'][0] : '';
 $states  = array(
 	array( 'new install, no answer yet', array(), 'on' ),
@@ -160,6 +171,18 @@ $states  = array(
 	array( 'forged free trial is ignored', array( array( 'ask', $none + $need ), array( 'ask', array( '_sign' => 'forged' ) + $none + $terms( $running ) ) ), 'off' ),
 	array( 'public site that never reached the store, after 6 days', array( array( 'ask', 'down' ), array( 'never', 6 ) ), 'on' ),
 	array( 'public site that never reached the store, after 8 days (features ' . $info['default'] . ')', array( array( 'ask', 'down' ), array( 'never', 8 ) ), 'licensed' === $info['default'] ? 'off' : 'on' ),
+	array( 'closing announced for later, features turned off then', array( array( 'activate', $valid + $terms( $closing( 'unusable', 20 ) ) ) ), 'on' ),
+	array( 'store closed, everything keeps working', array( array( 'ask', $none + $terms( $closing( 'usable', -1 ) ) ), array( 'ask', 'down' ) ), 'on' ),
+	array( 'store closed, premium features off, also with a license', array( array( 'activate', $valid + $terms( $closing( 'unusable', -1 ) ) ), array( 'ask', 'down' ) ), 'stop' ),
+	array( 'store closed over an ended trial', array( array( 'ask', $none + $terms( $closing( 'usable', -1 ) + $over ) ) ), 'on' ),
+	array( 'store closed, an answer without terms does not open it', array( array( 'activate', $valid + $terms( $closing( 'unusable', -1 ) ) ), array( 'ask', $paid ) ), 'stop' ),
+	array( 'store closed, a forged opening is ignored', array( array( 'activate', $valid + $terms( $closing( 'unusable', -1 ) ) ), array( 'ask', array( '_sign' => 'forged' ) + $valid + $terms() ) ), 'stop' ),
+	array( 'store opens again', array( array( 'activate', $valid + $terms( $closing( 'unusable', -1 ) ) ), array( 'ask', $valid + $terms() ) ), 'on' ),
+	array( 'store moved, the new server answers with its own key', array( array( 'ask', $none + $terms( $move ) ), array( 'activate', $there + $valid + $terms(), 'down', 'down' ) ), 'on' ),
+	array( 'store moved, the new server is asked first', array( array( 'activate', $valid + $terms( $move ) ), array( 'ask', $there + $valid + $terms(), $valid, $valid ) ), 'on', array( 'one_address' => true, 'last_asked' => 'https://store-three.invalid' ) ),
+	array( 'store moved, the old key no longer counts', array( array( 'activate', $valid + $terms( $move ) ), array( 'ask', 'down', array( 'status' => 'revoked' ) + $terms(), array( 'status' => 'revoked' ) + $terms() ) ), 'on' ),
+	array( 'move announced for later, the new server is not asked yet', array( array( 'ask', $none + $terms( $later ) ), array( 'activate', $there + $valid + $terms(), 'down', 'down' ) ), 'off' ),
+	array( 'move cancelled before its day', array( array( 'ask', $none + $terms( $later ) ), array( 'ask', $none + $terms() ) ), 'off', array( 'moves' => 0 ) ),
 	array( 'local site, once the store has answered', array( array( 'ask', $none + $need ), array( 'ask', 'down' ) ), 'off', array( 'domain' => 'acme.test', 'local' => true ) ),
 );
 
@@ -194,6 +217,12 @@ foreach ( $states as $state ) {
 	}
 	if ( ! empty( $settings['one_address'] ) && $set['addresses'] > 1 ) {
 		$why[] = 'asked the fallback after a refusal';
+	}
+	if ( ! empty( $settings['last_asked'] ) && $set['first'] !== $settings['last_asked'] ) {
+		$why[] = 'asked ' . $set['first'] . ' first';
+	}
+	if ( isset( $settings['moves'] ) && $set['moves'] !== $settings['moves'] ) {
+		$why[] = 'still remembers a move';
 	}
 	if ( ! empty( $settings['then_domain'] ) ) {
 		$settings['domain'] = $settings['then_domain'];
@@ -298,7 +327,7 @@ function cielo_kit_child( array $job ) {
 	}
 	$args   = cielo_kit_args( $client )->getValue( $client );
 	$option = $args['option'];
-	$names  = array( $option, $option . '_offers', $option . '_terms', $option . '_reach' );
+	$names  = array( $option, $option . '_offers', $option . '_terms', $option . '_moves', $option . '_reach' );
 	$forget = function () use ( $names, $option ) {
 		array_map( 'delete_option', $names );
 		foreach ( array( 'cls_client_', 'cls_client_anon_' ) as $cache ) {
@@ -355,7 +384,8 @@ function cielo_kit_child( array $job ) {
 			$addresses = 0;
 			foreach ( $job['steps'] as $step ) {
 				$before                        = count( $GLOBALS['cielo_kit']['calls'] );
-				$GLOBALS['cielo_kit']['store'] = isset( $step[2] ) ? array( $step[2], $step[1] ) : array( isset( $step[1] ) ? $step[1] : 'down' );
+				// What the first address answers, the fallback, and the server the store moves to.
+				$GLOBALS['cielo_kit']['store'] = isset( $step[3] ) ? array( $step[2], $step[3], $step[1] ) : ( isset( $step[2] ) ? array( $step[2], $step[1] ) : array( isset( $step[1] ) ? $step[1] : 'down' ) );
 				if ( 'activate' === $step[0] ) {
 					$client->activate( 'kit@example.com', 'CIELO-TESTKITTESTKITTEST' );
 				} elseif ( 'ask' === $step[0] ) {
@@ -386,7 +416,8 @@ function cielo_kit_child( array $job ) {
 				$sent = array_merge( $sent, $call['fields'] );
 			}
 			$allowed = array( 'license_key', 'email', 'domain', 'plugin', 'version', 'network', 'mode', 'report', 'sdk', 'fresh' );
-			cielo_kit_out( array( 'slow' => $slow, 'addresses' => $addresses, 'extra' => array_values( array_diff( array_unique( $sent ), $allowed ) ) ) );
+			$first   = ! empty( $calls ) ? $calls[0]['server'] : '';
+			cielo_kit_out( array( 'slow' => $slow, 'addresses' => $addresses, 'first' => $first, 'moves' => count( (array) get_option( $option . '_moves', array() ) ), 'extra' => array_values( array_diff( array_unique( $sent ), $allowed ) ) ) );
 			break;
 
 		case 'use':
@@ -478,8 +509,8 @@ function cielo_kit_http( $pre, $request, $url ) {
 	$body           = is_array( $body ) ? $body : array();
 	$kit['calls'][] = array( 'server' => $m[1], 'action' => $m[2], 'timeout' => isset( $request['timeout'] ) ? $request['timeout'] : 5, 'fields' => array_keys( $body ) );
 	// One way to behave, or one for the first address and one for the second.
-	$second = false !== strpos( $m[1], 'store-two' );
-	$how    = $second && isset( $kit['store'][1] ) ? $kit['store'][1] : $kit['store'][0];
+	$which = false !== strpos( $m[1], 'store-two' ) ? 1 : ( false !== strpos( $m[1], 'store-three' ) ? 2 : 0 );
+	$how   = isset( $kit['store'][ $which ] ) ? $kit['store'][ $which ] : ( 2 === $which ? 'down' : $kit['store'][0] );
 	if ( 'down' === $how ) {
 		return new WP_Error( 'http_request_failed', 'Connection refused (pretend store).' );
 	}
@@ -495,7 +526,7 @@ function cielo_kit_http( $pre, $request, $url ) {
 	) + array( 'new_version' => '', 'package' => '', 'offers' => '', 'unlicensed' => 'notify', 'buy_url' => '', 'features' => 'full' );
 	$site   = isset( $how['_site'] ) ? $how['_site'] : ( isset( $body['domain'] ) ? $body['domain'] : '' );
 	$ts     = time() - ( isset( $how['_age'] ) ? $how['_age'] : 0 );
-	$secret = base64_decode( isset( $how['_sign'] ) && 'forged' === $how['_sign'] ? $kit['forged'] : $kit['secret'] );
+	$secret = base64_decode( isset( $how['_sign'] ) && in_array( $how['_sign'], array( 'forged', 'moved' ), true ) ? $kit[ $how['_sign'] ] : $kit['secret'] );
 	$fields = array( 'status', 'expires', 'updates_end', 'new_version', 'package', 'package_sha256', 'includes' );
 	foreach ( isset( $how['_sign'] ) && 'none' === $how['_sign'] ? array() : array( 1, 2, 3 ) as $v ) {
 		if ( 3 === $v && ! isset( $answer['terms'] ) ) {
@@ -507,7 +538,7 @@ function cielo_kit_http( $pre, $request, $url ) {
 			$lines[] = isset( $answer[ $field ] ) ? $answer[ $field ] : '';
 		}
 		$lines[] = (string) $ts;
-		$signed  = array( 'v' => $v, 'alg' => 'ed25519', 'kid' => 'cielo-kit', 'site' => $site, 'ts' => $ts, 'sig' => base64_encode( sodium_crypto_sign_detached( implode( "\n", $lines ), $secret ) ) );
+		$signed  = array( 'v' => $v, 'alg' => 'ed25519', 'kid' => isset( $how['_kid'] ) ? $how['_kid'] : 'cielo-kit', 'site' => $site, 'ts' => $ts, 'sig' => base64_encode( sodium_crypto_sign_detached( implode( "\n", $lines ), $secret ) ) );
 		$answer[ 1 === $v ? 'signature' : 'signature' . $v ] = $signed;
 	}
 	return array( 'headers' => array(), 'body' => json_encode( $answer ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );

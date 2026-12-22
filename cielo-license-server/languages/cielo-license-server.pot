@@ -1344,6 +1344,18 @@ msgstr ""
 msgid "Webhook test sent"
 msgstr ""
 
+msgid "Closing announced"
+msgstr ""
+
+msgid "Closing cancelled"
+msgstr ""
+
+msgid "Move to another server announced"
+msgstr ""
+
+msgid "Move to another server cancelled"
+msgstr ""
+
 msgid "Edited"
 msgstr ""
 
@@ -1568,6 +1580,160 @@ msgid "This site already has a free license for this plugin under another email 
 msgstr ""
 
 msgid "Something went wrong. Please try again later."
+msgstr ""
+
+msgid "Everything keeps working"
+msgstr ""
+
+msgid "Premium features turn off"
+msgstr ""
+
+msgid "Choose a product, or every product."
+msgstr ""
+
+msgid "Choose what happens on that day."
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "Sites need notice: the earliest day is %s."
+msgstr ""
+
+msgid "Enter the new server's License API address: https://…/wp-json/cielo-licenses/v1/"
+msgstr ""
+
+msgid "That is this server's own address."
+msgstr ""
+
+msgid "No Cielo License Server answers at that address yet. Set the new server up first, then announce the move."
+msgstr ""
+
+msgid "Nothing was announced: tick the box first."
+msgstr ""
+
+msgid "Announced. Sites show it from their next check, within about 12 hours."
+msgstr ""
+
+msgid "Closing cancelled. Sites go back to the product's own terms at their next check (up to a week for a site that had already closed)."
+msgstr ""
+
+msgid "Move announced. Sites learn the new address at their next check and use it from that day."
+msgstr ""
+
+msgid "Move cancelled."
+msgstr ""
+
+#. translators: 1: address, 2: date
+#, php-format
+msgid "Sites move to %1$s on %2$s."
+msgstr ""
+
+msgid "Change or cancel"
+msgstr ""
+
+msgid "Every product"
+msgstr ""
+
+#. translators: 1: product, 2: date, 3: what happens
+#, php-format
+msgid "%1$s closes on %2$s: %3$s."
+msgstr ""
+
+#. translators: 1: product, 2: date, 3: what happened
+#, php-format
+msgid "%1$s closed on %2$s: %3$s."
+msgstr ""
+
+msgid "Close or move the store"
+msgstr ""
+
+#. translators: %d: days
+#, php-format
+msgid "Only when you retire a product, stop running this server, or move it to another address. Sites get at least %d days' notice in the plugin's License box, then follow by themselves, even when this server no longer answers. Plugins need SDK 1.2.5."
+msgstr ""
+
+msgid "Cancel this closing"
+msgstr ""
+
+#. translators: 1: address, 2: date
+#, php-format
+msgid "Moving to %1$s on %2$s."
+msgstr ""
+
+#. translators: %s: key ids
+#, php-format
+msgid "The new server signs with another key (%s); sites are told to trust it."
+msgstr ""
+
+#. translators: %s: key ids
+msgid "The new server signs with the same key."
+msgstr ""
+
+msgid "Cancel the move"
+msgstr ""
+
+#. translators: %d: installs
+#, php-format
+msgid "%d installs checked in here in the last 30 days."
+msgstr ""
+
+#. translators: %d: installs
+#, php-format
+msgid "%d installs still checked in here in the last 7 days. Keep this server running until none do."
+msgstr ""
+
+msgid "Move to another server"
+msgstr ""
+
+msgid "Set up the new server: install the plugin, restore this server's licenses backup there with its products, and put the same signing key in its wp-config.php if you can."
+msgstr ""
+
+msgid "Announce it here. This server must keep answering until every site has moved."
+msgstr ""
+
+msgid "Put the new server's cielo-license.json in the next release of every plugin."
+msgstr ""
+
+msgid "New License API address"
+msgstr ""
+
+msgid "Sites use it from"
+msgstr ""
+
+msgid "The new server is set up and holds these licenses."
+msgstr ""
+
+msgid "Announce the move"
+msgstr ""
+
+msgid "Close a product, or every product"
+msgstr ""
+
+msgid "What closes"
+msgstr ""
+
+msgid "Choose…"
+msgstr ""
+
+msgid "From"
+msgstr ""
+
+msgid "From that day, on every site"
+msgstr ""
+
+msgid "all features, with or without a license, without updates."
+msgstr ""
+
+msgid "also for sites with a license. A plugin made to stop completely stops."
+msgstr ""
+
+msgid "Message for the sites' administrators (optional)"
+msgstr ""
+
+msgid "Tell every site with this product."
+msgstr ""
+
+msgid "Announce the closing"
 msgstr ""
 
 msgid "This CSV file has no license key column (for example \"key\" or \"license_key\")."
@@ -2001,6 +2167,9 @@ msgid "Give the license API its own address"
 msgstr ""
 
 msgid "A subdomain such as licenses.example.com: DNS, the web host and HTTPS."
+msgstr ""
+
+msgid "Retire a product, stop the server, or move it to another address."
 msgstr ""
 
 msgid "Troubleshooting"
@@ -2452,6 +2621,14 @@ msgid "Different here: %s"
 msgstr ""
 
 msgid "Settings in the backup (products, plans, texts) are not restored; set them under Licenses > Settings."
+msgstr ""
+
+#. translators: %s: product slugs
+#, php-format
+msgid "Also add the products that are not here (%s), with their plans and terms, and when each site was first seen. WooCommerce products are linked again by hand."
+msgstr ""
+
+msgid "Also add when each site was first seen (every product in the backup is here already)."
 msgstr ""
 
 #. translators: %d: number of licenses

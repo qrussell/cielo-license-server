@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Check a Cielo License Server answer's signature (v1 "signature" or v2 "signature2").
+"""Check a Cielo License Server answer's signature (v1 "signature", v2 "signature2" or v3 "signature3").
 
 Library use:
     from verify_answer import verify
     ok = verify(answer, "update", "acme-widgets", "example.com", {"3f9a0c1d2e4b5a69": "<base64 key>"})
 
 CLI use:
-    python3 verify_answer.py answer.json update acme-widgets example.com keys.json [--v2] [--max-skew 86400]
+    python3 verify_answer.py answer.json update acme-widgets example.com keys.json [--v2|--v3] [--max-skew 86400]
     (keys.json: {"<kid>": "<base64 public key>"}; exit 0 = valid, 1 = refused)
 
 Needs the "cryptography" package (pip install cryptography).
@@ -22,6 +22,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 FIELDS_V1 = ["status", "expires", "updates_end", "new_version", "package", "package_sha256", "includes"]
 FIELDS_V2 = FIELDS_V1 + ["offers", "unlicensed", "buy_url", "features"]
+FIELDS_V3 = FIELDS_V2 + ["terms"]  # terms is a JSON text: verify it first, then json.loads() it
+FIELDS = {1: FIELDS_V1, 2: FIELDS_V2, 3: FIELDS_V3}
 MAX_SKEW = 86400
 
 
@@ -45,8 +47,8 @@ def _text(value):
 
 
 def signed_text(answer, action, product, site, ts, version=1):
-    lines = ["cls-sig-v2" if version == 2 else "cls-sig-v1", action, site, product]
-    for field in FIELDS_V2 if version == 2 else FIELDS_V1:
+    lines = ["cls-sig-v%d" % version, action, site, product]
+    for field in FIELDS[version]:
         lines.append(_text(answer.get(field)))
     lines.append(str(ts))
     return "\n".join(lines).encode("utf-8")
@@ -56,7 +58,7 @@ def verify(answer, action, product, my_domain, public_keys, version=1, now=None,
     """True only if the answer is signed by a built-in key, for this site and product, and recent."""
     if not isinstance(answer, dict):
         return False
-    sig = answer.get("signature2" if version == 2 else "signature")
+    sig = answer.get("signature" if version == 1 else "signature%d" % version)
     if not isinstance(sig, dict):
         return False
     kid = str(sig.get("kid", ""))
@@ -101,7 +103,7 @@ def main(argv):
         return 2
     answer = json.load(open(argv[1]))
     keys = json.load(open(argv[5]))
-    version = 2 if "--v2" in argv else 1
+    version = 3 if "--v3" in argv else 2 if "--v2" in argv else 1
     skew = MAX_SKEW
     if "--max-skew" in argv:
         skew = int(argv[argv.index("--max-skew") + 1])

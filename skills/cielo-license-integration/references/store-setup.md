@@ -29,6 +29,8 @@ Add it by hand, or paste the product repo's GitHub link into **Set up a product 
 | Updates from | *GitHub releases* (default), *Another host* (`latest.json` address), *This server* (one-hour signed links; private zips, optionally via the `cls_download_url` filter). |
 | Sites without a license | *Can update* (default), *See new versions*, *Nothing*. |
 | Features without a license | *Work fully* (default) or *Need a license* (products' gated features then need a valid license). |
+| License type | A shortcut that fills in the next fields: *License optional* (default), *License for updates*, *Free plugin, paid features*, *Free trial, then a license*. |
+| Free trial (days), After a license or trial ends, Free premium features, Usage terms | Sent to every site in the signed terms (SDK 1.2.5). A change can also apply to new installs only, or from a later day. |
 | Betas | *Sites running a beta* (default), *Every site*, *No one*. |
 
 Changes reach every installed copy at its next check (about 12 hours) without a product release.
@@ -92,4 +94,5 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 | Changed email | Change *Owner email* on the license; the site re-activates with it. |
 | Extend by hand | Change *Updates through* (blank = lifetime). |
 | Chargeback / abuse | Status *Revoked*: the product keeps working, no updates. |
+| Retiring a product, closing the store or moving it to another server | Licenses > Setup > *Close or move the store*, at least 30 days ahead. |
 | Ending support | Set *Support ends* (≥ 365 days ahead). |

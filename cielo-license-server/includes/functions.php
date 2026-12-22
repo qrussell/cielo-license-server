@@ -653,13 +653,20 @@ function cls_product_offers( $slug, $domain = '', $since = 0, $status = '' ) {
 			}
 		}
 	}
+	$closing = CLS_Closing::closed( $slug ) ? CLS_Closing::of( $slug ) : null;
+	if ( $closing ) {
+		// Closed: nothing more is given out, and older clients get the final state as far as they know it.
+		$offers              = array();
+		$product['buy_url']  = '';
+		$product['features'] = 'unusable' === $closing['state'] ? 'licensed' : 'full';
+	}
 	$trial = CLS_Product_Terms::trial_end( $product, $product['since'] );
 	$over  = 'expired' === $status || ( $trial && $trial <= time() );
 	$out   = array(
 		'offers'     => implode( ',', $offers ),
 		'unlicensed' => (string) $product['unlicensed'],
 		'buy_url'    => (string) $product['buy_url'],
-		'features'   => $trial > time() || ( $over && 'full' === $product['ended'] ) ? 'full' : (string) $product['features'],
+		'features'   => ( ! $closing && $trial > time() ) || ( ! $closing && $over && 'full' === $product['ended'] ) ? 'full' : (string) $product['features'],
 		'terms'      => CLS_Product_Terms::signed_text( $product, $product['since'], $slug, $domain ),
 	);
 	/**

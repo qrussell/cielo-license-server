@@ -74,14 +74,14 @@ make_plugin
 OUT=$(php "$REPO/test-kit/check-files.php" "$P"); ok "files: a plugin that follows the standard passes" $? "$OUT"
 grep -q ' 0 warnings, 0 failed' <<< "$OUT"; ok "files: and without a warning" $? "$OUT"
 OUT=$(play); ok "store: a plugin that follows the standard passes every state" $? "$OUT"
-grep -q '^41 passed, 0 failed' <<< "$OUT"; ok "store: 39 states and the two uninstall checks ran" $? "$OUT"
+grep -q '^53 passed, 0 failed' <<< "$OUT"; ok "store: 51 states and the two uninstall checks ran" $? "$OUT"
 grep -q " passed, " <<< "$OUT" && ! grep -q WARN <<< "$OUT"; ok "store: every feature was probed" $? "$OUT"
 python3 - "$P/cielo-license.json" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1])); c['features'] = 'licensed'; c['client']['closed_off'] = 'The shop page is closed; your data can still be exported.'
 json.dump(c, open(sys.argv[1], 'w'), indent=2)
 PY
-OUT=$(play --keep-data); [ $? = 0 ] && grep -q '^PASS free trial over, the store stops the plugin => the plugin stops' <<< "$OUT" && grep -q '^PASS public site that never reached the store, after 8 days (features licensed) => premium features off' <<< "$OUT"; ok "store: a plugin with no free use stops when its trial or license ends" $? "$OUT"
+OUT=$(play --keep-data); [ $? = 0 ] && grep -q '^PASS free trial over, the store stops the plugin => the plugin stops' <<< "$OUT" && grep -q '^PASS public site that never reached the store, after 8 days (features licensed) => premium features off' <<< "$OUT" && grep -q '^PASS store closed, premium features off, also with a license => the plugin stops' <<< "$OUT"; ok "store: a plugin with no free use stops when its trial or license ends, or the store closes" $? "$OUT"
 make_plugin
 php "$REPO/test-kit/play-store.php" --wp="$ROOT/site" --plugin=acme-kit > /dev/null 2>&1; [ $? = 2 ]; ok "store: refuses to run without --test-site" $?
 

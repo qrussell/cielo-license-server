@@ -277,10 +277,11 @@ class CLS_Product_Terms {
 		if ( '' !== $product['usage_terms'] ) {
 			$terms['text'] = $product['usage_terms'];
 		}
+		$terms += CLS_Closing::signed( $slug ); // closing, successor.
 		/**
 		 * Filters a product's terms in a signed answer.
 		 *
-		 * @param array  $terms  features, ended, free, trial_ends, text (see docs/API.md).
+		 * @param array  $terms  features, ended, free, trial_ends, text, closing, successor (see docs/API.md).
 		 * @param string $slug   Product slug.
 		 * @param string $domain The site asking.
 		 */
@@ -359,6 +360,57 @@ KEY last_seen (last_seen)
 				$wpdb->replace( $table, array( 'plugin' => $plugin, 'domain' => substr( (string) $domain, 0, 190 ), 'first_seen' => $time, 'last_seen' => time() ), array( '%s', '%s', '%d', '%d' ) );
 			}
 		}
+	}
+
+	/** Every install as [plugin, domain, first seen, last seen], for the licenses backup. */
+	public static function export() {
+		global $wpdb;
+		$table = self::table();
+		$rows  = $wpdb->get_results( "SELECT plugin, domain, first_seen, last_seen FROM {$table}", ARRAY_N ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table; a backup.
+		return array_map(
+			function ( $row ) {
+				return array( $row[0], $row[1], (int) $row[2], (int) $row[3] );
+			},
+			(array) $rows
+		);
+	}
+
+	/** Adds installs from a backup; one already here keeps the earlier first day. */
+	public static function import( $rows ) {
+		global $wpdb;
+		$table = self::table();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( ! is_array( $row ) || 4 !== count( $row ) || ! is_string( $row[0] ) || ! is_string( $row[1] ) || (int) $row[2] < 1 || ! cls_product( sanitize_key( $row[0] ) ) ) {
+				continue;
+			}
+			$site  = array( 'plugin' => sanitize_key( $row[0] ), 'domain' => substr( cls_normalize_domain( $row[1] ), 0, 190 ) );
+			$first = min( time(), (int) $row[2] );
+			$here  = $wpdb->get_var( $wpdb->prepare( "SELECT first_seen FROM {$table} WHERE plugin = %s AND domain = %s", $site['plugin'], $site['domain'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+			if ( null === $here ) {
+				$wpdb->insert( $table, $site + array( 'first_seen' => $first, 'last_seen' => min( time(), max( $first, (int) $row[3] ) ) ), array( '%s', '%s', '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			} elseif ( $first < (int) $here ) {
+				$wpdb->update( $table, array( 'first_seen' => $first ), $site, array( '%d' ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
+			}
+		}
+	}
+
+	/** A product's entry from a backup, cleaned. */
+	public static function clean_entry( array $entry ) {
+		$versions = array();
+		foreach ( isset( $entry['versions'] ) && is_array( $entry['versions'] ) ? $entry['versions'] : array() as $version ) {
+			if ( is_array( $version ) && isset( $version['from'], $version['values'] ) ) {
+				$versions[] = array(
+					'from'       => (int) $version['from'],
+					'scope'      => isset( $version['scope'] ) && 'new' === $version['scope'] ? 'new' : 'all',
+					'trial_from' => isset( $version['trial_from'] ) ? (int) $version['trial_from'] : 0,
+					'values'     => self::pick( $version['values'] ),
+				);
+			}
+		}
+		return array(
+			'trial_from' => isset( $entry['trial_from'] ) ? (int) $entry['trial_from'] : 0,
+			'versions'   => $versions,
+		);
 	}
 
 	/** Daily: forgets installs not heard from for KEEP_DAYS. */

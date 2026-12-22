@@ -51,6 +51,7 @@ require_once __DIR__ . '/includes/class-webhooks.php';
 require_once __DIR__ . '/includes/class-trends.php';
 require_once __DIR__ . '/includes/class-store.php';
 require_once __DIR__ . '/includes/class-product-terms.php';
+require_once __DIR__ . '/includes/class-closing.php';
 require_once __DIR__ . '/includes/class-prices.php';
 
 CLS_Admin::init();
@@ -78,6 +79,7 @@ CLS_Webhooks::init();
 CLS_Trends::init();
 CLS_Store::init();
 CLS_Product_Terms::init();
+CLS_Closing::init();
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
 	CLS_CLI::register();

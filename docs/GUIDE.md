@@ -536,9 +536,29 @@ The old key is kept: **Switch back to the previous key** undoes the change (key 
 
 Licenses > Setup > **Download a backup of all licenses** saves every license (also those in the trash) with its sites, staging copies, dates, plan, owner's email and log, and the store's settings, as JSON with a checksum. It has no signing key, but it is personal data: store it safely.
 
-**Restore licenses** (same page) reads such a file. First it shows what would happen, and nothing changes yet: how many licenses are **new** (their key is not on this site), **already here and the same**, **already here but different** (named, so you can look at them), and **unreadable**. **Restore** then adds only the new ones, with their keys, sites and dates as they were, owners found again by email, and a "restored" entry in each log. A license that is already here is never changed, so restoring the same file twice is safe. A file that was edited or cut short (checksum mismatch) is refused. Settings are shown in the file but not restored. If the backup came from a server with another signing key, Setup says so: restore that key too (`CLS_SIGNING_SECRET`), or plugins will refuse this server's answers.
+**Restore licenses** (same page) reads such a file. First it shows what would happen, and nothing changes yet: how many licenses are **new** (their key is not on this site), **already here and the same**, **already here but different** (named, so you can look at them), and **unreadable**. **Restore** then adds only the new ones, with their keys, sites and dates as they were, owners found again by email, and a "restored" entry in each log. A license that is already here is never changed, so restoring the same file twice is safe. A file that was edited or cut short (checksum mismatch) is refused. Tick **Also add the products that are not here** to add the backup's missing products with their plans and terms, and the day each site was first seen (so trials carry on); products already here are not changed, and WooCommerce products have to be linked again. Other settings are in the file but not restored. If the backup came from a server with another signing key, Setup says so: restore that key too (`CLS_SIGNING_SECRET`), or plugins will refuse this server's answers.
 
 **CSV.** *Download licenses as CSV* (same page) gives one row per license with the columns `key, email, plugin, plan, kind, status, expires, max_sites, sites, created` (sites separated by spaces; cells that would start a spreadsheet formula get a leading `'`). *Restore licenses* also reads CSV files: this download, or an export from another license plugin such as Easy Digital Downloads Software Licensing or License Manager for WooCommerce. Columns are matched by name (`license_key`, `customer_email`, `expires_at`, `activation_limit`, `times_activated_max`, `user_id` and similar); commas, semicolons and tabs all work. Other plugins name products by number, so choose this store's plugin and plan for rows that name none of its plugins. The same dry run shows what would be added before anything changes, and keys already here are never changed.
+
+### Close or move the store
+
+Licenses > Setup > **Close or move the store** is for the day you retire a product, stop running the server, or move it to another address. Sites are told in the signed answers, at least 30 days ahead, and then follow by themselves, even if the server no longer answers. Plugins need SDK 1.2.5.
+
+**Close a product, or every product.** Choose the day and what happens on it:
+
+- *Everything keeps working*: all features, with or without a license, without updates.
+- *Premium features turn off*, also for sites with a license. A plugin made to stop completely (`client.closed_off`) stops.
+
+The License box shows the day, the result and your message from the site's next check. Release a final version before that day: after it there are no updates and no new licenses through the plugin. Keep the server running until most sites have checked in at least once since you announced it; a site that never heard keeps its last answer. **Cancel this closing** works before and after the day: sites go back to the product's own terms at their next check, which a closed site makes once a week.
+
+**Move to another server.**
+
+1. Install the plugin on the new server. Restore a licenses backup from the old one there, with **Also add the products that are not here** ticked, and put the same signing key in its `wp-config.php` if you can.
+2. On the old server, enter the new License API address and the day under **Move to another server**. It asks the new server for its public key and tells every site the address (and the key, if it is another one), signed with the old key.
+3. Put the new server's `cielo-license.json` (Licenses > Integrate) in the next release of every plugin.
+4. From that day sites ask the new address first. Setup on the old server shows how many installs still check in there; turn it off once none do.
+
+Licenses made or changed on the old server after you took the backup are not on the new one: restore a fresh backup on the day (it only adds what is missing).
 
 ### Audit log
 

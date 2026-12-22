@@ -157,6 +157,10 @@ cls-sig-v2
 | `free` | premium feature keys that need no license even so. Left out when empty. |
 | `trial_ends` | when this site's free trial ends or ended (Unix time). Left out when the product has no trial. |
 | `text` | usage terms to show in the License box. Left out when empty. |
+| `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
+| `successor` | the server that takes over: `{ at, url, keys }`, the License API address to ask first from `at` on, and its public keys (key id => base64) when it signs with another key. Left out when no move is announced. |
+
+A client applies a `closing` on its day by itself and keeps to it, whatever its license or trial says, until newer signed terms come without it; it then asks once a week and offers no updates. It remembers a `successor` apart from the terms, because the new server's own answers don't repeat it: before `at` an answer without it cancels the move, after `at` the new address stays first and the earlier ones are fallbacks. When `successor.keys` is there, answers dated `at` or later that are signed with the key that announced the move are refused.
 
 A client ignores keys it does not know: later settings are added here. The third signature, `signature3` (`"v": 3`), covers the same lines as v2 with `<terms>` between `<features>` and `<ts>`, and starts with `cls-sig-v3`. Keep the terms only when it checks out, never replace them with terms signed earlier (`ts`), and keep the last ones when an answer has none. Use `terms.features` rather than the answer's own `features`: that one is for older clients, and says `full` during a trial, and after an ended license when `ended` is `full`. Filter `cls_signed_terms` changes them.
 
@@ -222,6 +226,7 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 | `cls_products`, `cls_plans` | filter | Add or change products and plans in code. |
 | `cls_product_offers` | filter | The offers sent with `signature2`. |
 | `cls_signed_terms` (terms, product, domain) | filter | The `terms` sent with `signature3` (1.4.7). |
+| `cls_closing_changed` (all) | action | A closing or a move was announced, changed or cancelled (1.4.7). |
 | `cls_download_url` (zip, license, product) | filter | Where a licensed download is sent; serve private zips yourself. |
 | `cls_license_capability` | filter | The capability that may manage licenses (default `manage_options`). |
 | `cls_rate_limits`, `cls_allow_list`, `cls_is_dev_domain`, `cls_cloudflare_ranges`, `cls_help_url` | filter | Limits, full-access sites, local and test domains, trusted proxy ranges, help links. |

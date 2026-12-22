@@ -591,7 +591,7 @@ class CLS_API {
 	 * except for "server" products.
 	 */
 	private static function add_package( $out, $release, $license_id, $p, $product ) {
-		if ( ! $product || cls_updates_ended( $product ) ) {
+		if ( ! $product || cls_updates_ended( $product ) || CLS_Closing::closed( $p['plugin'] ) ) {
 			return $out;
 		}
 		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );

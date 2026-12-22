@@ -89,6 +89,7 @@ class CLS_Help {
 			'cls-setup'        => array(
 				array( '3-set-up-your-store', __( 'Set up your store', 'cielo-license-server' ), __( 'Install, pages, store settings and the signing key, step by step.', 'cielo-license-server' ) ),
 				array( 'give-the-license-api-its-own-address', __( 'Give the license API its own address', 'cielo-license-server' ), __( 'A subdomain such as licenses.example.com: DNS, the web host and HTTPS.', 'cielo-license-server' ) ),
+				array( 'close-or-move-the-store', __( 'Close or move the store', 'cielo-license-server' ), __( 'Retire a product, stop the server, or move it to another address.', 'cielo-license-server' ) ),
 				array( '10-troubleshooting', __( 'Troubleshooting', 'cielo-license-server' ), __( 'What each status and error means and how to fix it.', 'cielo-license-server' ) ),
 			),
 			'cls-integrate'    => array(

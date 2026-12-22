@@ -60,6 +60,7 @@ python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from th
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
 python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
 python3 tests/product_terms_test.py # 38 checks: license types, free trials, after the end, terms for new installs only or from a later day
+python3 tests/closing_test.py # 33 checks: closing a product or the store, moving to another server, products in a restored backup
 tests/conformance_test.sh    # 25 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
 tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
 ```

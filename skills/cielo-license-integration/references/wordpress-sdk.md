@@ -1,6 +1,6 @@
 # WordPress plugins: the Cielo License SDK
 
-Applies to WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+Applies to WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
 
 ## What the plugin ships
 
@@ -34,6 +34,7 @@ The plugin reads only:
 | `client.get_url`, `client.free_button`, `client.buy_button`, `client.buy_plan` | Used only until the plugin hears from the store; then the store's signed offers decide. |
 | `client.premium_features` | Keys of the features the plugin gates, such as `["export-pdf", "templates"]` (lower case, digits, `-`). Set on the store's product card. |
 | `client.premium_off` | One sentence, shown in the License box while they are off. |
+| `client.closed_off` | Only for a plugin with no free use: one sentence, what "the plugin has stopped" means. Such a plugin must ask `cielo_license_stopped()`. |
 | `client.local_mode` | `full` (default) or `free`: local sites that never reached the store. |
 | `client.license_page` | `false` when the plugin shows the License box on its own settings page. |
 
@@ -100,6 +101,8 @@ Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 o
 | `includes( $type )` | Valid here and the plan includes `updates`, `templates`, `addons` or `support`. |
 | `features_unlocked( $type = '' )` | True unless the store's product says *Features without a license: Need a license*; then needs a valid license (and, with `$type`, a plan that includes it). Never-heard-from-the-store copies always get `true`. |
 | `render_box()` | The License box, for your own settings page (with `license_page => false`). Admins only. |
+| `cielo_license_stopped( 'acme-widgets' )` | True when a plugin that declares `client.closed_off` must stop: its license or trial ended and the store's terms say so, or the store closed that way. Always false otherwise. |
+| `terms()`, `trial_ends()`, `closing()` | The product's signed terms, when this site's trial ends, and an announced closing. The License box shows all of it already. |
 | `offers()` | What the box offers now (`free`, `buy`, `buy_url`, `unlicensed`, `features`). Rarely needed in product code. |
 
 ### Gating premium features
@@ -134,7 +137,15 @@ Rules:
 - Core features are never gated. Data made with a premium feature stays readable, exportable and deletable when it is off; only creating more may stop.
 - Prefer a free, license-optional core plugin plus a paid add-on plugin: when the add-on's license ends, only the add-on changes.
 - Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`.
-- Newer SDKs may add a per-feature call (for example `cielo_license_allowed( $slug, $feature )`); if the SDK's README documents it, prefer it.
+- Trials, features that stay free, what happens after a license ends, a closing and a move to another server all come from the store: the same call covers them, and the plugin adds nothing.
+
+Only for a plugin with no free use at all:
+
+```php
+if ( cielo_license_stopped( 'acme-widgets' ) ) {
+	return; // Its work stops; the settings page, data export and delete stay.
+}
+```
 
 ## The License box
 
@@ -189,7 +200,7 @@ Build script sketch: copy the plugin, `rm -rf cielo-license cielo-license.json`,
 
 ## Upgrading the SDK
 
-Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json`. Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired.
+Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json`. Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired. Sites on SDK 1.2.5 follow an announced move to another server by themselves; the new JSON is for new installs.
 
 ## Migrating a plugin that ships its own renamed client
 

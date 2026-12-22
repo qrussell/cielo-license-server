@@ -120,6 +120,8 @@ cls-sig-v2
 <ts>
 ```
 
+v3 (`signature3`, server 1.4.7) starts with `cls-sig-v3`, has the same lines as v2 and `<terms>` between `<features>` and `<ts>`. `terms` is a JSON **text** in the answer: verify it as it is, then parse it.
+
 Accept an answer only when:
 
 1. `kid` names a key built into the client, and the signature verifies with it;
@@ -127,8 +129,25 @@ Accept an answer only when:
 3. `plugin` in the signed text is the product slug the client asked about (the client supplies it, so a swapped answer fails);
 4. `|now - ts| <= 86400` seconds.
 
-Anything else is treated as unreachable (try the next address), never as a refusal. Use `signature2`'s fields (`offers`, `unlicensed`, `buy_url`, `features`) only when `signature2` verifies; older servers don't send it.
+Anything else is treated as unreachable (try the next address), never as a refusal. Use `signature2`'s fields (`offers`, `unlicensed`, `buy_url`, `features`) only when `signature2` verifies, and `terms` only when `signature3` does; older servers don't send them.
 
 Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
+
+## Terms (`terms`, server 1.4.7)
+
+| Key | Value |
+| --- | --- |
+| `features` | `full` or `licensed`. Use this one, not the answer's own `features`, which is written for older clients. |
+| `ended` | after a license or trial ends, when `features` is `licensed`: `same` (as without a license), `full` (keep working) or `stop` (only for a product that declares it stops) |
+| `free` | premium feature keys that need no license even so |
+| `trial_ends` | when this site's free trial ends or ended (Unix time); everything is on until then |
+| `text` | usage terms to show in the license screen |
+| `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
+| `successor` | the server that takes over: `{ at, url, keys }`; ask `url` first from `at` on; `keys` (key id => base64) only when it signs with another key |
+
+Ignore keys you don't know. Never replace saved terms with ones signed earlier (`ts`), and keep them when an answer has none.
+
+- **Closing:** show the date, the result and the text as soon as it is announced. On the day apply it from the saved terms, whatever the license or trial says, and keep to it until newer signed terms come without it. Then ask once a week, offer no updates, and show no "can't reach the store" notice. Keep a **Check now** action.
+- **Successor:** save it apart from the terms, with the id of the key that signed it; the new server's answers don't repeat it. Before `at`, an answer without it cancels the move. After `at`, keep the new address first and the earlier ones as fallbacks, trust its `keys`, and when it has `keys` refuse answers dated `at` or later that are signed with the old key. Accept only an `https` address, and only keys whose id matches.
 
 Reference implementations: `scripts/verify_answer.py`, `scripts/verify-answer.mjs`.

@@ -1,6 +1,6 @@
 # Testing an integration
 
-## Conformance test kit (WordPress plugins, SDK 1.2.4 or later)
+## Conformance test kit (WordPress plugins, SDK 1.2.5 or later)
 
 ```bash
 git clone --depth 1 https://github.com/qrussell/cielo-license-server.git /tmp/cielo
@@ -8,7 +8,7 @@ php /tmp/cielo/test-kit/check-files.php path/to/acme-widgets
 php /tmp/cielo/test-kit/play-store.php --wp=/path/to/test-site --plugin=acme-widgets --test-site
 ```
 
-The first checks the files; the second plays a pretend store through 26 license states and outages on a **test site** (it runs the plugin's `uninstall.php` at the end; `--keep-data` skips that). Write a `cielo-license-probes.php` that uses each premium feature the way the plugin does, or the kit only sees what the SDK answers. See `test-kit/README.md`.
+The first checks the files; the second plays a pretend store through 51 license states and outages, trials, a closed store and a moved one, on a **test site** (it runs the plugin's `uninstall.php` at the end; `--keep-data` skips that). Write a `cielo-license-probes.php` that uses each premium feature the way the plugin does, or the kit only sees what the SDK answers. See `test-kit/README.md`.
 
 ## Conformance checklist (before every release)
 
@@ -32,7 +32,7 @@ Don't test against a production store. Build a pretend server that signs with it
 - WordPress: an mu-plugin that answers `/wp-json/cielo-licenses/v1/*` on the test site (or intercepts with `pre_http_request`), with a test copy of `cielo-license.json` whose `client.servers` and `client.public_keys` point at the pretend server and its test key (the filter `<option>_servers` can also redirect the address). Never ship test keys in a release.
 - Other software: a small HTTP server (Flask, Express, `php -S`) and a config/env override for addresses and keys in test builds.
 
-`scripts/sign_test_answer.py` makes a key pair and signs answers in the exact v1/v2 format:
+`scripts/sign_test_answer.py` makes a key pair and signs answers in the exact v1/v2/v3 format:
 
 ```bash
 python3 scripts/sign_test_answer.py keygen > test-key.json      # {"kid","public_key","secret_key"}
@@ -53,6 +53,9 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | Signed refusal (`invalid`, `email_mismatch`, `expired`, `revoked`) | Shown; no fallback tried; product keeps working |
 | Server down after a valid answer | Last answer kept; notice after 30 days; nothing switched off |
 | `features: licensed` in `signature2` | Gated features need a valid license; core still works |
+| `terms` with a trial running / over, `ended` `same` / `full` / `stop`, `free` features | On during the trial; after it as `ended` says; free features stay on |
+| `terms.closing` announced / in effect, then an answer without it | Notice; the final state on the day, also with the server down; back to normal |
+| `terms.successor`, same key / another key, before / after `at` | New address first from that day; its key trusted; the old key refused |
 | `notice` / `updates_end` | Notice shown; no package after the date |
 | Copy on another domain | Unlicensed (keyless) until activated; move/staging work |
 | Deactivate / uninstall | `deactivate` sent; local state removed |

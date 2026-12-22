@@ -249,6 +249,8 @@ OUT=$( {
   J=$(mktemp); D=$(mktemp -d)
   curl -s -c "$J" -b "$J" -o /dev/null "$URL/wp-login.php"
   curl -s -c "$J" -b "$J" -o /dev/null --data-urlencode log=admin --data-urlencode pwd=admin-pass-123 --data-urlencode testcookie=1 "$URL/wp-login.php"
+  # The first admin page starts WooCommerce's background jobs, which can fail on a locked test database.
+  curl -s -b "$J" -o /dev/null "$URL/wp-admin/"; sleep 2
   P=$(curl -s -b "$J" "$URL/wp-admin/edit.php?post_type=cielo_license&page=cls-integrate&product=notebook")
   grep -q "cielo_license_register( __FILE__ );" <<< "$P" && grep -q "cielo_license_uninstall( &#039;notebook&#039; );" <<< "$P" && grep -q "cielo_license_allowed( &#039;notebook&#039;" <<< "$P" && grep -q "test-kit/play-store.php" <<< "$P" && echo "PASS integrate: page shows the two lines and the uninstall line, premium features and the test kit" || echo "FAIL integrate: page"
   SDK=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=sdk[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')

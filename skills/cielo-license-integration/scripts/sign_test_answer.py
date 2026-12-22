@@ -5,7 +5,8 @@ Cielo License Server does, for a pretend server in your tests.
     python3 sign_test_answer.py keygen > test-key.json
     python3 sign_test_answer.py sign test-key.json <action> <site> <product> '<answer json>' [ts]
 
-`sign` prints the answer with "signature" (v1) and "signature2" (v2) added.
+`sign` prints the answer with "signature" (v1), "signature2" (v2) and "signature3" (v3) added.
+"terms" may be given as an object; it is sent and signed as JSON text, like the server's.
 Never use a test key in a release build, and never put a real store's secret key in tests.
 Needs the "cryptography" package.
 """
@@ -20,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 FIELDS = ["status", "expires", "updates_end", "new_version", "package", "package_sha256", "includes"]
 FIELDS_V2 = FIELDS + ["offers", "unlicensed", "buy_url", "features"]
+FIELDS_V3 = FIELDS_V2 + ["terms"]
 
 
 def b64(data):
@@ -49,8 +51,10 @@ def _text(value):
 def sign(key, answer, action, site, product, ts=None):
     ts = int(time.time()) if ts is None else int(ts)
     private = Ed25519PrivateKey.from_private_bytes(base64.b64decode(key["secret_key"])[:32])
+    if isinstance(answer.get("terms"), dict):
+        answer = dict(answer, terms=json.dumps(answer["terms"], separators=(",", ":")))
     out = dict(answer)
-    for version, name, fields in ((1, "signature", FIELDS), (2, "signature2", FIELDS_V2)):
+    for version, name, fields in ((1, "signature", FIELDS), (2, "signature2", FIELDS_V2), (3, "signature3", FIELDS_V3)):
         lines = ["cls-sig-v%d" % version, action, site, product]
         lines += [_text(answer.get(f)) for f in fields]
         lines.append(str(ts))

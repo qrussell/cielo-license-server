@@ -154,7 +154,7 @@ foreach ( $walk as $f ) {
 	if ( false !== strpos( $text, 'cielo-licenses/v1' ) ) {
 		$found['api'][] = $name;
 	}
-	if ( '' !== $slug && preg_match( '/\b(get|update|add|delete)_(site_)?option\s*\(\s*[\'"]' . preg_quote( $option, '/' ) . '(_offers|_terms|_reach)?[\'"]/', $text ) ) {
+	if ( '' !== $slug && preg_match( '/\b(get|update|add|delete)_(site_)?option\s*\(\s*[\'"]' . preg_quote( $option, '/' ) . '(_offers|_terms|_moves|_reach)?[\'"]/', $text ) ) {
 		$found['option'][] = $name;
 	}
 	if ( preg_match( '/class\s+\w*License_Client\b/', $text ) ) {

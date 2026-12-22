@@ -296,7 +296,7 @@ switch ( getenv( 'STEP' ) ) {
 		// The product's terms (third signature): trial, after the end, usage terms; and a site that never reached the store.
 		$saved_products = get_option( 'cls_products' );
 		$kept_options   = array();
-		foreach ( array( '', '_offers', '_terms', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
+		foreach ( array( '', '_offers', '_terms', '_moves', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
 		$no_cache();
 		$dead = function () { return array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/' ); };
 		$wait = function () { return (int) get_option( '_transient_timeout_cls_client_anon_' . md5( 'notebook_license' ) ) - time(); };
@@ -334,7 +334,33 @@ switch ( getenv( 'STEP' ) ) {
 		ob_start(); $closed->stopped_notice(); $c->stopped_notice(); $note = ob_get_clean();
 		ok( 'terms: "Stop working" stops only a plugin that says what that means; others turn premium features off', $closed->stopped() && ! $c->stopped() && ! $c->features_unlocked() && 1 === substr_count( $note, 'has stopped on this site' ) && false !== strpos( $note, 'The shop page is closed.' ), $note );
 		$c->deactivate();
-		ok( 'terms: deactivating forgets them', false === get_option( 'notebook_license_terms' ) );
+		ok( 'terms: deactivating a license keeps them', is_array( get_option( 'notebook_license_terms' ) ) && 'new' !== $c->state(), $c->state() );
+		// The store closes, and moves.
+		$close = function ( $at, $state ) use ( $over ) { update_option( 'notebook_license_terms', array( 'trial_ends' => 0, 'closing' => array( 'at' => $at, 'state' => $state, 'text' => 'Thank you all.' ) ) + $over ); };
+		$box = function () use ( $c ) { ob_start(); $c->render_box(); return ob_get_clean(); };
+		$close( time() + 20 * DAY_IN_SECONDS, 'unusable' );
+		$b = $box();
+		ok( 'closing: the box says when, what happens and the store\'s message', false !== strpos( $b, 'closes for Acme Widgets on ' . wp_date( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) ) && false !== strpos( $b, 'without its premium features' ) && false !== strpos( $b, 'Thank you all.' ), $b );
+		$close( time() - 5, 'usable' );
+		$b = $box(); $o = $c->offers();
+		ok( 'closing: once closed, the box offers nothing but Check now', 'closed' === $c->state() && $c->features_unlocked( 'addons' ) && false !== strpos( $b, 'No license is needed' ) && false !== strpos( $b, 'value="check"' ) && false === strpos( $b, 'license_key' ) && ! $o['free'] && ! $o['buy'] && '' === $o['buy_url'], $b );
+		add_filter( 'notebook_license_servers', $dead ); $no_cache(); $c->check( true );
+		ok( 'closing: a closed store is asked again once a week, and no update is offered', abs( $wait() - WEEK_IN_SECONDS ) < 5 && null === $c->latest(), $wait() );
+		remove_filter( 'notebook_license_servers', $dead );
+		$close( time() - 5, 'unusable' );
+		ok( 'closing: unusable stops a plugin that can stop, and turns premium features off elsewhere, free ones too', $closed->stopped() && ! $c->stopped() && ! $c->features_unlocked() && ! @$c->allowed( 'export-pdf' ) );
+		$c->check( true );
+		ok( 'closing: a new answer from the store opens it again', 'closed' !== $c->state() && null === $c->closing(), $c->state() );
+		// Announced by the real server, and followed.
+		update_option( 'cls_closing', array( 'closings' => array( '*' => array( 'at' => time() + 40 * DAY_IN_SECONDS, 'state' => 'usable', 'text' => '' ) ), 'move' => array( 'url' => 'https://new.example.com/wp-json/cielo-licenses/v1/', 'at' => time() + 40 * DAY_IN_SECONDS, 'keys' => array() ) ) );
+		$c->check( true ); $b = $box();
+		ok( 'move: announced in the box, not used yet', false !== strpos( $b, 'moves to new.example.com' ) && 'https://new.example.com/wp-json/cielo-licenses/v1/' !== $c->server_list()[0] && 'usable' === $c->closing()['state'], $c->server_list() );
+		$m = get_option( 'notebook_license_moves' ); $m[0]['at'] = time() - 5; update_option( 'notebook_license_moves', $m );
+		ok( 'move: from that day the new address comes first, the old one after it', 'https://new.example.com/wp-json/cielo-licenses/v1/' === $c->server_list()[0] && count( $c->server_list() ) > 1, $c->server_list() );
+		update_option( 'cls_closing', array( 'closings' => array(), 'move' => null ) );
+		sleep( 1 ); $c->check( true );
+		ok( 'move: an answer that no longer names it does not undo a finished move', 1 === count( get_option( 'notebook_license_moves' ) ) && null === $c->closing(), get_option( 'notebook_license_moves' ) );
+		delete_option( 'cls_closing' );
 		update_option( 'cls_products', $saved_products );
 		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
 		$no_cache();

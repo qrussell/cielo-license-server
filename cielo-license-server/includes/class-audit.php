@@ -47,6 +47,11 @@ class CLS_Audit {
 			'cls_integrate_download' => __( 'Integrate file downloaded', 'cielo-license-server' ),
 			'cls_webhooks'           => __( 'Webhooks saved', 'cielo-license-server' ),
 			'cls_webhook_test'       => __( 'Webhook test sent', 'cielo-license-server' ),
+			// Logged by CLS_Closing once done, not by their nonce.
+			'closing'                => __( 'Closing announced', 'cielo-license-server' ),
+			'reopened'               => __( 'Closing cancelled', 'cielo-license-server' ),
+			'move'                   => __( 'Move to another server announced', 'cielo-license-server' ),
+			'stay'                   => __( 'Move to another server cancelled', 'cielo-license-server' ),
 		);
 	}
 
