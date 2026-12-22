@@ -1,12 +1,12 @@
 # License API (wire protocol)
 
-For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.x.
+For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.6; fields added later than 1.4.0 say so.
 
 ## Basics
 
 - Base: the store's **License API address**, e.g. `https://licenses.example.com/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`.
 - Calls are `POST` with a JSON body (except `download`, `claim/verify` GET and `public-key`).
-- Every answer is HTTP 200 with a `status`, except HTTP 429 `rate_limited` (120 calls / 10 min per address; 60 / 10 min per site or key; 30 unknown keys / hour per address). Treat network errors, timeouts and 5xx as "unreachable".
+- Every answer is HTTP 200 with a `status`, except HTTP 429 `rate_limited` (60 calls / 10 min per site and per key; from one address 600 / 10 min with a known key or no key, 120 / 10 min with unknown keys, and 30 unknown keys / hour; the store can change the numbers). Treat network errors, timeouts and 5xx as "unreachable".
 - `domain`: the site's host, lower case, without `www.`, port kept (`example.com`, `shop.example.com:8443`). A URL is accepted; the server keeps the host.
 
 Body for `activate`, `deactivate`, `verify`, `update`:
@@ -22,21 +22,32 @@ curl -s -X POST https://licenses.example.com/wp-json/cielo-licenses/v1/activate 
 # {"status":"valid","expires":"lifetime","plan":"free","includes":"updates","plugin":"acme-widgets","signature":{…},"signature2":{…}}
 ```
 
+Optional body fields:
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `mode` | `activate` | `staging` or `move` (below). |
+| `network` (1.4.5) | `activate` and the other license calls | The main site of the WordPress multisite network the plugin is network-activated on, normalised like `domain`. Leave it out everywhere else. |
+| `fresh` (1.4.6) | `update`, `update-many` (beside `items`) | `1`: look the release up again now instead of using the store's copy of up to an hour, at most every 5 minutes per release source. Send it only when a person asked to check. |
+| `report` (1.4.2) | `update`, `update-many` (one for the site) | The system report: `{"level": "full" or "minimum", "wp", "php", "active", "licensed", "env"}`. `env` (server, database, theme, other plugins, …) only with `full`. Never changes an answer. Disclose it and let the admin choose the minimum. |
+
 ## Endpoints
 
 | Endpoint | Answers |
 | --- | --- |
-| `activate` | `valid` (+ `expires` `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain` where it is active) · refusals. Optional `mode`: `staging` (14 days valid without using a site, up to 3 at a time, `staging_until`; `staging_used` / `staging_limit` refusals) or `move` (frees the license's sites when full, then activates here; 5 a day). |
+| `activate` | `valid` (+ `expires` `YYYY-MM-DD` or `lifetime`, `plan`, `includes`) · `domain_limit` (+ `domain` where it is active) · refusals. Optional `mode`: `staging` (14 days valid without using a site, up to 3 at a time, `staging_until`; `staging_used` / `staging_limit` refusals) or `move` (frees the license's sites when full, then activates here; 5 a day). `move` frees **all** the sites the license counts, so on a license for several sites offer freeing one instead. |
 | `deactivate` | `deactivated` · `not_active` · refusals (expired or revoked licenses can still be deactivated) |
 | `verify` | `valid` · `site_inactive` · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (only when valid and `includes` has `updates`, or when the product lets sites without a license update). Empty key and email: `no_license`. Also `info` (unsigned, display only): `requires`, `requires_php`, `tested`, `changelog` (Markdown), `date`. |
 | `update-many` | `{"domain", "items": [{"plugin","version","license_key","email"}, …]}` (up to 20) → `{"status":"ok","items":{"<plugin>": <update answer>}}`, each signed for its own plugin. Older servers answer 404: fall back to `update` per product. |
 | `download` (GET) | Only for *Updates from: This server*: the one-hour signed link from `update`; redirects to the zip. 403 when expired/changed/unlicensed. |
-| `public-key` (GET) | `{ alg, kid, public_key }`. For setting up a client only; never fetch at run time. |
+| `public-key` (GET) | `{ alg, kid, public_key, keys }`. Build in every key of `keys` (key id => public key): it also has the next key while a key change is prepared (1.4.3). For setting up a client only; never fetch at run time. |
 
-Refusals: `invalid` (key not found), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`. An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
+Refusals: `invalid` (key not found), `replaced` (+ `until`; the store issued a new key and never sends it here; ask the user for the new one; after 30 days the old key is `invalid`), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`. An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
 
-Local/test domains never count toward a site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, IP addresses. Staging subdomains of real domains do count (use `mode: staging`).
+**Site limit.** A license is active on as many domains at a time as its `Sites` number allows (0 = no limit). When it is full, `activate` answers `domain_limit` with the counted sites in `domain`, comma-separated. These never count: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses (public ones count since 1.4.5), and the store's *Test and staging sites* list (default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`). Any other copy counts unless activated with `mode: staging`. Don't repeat this list in a client: send the domain and follow the answer.
+
+**Multisite (1.4.5).** With `network` sent and the product set to *Count the network once* (the default), subsites share one site, counted as the network's main site: subdomains of it always, subsites with their own domain up to 10. With *Count each subsite* the store ignores `network`. Each subsite makes its own `activate` call either way.
 
 When the store has announced the end of support (at least a year ahead), `valid` answers carry `updates_end` and `notice` (show it to the admin). After that day `update` gives no `package`.
 
@@ -46,11 +57,15 @@ The store decides per product. The client follows the signed `package`:
 
 | Store setting | `package` | Client does |
 | --- | --- | --- |
-| GitHub releases (default) | `github:owner/name` (`#betas` appended when this site may have betas) | `GET https://api.github.com/repos/owner/name/releases`, newest non-draft release (pre-releases only with `#betas`), downloads its **first asset**, checks it against GitHub's asset `digest` (`sha256:…`). |
-| Another host | `url:https://host/path/latest.json` (`#betas` optional) | Reads `{"version","package","sha256","beta":{…},"requires","requires_php","tested","changelog"}` (`download_url` read as `package`; `beta` only with `#betas`), downloads `package`, checks `sha256` when given. |
-| This server | `https://…/download?…` (one-hour signed link) | Downloads it; checks `package_sha256` when given. |
+| GitHub releases (default) | `github:owner/name` (`#betas` appended when this site may have betas) | `GET https://api.github.com/repos/owner/name/releases`, newest non-draft release (pre-releases only with `#betas`), downloads its **first asset**, checks it against `package_sha256` when it is the release in `new_version`, else against GitHub's asset `digest` (`sha256:…`). |
+| Another host | `url:https://host/path/latest.json` (`#betas` optional) | Reads `{"version","package","sha256","beta":{…},"requires","requires_php","tested","changelog"}` (`download_url` read as `package`; `beta` only with `#betas`), downloads `package`, checks it against `package_sha256` when it is the release in `new_version`, else against `sha256`. |
+| This server | `https://…/download?…` (one-hour signed link) | Downloads it; checks `package_sha256`. |
 
 `new_version` is the newest release the store sees; use the newer of it and what the pointer finds. **Ask `update` again right before each download**, so an ended license or a plan without `updates` stops downloads at once. Never pick a source the store didn't name.
+
+**Pinned zips (1.4.3).** The store downloads each new release once and sends its SHA-256 as the signed `package_sha256`. If the host's zip changes later, the store names no `package`. **Refuse a zip that nothing gives a checksum for.**
+
+**Release signatures (1.4.3).** `#signed` after the pointer (it can follow `#betas`) means the product requires them. The signature is `{ "v": 1, "alg": "ed25519", "kid", "sig" }`, in the GitHub asset `<zip name>.sig` or as `signature` in latest.json: Ed25519, made with the product's own release key (not the store's), over these lines joined with `\n`: `cls-release-v1`, the product slug, the version, the zip's lower-case SHA-256. A client with built-in release keys refuses a release whose signature doesn't check out, and with `#signed` also one without a signature.
 
 Betas: the store's *Betas* setting (default: sites whose sent `version` contains `-`, i.e. already on a beta; or every site; or no one) decides whether `#betas` is added.
 
