@@ -11,6 +11,7 @@
  *   _license_max_domains  int; missing = no limit (licenses made before 1.1.0)
  *   _license_email        owner's email
  *   _license_kind         free | paid | manual
+ *   _license_notes        internal notes, for administrators only
  *   _license_old_keys     replaced keys: old key => time its "replaced" answers end
  *   post_author           owner's user id (0 when unknown)
  *
