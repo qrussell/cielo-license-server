@@ -710,6 +710,12 @@ msgstr ""
 msgid "Where customers buy a license. The sign-up page links here once free licenses close, the plugin's Buy button opens it and renewal reminders point to it."
 msgstr ""
 
+msgid "Add-on of"
+msgstr ""
+
+msgid "For a paid add-on plugin with a license of its own: the Product ID (slug) of the plugin it adds to. That plugin's License box then lists this add-on with its price and Buy page. The other plugin stays as it is whatever happens to this license."
+msgstr ""
+
 msgid "Free licenses"
 msgstr ""
 
@@ -1243,6 +1249,9 @@ msgstr ""
 msgid "This license has moved too often today. Try again tomorrow, or free a site under My licenses."
 msgstr ""
 
+msgid "This item is not in the store's library for this license."
+msgstr ""
+
 msgid "This download link has expired. Check for updates again in WordPress."
 msgstr ""
 
@@ -1301,6 +1310,12 @@ msgid "Webhooks saved"
 msgstr ""
 
 msgid "Webhook test sent"
+msgstr ""
+
+msgid "Library item added"
+msgstr ""
+
+msgid "Library item deleted"
 msgstr ""
 
 msgid "Site blocked"
@@ -2150,6 +2165,12 @@ msgstr ""
 msgid "What a site sends about its setup, and what \"minimum\" leaves out."
 msgstr ""
 
+msgid "Library"
+msgstr ""
+
+msgid "Templates, content and add-ons for licensed sites, and how a plugin uses them."
+msgstr ""
+
 msgid "How sites are counted, with and without a license, and what the system report holds."
 msgstr ""
 
@@ -2364,7 +2385,7 @@ msgstr ""
 
 #. translators: 1: store name, 2: host name
 #, php-format
-msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain (and, on a multisite network where the plugin is turned on for the whole network, the main site's domain), the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent."
+msgid "Licenses and updates: this plugin contacts %1$s's license server (%2$s) when you use Get license, Activate or Deactivate, when you install a template or add-on from the store, when the plugin is turned off or deleted, and about twice a day with WordPress's update check. It sends the license key and email when one is saved, this site's domain (and, on a multisite network where the plugin is turned on for the whole network, the main site's domain), the plugin's slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site's administrator chooses \"Send only the minimum\" in the plugin's License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent."
 msgstr ""
 
 msgid "Update downloads come from GitHub (api.github.com, github.com), which receives only an ordinary download request."
@@ -2384,6 +2405,147 @@ msgid "Unknown product."
 msgstr ""
 
 msgid "The SDK zip can't be made here."
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+msgid "a design or template pack the plugin can use: a JSON file."
+msgstr ""
+
+msgid "Content"
+msgstr ""
+
+msgid "presets, blocks or texts that keep arriving: a JSON file."
+msgstr ""
+
+msgid "Add-on"
+msgstr ""
+
+msgid "a plugin of its own that adds to this one: a zip file."
+msgstr ""
+
+#. translators: %s: size
+#, php-format
+msgid "The file is larger than %s."
+msgstr ""
+
+msgid "A template or content item must be a JSON file, without PHP in it."
+msgstr ""
+
+msgid "An add-on must be a plugin's zip: one folder with the plugin in it."
+msgstr ""
+
+msgid "Choose a product and a kind, and give the item an ID."
+msgstr ""
+
+msgid "Write versions like 1.0 or 1.2.3."
+msgstr ""
+
+msgid "This item has another kind. Pick another ID."
+msgstr ""
+
+msgid "This version is there already. Sites only notice a higher version number."
+msgstr ""
+
+msgid "Choose a file."
+msgstr ""
+
+msgid "The file could not be saved: the uploads folder is not writable."
+msgstr ""
+
+msgid "The item could not be saved."
+msgstr ""
+
+msgid "Templates, content and add-ons that only licensed sites can download. A plan must include Templates and content, or Add-ons. When a license ends, a site keeps what it has and gets nothing new."
+msgstr ""
+
+msgid "Added. Sites notice it at their next check, within about 12 hours."
+msgstr ""
+
+msgid "Deleted here. Sites that have it keep it."
+msgstr ""
+
+#. translators: 1: folder, 2: constant
+#, php-format
+msgid "Your web server ignores the rules that close the folder %1$s. The file names can't be guessed, but to be safe, deny access to it in the web server's settings, or name a folder outside the website with %2$s in wp-config.php."
+msgstr ""
+
+msgid "Nothing here yet."
+msgstr ""
+
+msgid "Item"
+msgstr ""
+
+msgid "Version"
+msgstr ""
+
+msgid "Needs"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Downloads"
+msgstr ""
+
+msgid "Added"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "(older)"
+msgstr ""
+
+#. translators: 1: downloads, 2: sites
+#, php-format
+msgid "%1$s on %2$s sites"
+msgstr ""
+
+msgid "New version"
+msgstr ""
+
+#. translators: 1: item, 2: version
+#, php-format
+msgid "Delete %1$s %2$s"
+msgstr ""
+
+#. translators: 1: item, 2: version
+msgid "Delete"
+msgstr ""
+
+#. translators: %s: item
+#, php-format
+msgid "New version of %s"
+msgstr ""
+
+#. translators: %s: item
+msgid "Add an item"
+msgstr ""
+
+msgid "Add a product first, under Licenses > Settings."
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "ID"
+msgstr ""
+
+msgid "Lower case letters, digits, - or _, such as meeting-pack. The same ID with a higher version is an update."
+msgstr ""
+
+msgid "Needs plugin version"
+msgstr ""
+
+msgid "The lowest version of the product it works with. Empty: any."
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "Add to the library"
 msgstr ""
 
 #. translators: %s: price
@@ -2485,6 +2647,12 @@ msgstr ""
 msgid "Report"
 msgstr ""
 
+msgid "Library downloads"
+msgstr ""
+
+msgid "Last download"
+msgstr ""
+
 msgid "License credit"
 msgstr ""
 
@@ -2504,7 +2672,7 @@ msgstr ""
 
 #. translators: 1: days, 2: days, 3: days, 4: days
 #, php-format
-msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. If you change plans we keep the credit for your unused time on your account, with when and why it changed. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
+msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. We note which templates and add-ons a site downloaded, and when. If you change plans we keep the credit for your unused time on your account, with when and why it changed. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
 msgstr ""
 
 msgid "The same as without a license"
@@ -3178,9 +3346,6 @@ msgstr ""
 msgid "Visit"
 msgstr ""
 
-msgid "Version"
-msgstr ""
-
 msgid "Turned on"
 msgstr ""
 
@@ -3205,6 +3370,9 @@ msgid "Minimum only (the site opted out)"
 msgstr ""
 
 msgid "Copy setup"
+msgstr ""
+
+msgid "From the library"
 msgstr ""
 
 msgid "Block"

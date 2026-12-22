@@ -139,6 +139,31 @@ class CLS_Prices {
 	}
 
 	/**
+	 * Products sold as add-ons of this one (its "Add-on of"), for the signed terms:
+	 * [ { id, name, price, url } ], twenty at most. The price is the lowest one on
+	 * sale, or "" when there is none; only add-ons with a Buy page are listed.
+	 */
+	public static function addons( $slug ) {
+		$out = array();
+		foreach ( cls_products() as $id => $product ) {
+			if ( $product['addon_of'] !== $slug || (string) $id === (string) $slug || CLS_Closing::closed( $id ) ) {
+				continue;
+			}
+			$sale = current( self::on_sale( $id ) );
+			$url  = '' !== $product['buy_url'] || ! $sale ? $product['buy_url'] : $sale['product']->get_permalink();
+			if ( '' !== $url && count( $out ) < 20 ) {
+				$out[] = array(
+					'id'    => (string) $id,
+					'name'  => (string) $product['name'],
+					'price' => $sale ? self::price_text( $sale['product'], $sale['plan'] ) : '',
+					'url'   => (string) $url,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A subscription's billing period from a plan term: "+1 month" gives
 	 * [ 'month', 1 ], "+2 weeks" [ 'week', 2 ]. Null for lifetime or a date.
 	 */

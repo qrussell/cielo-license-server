@@ -48,6 +48,8 @@ class CLS_Audit {
 			'cls_webhooks'           => __( 'Webhooks saved', 'cielo-license-server' ),
 			'cls_webhook_test'       => __( 'Webhook test sent', 'cielo-license-server' ),
 			// Logged once done, not by their nonce.
+			'item_added'             => __( 'Library item added', 'cielo-license-server' ),
+			'item_deleted'           => __( 'Library item deleted', 'cielo-license-server' ),
 			'site_blocked'           => __( 'Site blocked', 'cielo-license-server' ),
 			'site_unblocked'         => __( 'Site unblocked', 'cielo-license-server' ),
 			'closing'                => __( 'Closing announced', 'cielo-license-server' ),

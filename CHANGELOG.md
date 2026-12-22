@@ -16,12 +16,14 @@ The shared integration standard is built: every plugin asks about its features t
 - **Change plans and renew on My licenses**: the key stays, unused time counts toward the new plan, and what is left stays on the account as credit that pays for renewals. The page says all of it before the checkout. Needs WooCommerce.
 - **Ask for a refund** on My licenses, for 30 days after first buying a product. The store gets an email and pays back in WooCommerce; nothing is refunded by itself.
 - **Grace days** per product: premium features keep working for some days after a license ends (none by default).
+- **Licenses > Library**: templates, content and add-ons that only licensed sites can download, with versions and download counts. The License box (SDK 1.2.5) installs and updates them; a site keeps what it has when its license ends.
+- **Add-on of**: sell a paid add-on plugin next to a free one, listed with its price in the free plugin's License box.
 - **Restore** can also add a backup's products, plans and terms that are missing, and the day each site was first seen.
 - The terms travel in every answer under a third signature (`terms`, `signature3`); older plugins ignore them and get what fits best in `features`.
 - **SDK 1.2.5**: follows the terms; `cielo_license_stopped()` for a plugin with no free use; a new site that never reaches the store works fully for 7 days, then as the plugin's own `cielo-license.json` says (fully, by default), and asks again after 1 hour, at 6 hours, then every 12.
 - **`cielo_license_allowed( 'slug', 'feature' )`** (SDK 1.2.4): one call before every premium feature. It reads the last signed answer and follows the product's *Features without a license*; the keys `templates` and `addons` also need a plan that includes them.
 - **Premium features** on the product's card: the feature keys, one sentence on what "off" means (shown in the License box while they are off), and how local sites that never reached the store behave. Licenses > Integrate writes them into `cielo-license.json`; *Set up a product from GitHub* reads them back.
-- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 53 license states and outages against it on a test site. New `tests/conformance_test.sh` (25 checks), `tests/product_terms_test.py` (38 checks), `tests/closing_test.py` (33 checks), `tests/sites_test.py` (40 checks), `tests/portal_test.py` (21 checks) and `tests/switch_test.py` (43 checks).
+- **Conformance test kit** (`test-kit/`): `check-files.php` checks a plugin's files against docs/STANDARD.md; `play-store.php` plays 53 license states and outages against it on a test site. New `tests/conformance_test.sh` (25 checks), `tests/product_terms_test.py` (38 checks), `tests/closing_test.py` (33 checks), `tests/sites_test.py` (40 checks), `tests/portal_test.py` (21 checks), `tests/switch_test.py` (43 checks) and `tests/library_test.py` (41 checks).
 - **Licenses > Integrate** shows the test kit, and which SDK version each installed plugin version ships.
 
 ### Changes
@@ -36,6 +38,7 @@ The shared integration standard is built: every plugin asks about its features t
 - *Move the license here* from outside a multisite network whose sites share one license slot frees the whole network. Before, the subsites kept the slot and the move was refused.
 
 ### Upgrading
+- The library adds two tables, `cls_items` and `cls_item_downloads`, and the folder `cls-library` in uploads. The External services text names it: paste the new text with SDK 1.2.5.
 - The database gets one more table, `cls_installs`: when each site was first and last seen with a product, its version and license. It is filled from the checks already on record. A site not heard from for 400 days is forgotten.
 - Plugins get this by shipping the new SDK folder. `features_unlocked()` and `includes()` work as before.
 

@@ -597,6 +597,15 @@ class CLS_Sites {
 			} );
 			</script>
 			<?php endif; ?>
+			<?php $downloads = CLS_Library::downloads_of( $domain ); ?>
+			<?php if ( $downloads ) : ?>
+				<h2><?php esc_html_e( 'From the library', 'cielo-license-server' ); ?></h2>
+				<ul>
+				<?php foreach ( $downloads as $d ) : ?>
+					<li><?php echo esc_html( $d['title'] . ' ' . $d['version'] . ' · ' . self::ago( (int) $d['last'] ) ); ?></li>
+				<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
 			<h2><?php esc_html_e( 'Block', 'cielo-license-server' ); ?></h2>
 			<p><?php esc_html_e( 'A blocked site can\'t activate a license, get a free one or get updates from this store. The plugin on it keeps working as it does without a license.', 'cielo-license-server' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

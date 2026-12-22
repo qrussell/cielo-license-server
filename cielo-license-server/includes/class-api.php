@@ -38,7 +38,7 @@ class CLS_API {
 	}
 
 	public static function routes() {
-		foreach ( array( 'activate', 'deactivate', 'verify', 'update', 'event' ) as $action ) {
+		foreach ( array( 'activate', 'deactivate', 'verify', 'update', 'event', 'catalog', 'fetch' ) as $action ) {
 			register_rest_route(
 				self::NS,
 				'/' . $action,
@@ -73,6 +73,15 @@ class CLS_API {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( __CLASS__, 'download' ),
+				'permission_callback' => '__return_true', // Public: the signed link is the proof.
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/item',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( 'CLS_Library', 'send' ),
 				'permission_callback' => '__return_true', // Public: the signed link is the proof.
 			)
 		);
@@ -481,6 +490,49 @@ class CLS_API {
 			$out['info'] = self::release_info( $release );
 		}
 		return self::answer( $out );
+	}
+
+	/**
+	 * Who asks for the library: [ license id (0 on the allow list), what it may have,
+	 * the answer to add to ], or a refusal.
+	 */
+	private static function library_call( $p ) {
+		if ( '' === $p['key'] ) {
+			$limits = cls_rate_limits();
+			if ( ! cls_rate_limit( 'api-known-' . cls_client_ip(), $limits['ip_known'], $limits['window'] ) || ( '' !== $p['domain'] && ! cls_rate_limit( 'site-' . $p['domain'], $limits['site'], $limits['window'] ) ) ) {
+				return self::rate_limited();
+			}
+			$full = cls_has_full_access( $p['domain'], $p['plugin'] ) && ! CLS_Sites::blocked( $p['domain'] );
+			return $full ? array( 0, array_keys( cls_include_types() ), array( 'status' => 'no_license' ) ) : self::answer( array( 'status' => 'no_license' ) );
+		}
+		list( $license, $refusal ) = self::check( $p );
+		if ( $refusal ) {
+			return $refusal;
+		}
+		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
+			return self::answer( array( 'status' => 'site_inactive' ) );
+		}
+		return array( $license['id'], cls_license_includes( $license ), self::for_site( self::valid( $license, $p['plugin'] ), $license, $p['domain'] ) );
+	}
+
+	/** The library's items this site may have (Licenses > Library), newest versions: "items", a JSON text whose SHA-256 is signed as package_sha256. */
+	public static function catalog( WP_REST_Request $request ) {
+		$p   = self::params( $request );
+		$who = self::library_call( $p );
+		return is_array( $who ) ? self::answer( array_merge( $who[2], CLS_Library::catalog( $p['plugin'], $who[1] ) ) ) : $who;
+	}
+
+	/** One item ("item", its ID): a signed one-hour link in "package" with its SHA-256, or no_item. */
+	public static function fetch( WP_REST_Request $request ) {
+		$p    = self::params( $request );
+		$body = $request->get_json_params();
+		$item = is_array( $body ) ? ( isset( $body['item'] ) ? $body['item'] : '' ) : $request->get_param( 'item' );
+		$who  = self::library_call( $p );
+		if ( ! is_array( $who ) ) {
+			return $who;
+		}
+		$link = CLS_Library::fetch( $p['plugin'], $who[1], is_string( $item ) ? sanitize_key( $item ) : '', $who[0], $p['domain'] );
+		return self::answer( $link ? array_merge( $who[2], $link ) : array( 'status' => 'no_item', 'error' => __( 'This item is not in the store\'s library for this license.', 'cielo-license-server' ) ) );
 	}
 
 	/**

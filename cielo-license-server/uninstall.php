@@ -31,8 +31,17 @@ do {
 	}
 } while ( $cls_ids );
 
+// The library's files.
+$cls_library = defined( 'CLS_LIBRARY_DIR' ) && CLS_LIBRARY_DIR ? untrailingslashit( CLS_LIBRARY_DIR ) : wp_upload_dir( null, false )['basedir'] . '/cls-library';
+foreach ( is_dir( $cls_library ) ? array_merge( glob( $cls_library . '/*.bin' ), array( $cls_library . '/.htaccess', $cls_library . '/web.config', $cls_library . '/index.php', $cls_library . '/probe.txt' ) ) : array() as $cls_file ) {
+	wp_delete_file( $cls_file );
+}
+if ( is_dir( $cls_library ) ) {
+	@rmdir( $cls_library ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Stays when something else is in it.
+}
+
 // The plugin's own tables.
-foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys' ) as $cls_table ) {
+foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys', 'cls_items', 'cls_item_downloads' ) as $cls_table ) {
 	$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . $cls_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Uninstall; a fixed table name.
 }
 

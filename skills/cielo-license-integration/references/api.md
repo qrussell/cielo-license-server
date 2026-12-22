@@ -143,6 +143,8 @@ Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
 | `free` | premium feature keys that need no license even so |
 | `trial_ends` | when this site's free trial ends or ended (Unix time); everything is on until then |
 | `grace` | days the premium features stay on after a license's `expires`. Left out when none |
+| `library` | a mark that changes when the product's library does; left out when it is empty |
+| `addons` | products sold as add-ons of this one: `[{ id, name, price, url }]`, `price` in words or empty |
 | `text` | usage terms to show in the license screen |
 | `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
 | `plans` | plans on sale: `[{ id, name, price, sites, includes }]`; show `price` as it is; `id` is the `plan` for `claim`; left out when nothing is on sale |
@@ -155,3 +157,7 @@ Ignore keys you don't know. Never replace saved terms with ones signed earlier (
 - **Successor:** save it apart from the terms, with the id of the key that signed it; the new server's answers don't repeat it. Before `at`, an answer without it cancels the move. After `at`, keep the new address first and the earlier ones as fallbacks, trust its `keys`, and when it has `keys` refuse answers dated `at` or later that are signed with the old key. Accept only an `https` address, and only keys whose id matches.
 
 Reference implementations: `scripts/verify_answer.py`, `scripts/verify-answer.mjs`.
+
+## Library (server 1.4.7)
+
+`catalog` (body as `verify`) answers `items`, a JSON text listing `{ slug, kind, version, title, size, sha256, needs }`; its SHA-256 is the signed `package_sha256`. `fetch` with `item` (slug) answers a one-hour link in `package` and the file's `package_sha256`, or `no_item`. Check the signature, the list's hash, and the file against the item's `sha256` in the list. `kind`: `template` and `content` are JSON data, never run; `addon` is a plugin zip. Installed items stay when a license ends.

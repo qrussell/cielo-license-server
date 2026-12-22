@@ -286,6 +286,14 @@ class CLS_Product_Terms {
 			if ( $plans ) {
 				$terms['plans'] = $plans;
 			}
+			$addons = CLS_Prices::addons( $slug );
+			if ( $addons ) {
+				$terms['addons'] = $addons;
+			}
+			$library = CLS_Library::mark( $slug );
+			if ( '' !== $library ) {
+				$terms['library'] = $library;
+			}
 		}
 		$account = (string) get_option( 'cls_account_url', '' );
 		if ( 0 === strpos( $account, 'https://' ) ) {
@@ -295,7 +303,7 @@ class CLS_Product_Terms {
 		/**
 		 * Filters a product's terms in a signed answer.
 		 *
-		 * @param array  $terms  features, ended, free, trial_ends, grace, text, plans, account, closing, successor (see docs/API.md).
+		 * @param array  $terms  features, ended, free, trial_ends, grace, text, plans, addons, library, account, closing, successor (see docs/API.md).
 		 * @param string $slug   Product slug.
 		 * @param string $domain The site asking.
 		 */

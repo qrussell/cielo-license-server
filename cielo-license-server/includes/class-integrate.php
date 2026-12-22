@@ -131,6 +131,7 @@ class CLS_Integrate {
 			'trial_days'     => (int) $p['trial_days'],
 			'grace_days'     => (int) $p['grace_days'],
 			'ended'          => $p['ended'],
+			'addon_of'       => $p['addon_of'],
 			'usage_terms'    => $p['usage_terms'],
 			'signed'         => isset( $p['signed'] ) ? $p['signed'] : 'off',
 			'multisite'      => isset( $p['multisite'] ) ? $p['multisite'] : 'network',
@@ -342,7 +343,7 @@ cielo_license_register( __FILE__ );</textarea>
 		$host  = (string) wp_parse_url( cls_api_url(), PHP_URL_HOST );
 		$text  = sprintf(
 			/* translators: 1: store name, 2: host name */
-			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain (and, on a multisite network where the plugin is turned on for the whole network, the main site\'s domain), the plugin\'s slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site\'s administrator chooses "Send only the minimum" in the plugin\'s License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-server' ),
+			__( 'Licenses and updates: this plugin contacts %1$s\'s license server (%2$s) when you use Get license, Activate or Deactivate, when you install a template or add-on from the store, when the plugin is turned off or deleted, and about twice a day with WordPress\'s update check. It sends the license key and email when one is saved, this site\'s domain (and, on a multisite network where the plugin is turned on for the whole network, the main site\'s domain), the plugin\'s slug and its version. With the update check it also sends whether the plugin is active and licensed and the WordPress and PHP versions, and, unless the site\'s administrator chooses "Send only the minimum" in the plugin\'s License box, a system report to help reproduce problems: web server, database, memory limits, language, multisite, theme and parent theme, the version of the license code, and the other active plugins with their versions. No names, email addresses, users or content are sent.', 'cielo-license-server' ),
 			cls_store_name(),
 			$host
 		);

@@ -91,6 +91,7 @@ function cls_products() {
 				'grace_days'     => 0,
 				'ended'          => 'same',
 				'usage_terms'    => '',
+				'addon_of'       => '', // The product this one is a paid add-on of.
 				'signed'         => 'off',
 				'multisite'      => 'network',
 				// The plugin's own part of cielo-license.json, kept so a new download has it.
@@ -1565,7 +1566,7 @@ KEY seen (seen)
 	dbDelta( CLS_Audit::schema( $charset ) );
 	dbDelta( CLS_Webhooks::schema( $charset ) );
 	dbDelta( CLS_Product_Terms::schema( $charset ) );
-	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ) ) as $sql ) {
+	foreach ( array_merge( CLS_Trends::schema( $charset ), CLS_Store::schema( $charset ), CLS_Library::schema( $charset ) ) as $sql ) {
 		dbDelta( $sql );
 	}
 }
@@ -1960,7 +1961,7 @@ function cls_get_or_create_customer( $email, $name = '', $notify = true ) {
 /* ---------- Upgrades ---------- */
 
 /** Settings version; raise it and add a step in cls_upgrade(). */
-define( 'CLS_DATA_VERSION', 12 );
+define( 'CLS_DATA_VERSION', 13 );
 
 /** Days a site without a license stays counted after its last check. */
 if ( ! defined( 'CLS_UNLICENSED_KEEP_DAYS' ) ) {
@@ -2044,6 +2045,9 @@ function cls_upgrade() {
 	if ( $from < 12 ) {
 		cls_create_tables(); // 1.4.7: Licenses > Sites.
 		CLS_Product_Terms::backfill();
+	}
+	if ( $from < 13 ) {
+		cls_create_tables(); // 1.4.7: the library.
 	}
 	update_option( 'cls_data_version', CLS_DATA_VERSION );
 }

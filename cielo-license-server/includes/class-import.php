@@ -148,6 +148,7 @@ class CLS_Import {
 			'trial_days'     => CLS_Product_Terms::clean_days( $text( 'trial_days' ) ),
 			'grace_days'     => CLS_Product_Terms::clean_days( $text( 'grace_days' ) ),
 			'ended'          => CLS_Product_Terms::clean_ended( $text( 'ended' ) ),
+			'addon_of'       => sanitize_key( $text( 'addon_of' ) ),
 			'usage_terms'    => CLS_Product_Terms::clean_text( isset( $data['usage_terms'] ) ? $data['usage_terms'] : '' ),
 			'signed'         => cls_clean_signed( $text( 'signed' ) ),
 			'multisite'      => cls_clean_multisite( $text( 'multisite' ) ),

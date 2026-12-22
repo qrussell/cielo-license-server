@@ -1100,6 +1100,7 @@ class CLS_Admin {
 					'name'    => array( __( 'Name', 'cielo-license-server' ), 'text', __( 'What customers see in emails, on the sign-up form and on My licenses.', 'cielo-license-server' ), 'Acme Widgets' ),
 					'repo'    => array( __( 'GitHub repo', 'cielo-license-server' ), 'text', __( 'owner/name of the GitHub repo whose releases sites update to (not the full link).', 'cielo-license-server' ), 'acme/widgets' ),
 					'buy_url' => array( __( 'Buy page', 'cielo-license-server' ), 'url', __( 'Where customers buy a license. The sign-up page links here once free licenses close, the plugin\'s Buy button opens it and renewal reminders point to it.', 'cielo-license-server' ), 'https://example.com/product/acme-widgets/' ),
+					'addon_of' => array( __( 'Add-on of', 'cielo-license-server' ), 'text', __( 'For a paid add-on plugin with a license of its own: the Product ID (slug) of the plugin it adds to. That plugin\'s License box then lists this add-on with its price and Buy page. The other plugin stays as it is whatever happens to this license.', 'cielo-license-server' ), 'acme-widgets' ),
 				),
 			),
 			'free'       => array(
@@ -1697,6 +1698,7 @@ class CLS_Admin {
 				'updates_url'    => isset( $row['updates_url'] ) && 0 === strpos( trim( (string) $row['updates_url'] ), 'https://' ) ? esc_url_raw( trim( (string) $row['updates_url'] ), array( 'https' ) ) : '',
 				'unlicensed'     => cls_clean_unlicensed( isset( $row['unlicensed'] ) ? sanitize_key( $row['unlicensed'] ) : '' ),
 				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
+				'addon_of'       => isset( $row['addon_of'] ) && sanitize_key( $row['addon_of'] ) !== $slug ? sanitize_key( $row['addon_of'] ) : '',
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
 				'free_features'  => implode( ', ', cls_clean_feature_keys( isset( $row['free_features'] ) && is_string( $row['free_features'] ) ? $row['free_features'] : '' ) ),
 				'trial_days'     => CLS_Product_Terms::clean_days( isset( $row['trial_days'] ) ? $row['trial_days'] : 0 ),

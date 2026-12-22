@@ -56,6 +56,7 @@ require_once __DIR__ . '/includes/class-sites.php';
 require_once __DIR__ . '/includes/class-signin.php';
 require_once __DIR__ . '/includes/class-prices.php';
 require_once __DIR__ . '/includes/class-switch.php';
+require_once __DIR__ . '/includes/class-library.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -91,6 +92,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 }
 CLS_Prices::init();
 CLS_Switch::init();
+CLS_Library::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which

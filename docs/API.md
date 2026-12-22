@@ -158,6 +158,8 @@ cls-sig-v2
 | `free` | premium feature keys that need no license even so. Left out when empty. |
 | `trial_ends` | when this site's free trial ends or ended (Unix time). Left out when the product has no trial. |
 | `grace` | days the premium features stay on after the license's `expires` day. Left out when none. During them `features` is `full` in the answer `expired`, for clients that don't read `terms`. |
+| `library` | a mark that changes when the product's library does; left out when it is empty |
+| `addons` | products sold as add-ons of this one: `[{ id, name, price, url }]`, `price` in words or empty |
 | `text` | usage terms to show in the License box. Left out when empty. |
 | `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
 | `plans` | the plans on sale, cheapest first, ten at most: `[{ id, name, price, sites, includes }]`. `price` is words to show as they are ("$20.00 for 1 year"); `sites` 0 means no limit; `id` is the `plan` for `claim`. Left out when nothing is on sale. |
@@ -245,16 +247,16 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 6. **Offers and features:** a plugin that has never had a signed answer works fully without a license, until further notice. Once it has one, follow the product's last signed `features` (licensed features need a valid license only when it says `licensed`), and take the License box's buttons (Get license, Buy a license, or a link to `buy_url`) and the no-license wording from the last signed `offers` / `unlicensed` (checked with `signature2`), keeping the plugin's own settings only until such an answer has arrived. **Local mode** (SDK 1.1.2): a site on a local domain (`localhost`, an IP address, `*.localhost`, `*.local`, `*.test`, `*.example`, `*.invalid`, `*.lan`, `*.internal`, `*.home.arpa`) and a private or loopback IP address, whose last call failed and which has never had a signed answer, follows the plugin's own `local_mode` (`full`, the default, or `free`: licensed features off) and shows no warnings. The first signed answer ends it for good. **Trial and end** (SDK 1.2.5): during the free trial everything works; once a trial or license has ended, follow `terms.ended`. A public site whose first call failed more than 7 days ago and that never had a signed answer follows the plugin's own `features` from its `cielo-license.json` (`full` by default); it asks again after 1 hour, at 6 hours, then every 12.
 7. Without a saved license, send only a keyless `update` (domain, plugin, version) and follow its answer (1.4.0; before, nothing was sent); check at most every 12 hours, in the background with a 5-second timeout an address, never while someone waits for a page unless they clicked (SDK 1.2.4); free the license on uninstall; list the store, and GitHub or the other host when a product uses them, under External services in the readme.
 
-## Planned: licensed templates and add-ons (not built yet)
-
-Approved 2026-12-18 as Phase 6; details may change before it is built.
+## Library: templates, content and add-ons (1.4.7)
 
 | Call | Body | Answer |
 | --- | --- | --- |
-| `catalog` (POST) | as `verify` | `valid` + `items`: `[{ id, kind, slug, version, title, size, sha256, needs }]` for the license's product, signed; `package_sha256` carries the SHA-256 of the `items` list as sent (JSON, no spaces), so the signed text format stays the same. Refusals as `verify`; `site_inactive` gets no items. |
-| `fetch` (POST) | as `verify` + `item` (id) | `valid` + `package` (a one-hour signed link) + `package_sha256` (the file's), signed. |
-| `item` (GET) | the signed link | streams the file from private storage; 403 once expired or no longer licensed. |
+| `catalog` (POST) | as `verify` | `valid` + `items`: a JSON text, a list of `{ slug, kind, version, title, size, sha256, needs }` with the newest version of each item this license's plan includes. `package_sha256` is the SHA-256 of that text, so the signature covers it. |
+| `fetch` (POST) | as `verify` + `item` (its slug) | `valid` + `package` (a signed link, good for one hour) + `package_sha256` (the file's) + `new_version`; `no_item` when this license can't have it. |
+| `item` (GET) | the link from `fetch` | the file; 403 (`link_expired`, `invalid`) once the hour is over or the license no longer allows it. |
 
-Clients check the signature and the file's SHA-256, keep templates as data (never run them), install add-on zips with WordPress's upgrader, and keep installed items when a license ends.
+`kind` is `template`, `content` (a JSON file each) or `addon` (a WordPress plugin's zip); `needs` is the lowest version of the product it works with, or empty. Refusals are those of `verify` and carry no items. A site on the allow list calls without a key and gets `no_license` with the items.
+
+A client must check the signature, the list against `package_sha256`, and the file against that item's `sha256` **in the list**, so one item can't be passed off as another. It keeps templates and content as data and never runs them, installs only what someone clicked, and keeps what is installed when a license ends. It needs to ask for the list only when `terms.library` or its own license has changed.
 
 Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.

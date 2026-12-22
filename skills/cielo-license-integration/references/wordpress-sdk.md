@@ -104,6 +104,8 @@ Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 o
 | `cielo_license_stopped( 'acme-widgets' )` | True when a plugin that declares `client.closed_off` must stop: its license or trial ended and the store's terms say so, or the store closed that way. Always false otherwise. |
 | `terms()`, `trial_ends()`, `closing()` | The product's signed terms, when this site's trial ends, and an announced closing. The License box shows all of it already. |
 | `grace_ends()` | Until when an ended license's premium features stay on (Unix time), or 0. `state()` is `grace` until then; `cielo_license_allowed()` already follows it. |
+| `catalog()`, `install_item( $id )`, `item_data( $id )`, `installed_items()`, `remove_item( $id )` | The store's library: what this site may have, installing on a click, an installed template's JSON as an array. The License box already lists and installs items. |
+| `addons()` | Add-on products the store sells for this plugin (name, price, url). The License box lists them. |
 | `offers()` | What the box offers now (`free`, `buy`, `buy_url`, `unlicensed`, `features`). Rarely needed in product code. |
 
 ### Gating premium features
@@ -137,7 +139,7 @@ Rules:
 - Gate both where a feature is shown (menu, button, block) and where it runs (REST, AJAX, cron, CLI).
 - Core features are never gated. Data made with a premium feature stays readable, exportable and deletable when it is off; only creating more may stop.
 - Prefer a free, license-optional core plugin plus a paid add-on plugin: when the add-on's license ends, only the add-on changes.
-- Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`.
+- Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`. Material that should not ship in the plugin goes in the store's library: read it with `item_data( 'meeting-pack' )` and escape it like any input. `catalog()` makes no request; call `install_item()` only on a click, after a capability and nonce check.
 - Trials, features that stay free, what happens after a license ends, a closing and a move to another server all come from the store: the same call covers them, and the plugin adds nothing.
 
 Only for a plugin with no free use at all:

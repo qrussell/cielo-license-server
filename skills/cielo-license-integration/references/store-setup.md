@@ -32,6 +32,7 @@ Add it by hand, or paste the product repo's GitHub link into **Set up a product 
 | License type | A shortcut that fills in the next fields: *License optional* (default), *License for updates*, *Free plugin, paid features*, *Free trial, then a license*. |
 | Free trial (days), After a license or trial ends, Free premium features, Usage terms | Sent to every site in the signed terms (SDK 1.2.5). A change can also apply to new installs only, or from a later day. |
 | Grace days after a license ends | Premium features stay on for this many days after a license ends (`terms.grace`). 0 by default. |
+| Add-on of | For a paid add-on plugin: the slug of the free plugin it adds to. That plugin's License box lists it with price and Buy page (`terms.addons`). |
 | Betas | *Sites running a beta* (default), *Every site*, *No one*. |
 
 Changes reach every installed copy at its next check (about 12 hours) without a product release.
@@ -87,6 +88,7 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 - **Installations**: active sites per product in the last 7/30 days, with and without a license, by version and address called.
 - **My licenses** (customer page): free a site, email the key, see notices. Customers sign in with an emailed link or a password. Set its https address in Settings, so paid licenses show **Manage my subscription** in the License box.
 - **Changing plans** (My licenses, needs WooCommerce; server 1.4.7): the customer keeps the key; unused days count toward the new plan, the rest stays as account credit (on the user's profile) and pays renewals. Plugins need no code: the next check brings the new plan.
+- **Library** (Licenses > Library, server 1.4.7): templates and content (JSON, never PHP) and add-ons (plugin zips) for licenses whose plan includes them. Same ID with a higher version = an update. Files are private in `uploads/cls-library`; on nginx deny that folder or set `CLS_LIBRARY_DIR`.
 - **Refunds**: customers can ask for one within 30 days of first buying the product; the store pays back in WooCommerce, newest order first, which turns the license off.
 - **Plans on sale**: a plan shows in the License box with its price and a Buy button once its WooCommerce product is published (a draft is not on sale).
 

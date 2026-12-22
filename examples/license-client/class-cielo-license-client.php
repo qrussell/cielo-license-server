@@ -291,6 +291,7 @@ class Cielo_License_Client {
 	/** Asks the store when the last answer has run out, and puts a new version in WordPress's update list. */
 	public function checkin() {
 		$this->latest();
+		$this->refresh_catalog();
 		$list = get_site_transient( 'update_plugins' );
 		if ( ! is_object( $list ) || empty( $list->checked ) ) {
 			return; // WordPress has not looked yet; it asks this client when it does.
@@ -766,6 +767,8 @@ class Cielo_License_Client {
 			'text'       => isset( $got['text'] ) && is_scalar( $got['text'] ) ? sanitize_textarea_field( (string) $got['text'] ) : '',
 			'closing'    => null,
 			'plans'      => array(),
+			'addons'     => array(),
+			'library'    => isset( $got['library'] ) && is_string( $got['library'] ) ? substr( sanitize_key( $got['library'] ), 0, 40 ) : '',
 			'account'    => isset( $got['account'] ) && is_string( $got['account'] ) ? esc_url_raw( $got['account'], array( 'https' ) ) : '',
 		);
 		foreach ( isset( $got['plans'] ) && is_array( $got['plans'] ) ? array_slice( $got['plans'], 0, 10 ) : array() as $plan ) {
@@ -776,6 +779,16 @@ class Cielo_License_Client {
 					'price'    => sanitize_text_field( $plan['price'] ),
 					'sites'    => isset( $plan['sites'] ) && is_numeric( $plan['sites'] ) ? max( 0, (int) $plan['sites'] ) : 0,
 					'includes' => array_values( array_filter( array_map( 'sanitize_key', array_filter( isset( $plan['includes'] ) ? (array) $plan['includes'] : array(), 'is_string' ) ) ) ),
+				);
+			}
+		}
+		foreach ( isset( $got['addons'] ) && is_array( $got['addons'] ) ? array_slice( $got['addons'], 0, 20 ) : array() as $addon ) {
+			if ( isset( $addon['id'], $addon['name'], $addon['url'] ) && is_string( $addon['id'] ) && is_string( $addon['name'] ) && is_string( $addon['url'] ) && '' !== esc_url_raw( $addon['url'], array( 'https', 'http' ) ) ) {
+				$terms['addons'][] = array(
+					'id'    => sanitize_key( $addon['id'] ),
+					'name'  => sanitize_text_field( $addon['name'] ),
+					'price' => isset( $addon['price'] ) && is_string( $addon['price'] ) ? sanitize_text_field( $addon['price'] ) : '',
+					'url'   => esc_url_raw( $addon['url'], array( 'https', 'http' ) ),
 				);
 			}
 		}
@@ -1097,6 +1110,270 @@ class Cielo_License_Client {
 		return $this->features_unlocked( in_array( $key, array( 'templates', 'addons' ), true ) ? $key : '' );
 	}
 
+	/* ---------- The store's library: templates, content and add-ons ---------- */
+
+	/** Add-ons the store sells for this plugin as products of their own: [ { id, name, price (words or ""), url } ]. */
+	public function addons() {
+		$terms = $this->terms();
+		return $terms && ! empty( $terms['addons'] ) && ! $this->closed() ? $terms['addons'] : array();
+	}
+
+	/**
+	 * The library items this site may have, by their ID: slug, kind (template,
+	 * content or addon), title, version, size, sha256, needs (lowest version of this
+	 * plugin, or ""), installed (the version here, or ""), update (a newer one than
+	 * here is offered) and fits (this plugin's version is high enough).
+	 *
+	 * Reads the saved list, which the regular check keeps current; no request.
+	 *
+	 * @param bool $fresh Ask the store now: only for a click, or in WP-Cron.
+	 */
+	public function catalog( $fresh = false ) {
+		if ( $fresh ) {
+			$this->ask_catalog();
+		}
+		$saved = get_option( $this->args['option'] . '_items' );
+		$here  = $this->installed_items();
+		$out   = array();
+		foreach ( is_array( $saved ) && isset( $saved['items'] ) && ! $this->closed() ? (array) $saved['items'] : array() as $slug => $item ) {
+			$item['installed'] = isset( $here[ $slug ] ) ? $here[ $slug ]['version'] : '';
+			$item['update']    = '' !== $item['installed'] && version_compare( $item['version'], $item['installed'], '>' );
+			$item['fits']      = '' === $item['needs'] || version_compare( $this->version(), $item['needs'], '>=' );
+			$out[ $slug ]      = $item;
+		}
+		return $out;
+	}
+
+	/** What the saved list was asked for: the store's library as it says it is now, and this site's license. */
+	protected function catalog_for() {
+		$terms   = $this->terms();
+		$license = $this->get();
+		return $terms && ! empty( $terms['library'] ) ? md5( implode( '|', array( $terms['library'], $license['key'], $license['status'], $license['plan'], implode( ',', (array) $license['includes'] ), $this->site() ) ) ) : '';
+	}
+
+	/** At the regular check: asks for the list only when the library or the license has changed. */
+	protected function refresh_catalog() {
+		$saved = get_option( $this->args['option'] . '_items' );
+		$for   = $this->catalog_for();
+		if ( '' === $for ) {
+			delete_option( $this->args['option'] . '_items' );
+		} elseif ( ! is_array( $saved ) || ! isset( $saved['for'] ) || $saved['for'] !== $for ) {
+			$this->ask_catalog();
+		}
+	}
+
+	/** @return true|WP_Error */
+	protected function ask_catalog() {
+		$data = $this->request( 'catalog', $this->get() );
+		if ( is_wp_error( $data ) ) {
+			return $data; // The saved list stays.
+		}
+		$items = array();
+		$text  = isset( $data['items'] ) && is_string( $data['items'] ) ? $data['items'] : '';
+		if ( '' !== $text && isset( $data['package_sha256'] ) && hash_equals( (string) $data['package_sha256'], hash( 'sha256', $text ) ) ) {
+			foreach ( (array) json_decode( $text, true ) as $item ) {
+				$slug = isset( $item['slug'] ) && is_string( $item['slug'] ) ? sanitize_key( $item['slug'] ) : '';
+				if ( '' === $slug || ! isset( $item['kind'], $item['version'], $item['sha256'] ) || ! in_array( $item['kind'], array( 'template', 'content', 'addon' ), true ) || ! preg_match( '/^[0-9a-f]{64}$/', (string) $item['sha256'] ) ) {
+					continue;
+				}
+				$items[ $slug ] = array(
+					'slug'    => $slug,
+					'kind'    => $item['kind'],
+					'title'   => isset( $item['title'] ) && is_string( $item['title'] ) && '' !== $item['title'] ? sanitize_text_field( $item['title'] ) : $slug,
+					'version' => sanitize_text_field( (string) $item['version'] ),
+					'size'    => isset( $item['size'] ) ? (int) $item['size'] : 0,
+					'sha256'  => (string) $item['sha256'],
+					'needs'   => isset( $item['needs'] ) && is_string( $item['needs'] ) ? sanitize_text_field( $item['needs'] ) : '',
+				);
+			}
+		} elseif ( '' !== $text ) {
+			return new WP_Error( 'license_items', __( 'The store\'s list does not check out, so it was not used.', 'cielo-license-client' ) );
+		}
+		update_option(
+			$this->args['option'] . '_items',
+			array(
+				'for'   => $this->catalog_for(),
+				'items' => $items,
+			),
+			false
+		);
+		return true;
+	}
+
+	/** What was installed from the library, by ID: { kind, title, version, at, plugin (an add-on's plugin file, or "") }. */
+	public function installed_items() {
+		$here = get_option( $this->args['option'] . '_library' );
+		return is_array( $here ) ? $here : array();
+	}
+
+	/**
+	 * An installed template's or content item's data (its JSON as an array), or
+	 * null when it is not here. It stays after the license ends.
+	 */
+	public function item_data( $slug ) {
+		$data = get_option( $this->args['option'] . '_item_' . sanitize_key( $slug ) );
+		return is_array( $data ) ? $data : null;
+	}
+
+	/**
+	 * Installs a library item, or the newer version of one, for a click: asks the
+	 * store for its link, checks the file against the signed list, then keeps a
+	 * template's or content's data (item_data()) or installs an add-on's zip as a
+	 * plugin, without turning it on. An add-on needs a user who may install plugins.
+	 *
+	 * @return array|WP_Error The item as in installed_items().
+	 */
+	public function install_item( $slug ) {
+		$slug  = sanitize_key( $slug );
+		$items = $this->catalog();
+		if ( ! isset( $items[ $slug ] ) ) {
+			$items = $this->catalog( true );
+		}
+		if ( ! isset( $items[ $slug ] ) ) {
+			return new WP_Error( 'license_item', __( 'The store does not offer this item for this license.', 'cielo-license-client' ) );
+		}
+		if ( ! $items[ $slug ]['fits'] ) {
+			/* translators: 1: plugin name, 2: version */
+			return new WP_Error( 'license_item_needs', sprintf( __( 'This item needs %1$s %2$s or later. Update the plugin first.', 'cielo-license-client' ), $this->args['name'], $items[ $slug ]['needs'] ) );
+		}
+		if ( 'addon' === $items[ $slug ]['kind'] && ! current_user_can( 'install_plugins' ) ) {
+			return new WP_Error( 'license_item_may', __( 'You can\'t install plugins on this site.', 'cielo-license-client' ) );
+		}
+		$data = $this->request( 'fetch', $this->get(), array( 'item' => $slug ) );
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		if ( empty( $data['package'] ) || empty( $data['package_sha256'] ) ) {
+			return new WP_Error( 'license_item', 'no_item' === $data['status'] ? __( 'The store does not offer this item for this license.', 'cielo-license-client' ) : $this->status_text( $data['status'], $data ) );
+		}
+		if ( $data['package_sha256'] !== $items[ $slug ]['sha256'] ) {
+			$items = $this->catalog( true ); // A newer version came since the list was saved.
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		$file = download_url( (string) $data['package'] );
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+		// The list is signed too: the file must be this item, not another one of the store's.
+		if ( ! isset( $items[ $slug ] ) || ! hash_equals( $items[ $slug ]['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
+			wp_delete_file( $file );
+			return new WP_Error( 'license_item_mismatch', __( 'The download does not match the item the store announced, so it was not installed.', 'cielo-license-client' ) );
+		}
+		$plugin = '';
+		if ( 'addon' === $items[ $slug ]['kind'] ) {
+			$plugin = $this->install_zip( $file );
+		} else {
+			$content = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A downloaded file.
+			if ( is_array( $content ) ) {
+				update_option( $this->args['option'] . '_item_' . $slug, $content, false );
+			} else {
+				$plugin = new WP_Error( 'license_item_data', __( 'The item is not readable, so it was not installed.', 'cielo-license-client' ) );
+			}
+		}
+		wp_delete_file( $file );
+		if ( is_wp_error( $plugin ) ) {
+			return $plugin;
+		}
+		$here          = $this->installed_items();
+		$here[ $slug ] = array(
+			'kind'    => $items[ $slug ]['kind'],
+			'title'   => $items[ $slug ]['title'],
+			'version' => $items[ $slug ]['version'],
+			'at'      => time(),
+			'plugin'  => $plugin,
+		);
+		update_option( $this->args['option'] . '_library', $here, false );
+		/**
+		 * Fires after an item was installed or updated: "<option>_item_installed".
+		 *
+		 * @param string $slug The item's ID.
+		 * @param array  $item kind, title, version, at, plugin.
+		 */
+		do_action( $this->args['option'] . '_item_installed', $slug, $here[ $slug ] );
+		return $here[ $slug ];
+	}
+
+	/** Installs an add-on's zip over an earlier version. @return string|WP_Error Its plugin file. */
+	protected function install_zip( $file ) {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		if ( 'direct' !== get_filesystem_method( array(), WP_PLUGIN_DIR ) ) {
+			return new WP_Error( 'license_item_files', __( 'WordPress can\'t write to the plugins folder here without a password, so the add-on was not installed.', 'cielo-license-client' ) );
+		}
+		$upgrader = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
+		$done     = $upgrader->install( $file, array( 'overwrite_package' => true ) );
+		$plugin   = true === $done ? $upgrader->plugin_info() : '';
+		if ( is_wp_error( $done ) || ! $plugin ) {
+			return is_wp_error( $done ) ? $done : new WP_Error( 'license_item_zip', __( 'WordPress could not install the add-on.', 'cielo-license-client' ) );
+		}
+		return (string) $plugin;
+	}
+
+	/** Forgets a template or content item here. An add-on is deleted on the Plugins screen, like any plugin. */
+	public function remove_item( $slug ) {
+		$slug = sanitize_key( $slug );
+		$here = $this->installed_items();
+		if ( ! isset( $here[ $slug ] ) || 'addon' === $here[ $slug ]['kind'] ) {
+			return false;
+		}
+		unset( $here[ $slug ] );
+		delete_option( $this->args['option'] . '_item_' . $slug );
+		return update_option( $this->args['option'] . '_library', $here, false );
+	}
+
+	/** In the License box: the library's items with Install and Update, and the store's add-on products. */
+	protected function render_items() {
+		$id    = $this->args['option'];
+		$kinds = array(
+			'template' => __( 'Template', 'cielo-license-client' ),
+			'content'  => __( 'Content', 'cielo-license-client' ),
+			'addon'    => __( 'Add-on', 'cielo-license-client' ),
+		);
+		$items = $this->catalog();
+		$here  = $this->installed_items();
+		if ( $items ) :
+			?>
+			<h3><?php esc_html_e( 'Included with your license', 'cielo-license-client' ); ?></h3>
+			<table class="widefat striped" style="max-width:720px;margin:1em 0">
+				<tbody>
+				<?php foreach ( $items as $slug => $item ) : ?>
+					<tr>
+						<td><strong><?php echo esc_html( $item['title'] ); ?></strong> <?php echo esc_html( $item['version'] ); ?><br><span class="description"><?php echo esc_html( $kinds[ $item['kind'] ] ); ?></span></td>
+						<td>
+						<?php if ( ! $item['fits'] ) : ?>
+							<?php echo esc_html( sprintf( /* translators: 1: plugin name, 2: version */ __( 'Needs %1$s %2$s', 'cielo-license-client' ), $this->args['name'], $item['needs'] ) ); ?>
+						<?php elseif ( '' !== $item['installed'] && ! $item['update'] ) : ?>
+							<?php esc_html_e( 'Installed', 'cielo-license-client' ); ?>
+							<?php if ( 'addon' === $item['kind'] && ! empty( $here[ $slug ]['plugin'] ) && ! is_plugin_active( $here[ $slug ]['plugin'] ) ) : ?>
+								&middot; <a href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'turn it on under Plugins', 'cielo-license-client' ); ?></a>
+							<?php endif; ?>
+						<?php else : ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="<?php echo esc_attr( $id ); ?>"><input type="hidden" name="do" value="item"><input type="hidden" name="item" value="<?php echo esc_attr( $slug ); ?>">
+								<?php wp_nonce_field( $id, $id . '_nonce', true ); ?>
+								<button class="button" aria-label="<?php echo esc_attr( ( $item['update'] ? __( 'Update', 'cielo-license-client' ) : __( 'Install', 'cielo-license-client' ) ) . ' ' . $item['title'] ); ?>"><?php echo esc_html( $item['update'] ? __( 'Update', 'cielo-license-client' ) : __( 'Install', 'cielo-license-client' ) ); ?></button>
+							</form>
+						<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php
+		endif;
+		if ( $this->addons() ) :
+			?>
+			<h3><?php esc_html_e( 'Add-ons', 'cielo-license-client' ); ?></h3>
+			<ul>
+			<?php foreach ( $this->addons() as $addon ) : ?>
+				<li><a href="<?php echo esc_url( $addon['url'] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $addon['name'] ); ?></a><?php echo esc_html( '' !== $addon['price'] ? ' (' . $addon['price'] . ')' : '' ); ?></li>
+			<?php endforeach; ?>
+			</ul>
+			<?php
+		endif;
+	}
+
 	/* ---------- System report ---------- */
 
 	/** Site-wide choice, shared by every plugin that uses this client: "full" (default) or "minimum". */
@@ -1268,6 +1545,11 @@ class Cielo_License_Client {
 			// While the plugin stays, so do the product's terms (a trial, a closing) and the store's new address.
 			delete_option( $this->args['option'] . '_terms' );
 			delete_option( $this->args['option'] . '_moves' );
+			delete_option( $this->args['option'] . '_items' );
+			foreach ( array_keys( $this->installed_items() ) as $slug ) {
+				delete_option( $this->args['option'] . '_item_' . $slug );
+			}
+			delete_option( $this->args['option'] . '_library' );
 		}
 		foreach ( array( 'cls_client_', 'cls_client_anon_' ) as $cache ) {
 			delete_transient( $cache . md5( $this->args['option'] ) );
@@ -2166,6 +2448,7 @@ class Cielo_License_Client {
 				<p><strong><?php esc_html_e( 'Premium features are off on this site:', 'cielo-license-client' ); ?></strong> <?php echo esc_html( $this->args['premium_off'] ); ?></p>
 			<?php endif; ?>
 			<?php $this->render_plans( ! $active && ! $claim && $offers['buy'] ); ?>
+			<?php $this->render_items(); ?>
 			<?php if ( '' !== $this->usage_terms() ) : ?>
 				<p class="description"><?php echo nl2br( esc_html( $this->usage_terms() ) ); ?></p>
 			<?php endif; ?>
@@ -2316,6 +2599,10 @@ class Cielo_License_Client {
 				exit;
 			}
 			$message = is_wp_error( $result ) ? $result->get_error_message() : __( 'Check your email and click the link in it.', 'cielo-license-client' );
+		} elseif ( 'item' === $do ) {
+			$result  = $this->install_item( isset( $_POST['item'] ) ? sanitize_key( wp_unslash( $_POST['item'] ) ) : '' );
+			/* translators: 1: item, 2: version */
+			$message = is_wp_error( $result ) ? $result->get_error_message() : sprintf( __( 'Installed: %1$s %2$s.', 'cielo-license-client' ), $result['title'], $result['version'] );
 		} elseif ( 'check_claim' === $do ) {
 			$result  = $this->poll_claim();
 			$message = is_wp_error( $result ) ? $result->get_error_message() : ( 'active' === $result ? __( 'License activated. This site now gets updates.', 'cielo-license-client' ) : __( 'Not confirmed yet.', 'cielo-license-client' ) );
@@ -2344,6 +2631,9 @@ class Cielo_License_Client {
 			$data        = $this->check( true );
 			$message = null === $data ? __( 'The license server did not answer. Please try again later.', 'cielo-license-client' ) : $this->status_text( $data['status'], $data );
 			delete_site_transient( 'update_plugins' );
+		}
+		if ( in_array( $do, array( 'activate', 'move', 'check_claim', 'check' ), true ) ) {
+			$this->refresh_catalog(); // Only asks when the library or this license changed.
 		}
 		wp_safe_redirect( add_query_arg( $id . '_msg', rawurlencode( $message ), remove_query_arg( $id . '_msg', $back ) ) . '#' . $id );
 		exit;

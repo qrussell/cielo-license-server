@@ -234,7 +234,7 @@ Example: a plugin sold as lifetime for $59 or yearly for $19, with a templates p
 | `acme-widgets` | `yearly` | Yearly | 102 | 19 | +1 year | 1 | Updates |
 | `acme-widgets` | `templates` | Templates pack | 103 | 29 | | 1 | Templates and content |
 
-A license follows its plan: change a plan's *Includes* and every license on it changes. The license screen can give one license its own list instead. All-access licenses include everything. Licensed templates and add-ons are planned (see [API.md](API.md), "Planned"); today *includes* already reaches your plugin, so it can unlock what you ship.
+A license follows its plan: change a plan's *Includes* and every license on it changes. The license screen can give one license its own list instead. All-access licenses include everything. *Templates and content* and *Add-ons* also open the [library](#library-templates-content-and-add-ons) to the license.
 
 ### Prices
 
@@ -249,6 +249,38 @@ Set each plan's price here, on the license server, and the server keeps its WooC
 - A price that isn't a number (such as `six`) is not saved; the earlier price is kept and a notice says so.
 - **In the plugin** (1.4.7, SDK 1.2.5): the License box lists the plans on sale with name, price, sites and what each includes, cheapest first, and a **Buy** button for each. A plan is on sale once its WooCommerce product is **published**, in stock and can be bought; a draft is not shown, and no Buy button appears for it. The price is the one your shop shows, sale prices included, with the term in words ("$20.00 for 1 year", "$99.00 once"; a WooCommerce subscription says "every 1 year"). A change reaches sites with their next check, within about 12 hours.
 - **cielo-license.json** can set `price` on the product and on each plan.
+
+### Library: templates, content and add-ons
+
+Licenses > **Library** holds what only licensed sites get: it stays on your store and downloads to a site with a valid license whose plan includes it. A copy of your plugin without its license code still lacks it.
+
+| Kind | What it is | File | The plan includes |
+| --- | --- | --- | --- |
+| **Template** | A design or template pack your plugin uses | JSON, up to 2 MB, no PHP | Templates and content |
+| **Content** | Presets, blocks or texts that keep arriving | JSON, up to 2 MB, no PHP | Templates and content |
+| **Add-on** | A plugin of its own that adds to this one | A plugin's zip | Add-ons |
+
+1. Tick what the plan includes on its card under Settings > Plans.
+2. Under Licenses > Library choose the product and kind, give the item a title, an ID (such as `meeting-pack`) and a version, and upload the file. *Needs plugin version* keeps it from sites with an older plugin.
+3. Sites notice at their next check (SDK 1.2.5). Their License box lists the items under **Included with your license**, with **Install** and, for a higher version of the same ID, **Update**.
+
+- **When a license ends** a site keeps what it installed and gets nothing new.
+- **Sites with full access** (allow list) get every item without a key.
+- **Downloads** are counted per version and site, without IP addresses. A site's page under Licenses > Sites lists its own.
+- **The files** are in `wp-content/uploads/cls-library`, closed by rules that Apache, LiteSpeed and IIS follow, under names nobody can guess. nginx ignores such rules: the page tells you, and you can deny `/wp-content/uploads/cls-library/` there or name a folder outside the website with `define( 'CLS_LIBRARY_DIR', '/path/to/folder' );`. Files are not in the license backup: include the folder in your site's backup.
+- Add-on code must be GPL, like the plugin it extends. Templates and content can have terms of their own.
+
+How your plugin uses an item is in [section 6](#use-items-from-the-library).
+
+### Paid add-ons for a free plugin
+
+The recommended way to sell more: the plugin stays free and works without a license; the paid part is a plugin of its own with a product, plans and a license of its own. When that license ends, only the add-on changes.
+
+1. Add the add-on as a product (Settings > Products), with its plans, *Need a license* and its Buy page.
+2. Fill in **Add-on of** with the free plugin's Product ID. The free plugin's License box then lists the add-on with its price and a link (SDK 1.2.5).
+3. Ship the SDK in both plugins. In the add-on's header, `Requires Plugins:` names the free plugin's folder.
+
+Use the library's kind *Add-on* instead when one license of the main plugin should include it.
 
 ## 5. Give out licenses
 
@@ -437,6 +469,19 @@ It shows the status, **Get license** and **Buy a license** as the store offers t
 
 To unlock what a plan includes, use `$acme_license->includes( 'templates' )` (or `'addons'`, `'updates'`): true only while the license is valid here and its last signed answer included it. `$acme_license->is_active()` says whether any valid license is active. Both read the saved answer and make no request. Don't switch core features off without a license: the model is "a license brings updates". For features that should need a license, gate them with `$acme_license->features_unlocked()`: true until the store's product is set to *Features without a license: Need a license*, so a plugin can ship free now and turn paid later from the store alone.
 
+#### Use items from the library
+
+The License box installs and updates items by itself. To use them, or to show them in a screen of your own (SDK 1.2.5):
+
+```php
+$license = cielo_license( 'acme-widgets' );
+$pack    = $license->item_data( 'meeting-pack' );   // The JSON as an array, or null when it is not installed.
+$items   = $license->catalog();                     // What this site may have: title, kind, version, installed, update, fits.
+$result  = $license->install_item( 'meeting-pack' ); // On a click: installs or updates it; WP_Error when it can't.
+```
+
+`catalog()` reads the list the regular check brought and makes no request. Check the capability and a nonce before `install_item()`. An add-on is installed as a plugin and left turned off. Treat a template's data like any input: escape it where you show it. The action `<option>_item_installed` runs after each install.
+
 #### Step 4: free the license on uninstall
 
 In `uninstall.php`, build the client with the same settings (keep them in one function you can call from both files) and call:
@@ -448,7 +493,7 @@ $acme_license->deactivate();
 
 #### Step 5: say what it sends
 
-In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme, the version of the license code and other active plugins), when (on Get license, Activate, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check; without a saved license no key or email is sent), and link your terms and privacy policy.
+In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme, the version of the license code and other active plugins), when (on Get license, Activate, Deactivate, when something from the library is installed, when the plugin is turned off or deleted, and about twice a day with WordPress's update check; without a saved license no key or email is sent), and link your terms and privacy policy.
 
 ### Client rules
 

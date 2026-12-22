@@ -16,6 +16,7 @@
   "features": "full",
   "trial_days": 0,
   "grace_days": 0,
+  "addon_of": "",
   "ended": "same",
   "free_features": [],
   "usage_terms": "",

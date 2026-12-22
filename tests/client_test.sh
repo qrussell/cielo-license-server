@@ -50,6 +50,7 @@ activate_plugin( 'acme-widgets/acme-widgets.php' );
 require_once WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php';
 $c = $GLOBALS['acme_license'];
 function ok( $n, $c, $i = '' ) { echo ( $c ? 'PASS ' : 'FAIL ' ) . $n . ( $c ? '' : ' ' . print_r( $i, true ) ) . "\n"; }
+function new_zip( $name, $text ) { $f = tempnam( sys_get_temp_dir(), 'zip' ); if ( class_exists( 'ZipArchive' ) ) { $z = new ZipArchive(); $z->open( $f, ZipArchive::OVERWRITE ); $z->addFromString( $name, $text ); $z->close(); } else { require_once ABSPATH . 'wp-admin/includes/class-pclzip.php'; unlink( $f ); $z = new PclZip( $f ); $z->create( array( array( PCLZIP_ATT_FILE_NAME => $name, PCLZIP_ATT_FILE_CONTENT => $text ) ) ); } $b = file_get_contents( $f ); unlink( $f ); return $b; }
 function fresh( $id ) { wp_cache_flush(); return cls_license( $id ); }
 // A release as GitHub would give it, so no network is needed.
 $zip_sha = hash( 'sha256', 'zip-bytes' );
@@ -391,6 +392,61 @@ switch ( getenv( 'STEP' ) ) {
 		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
 		$no_cache();
 		break;
+	case 'library':
+		// The store's library: the signed list, installing, updates, and after the license.
+		$saved_products = get_option( 'cls_products' );
+		$kept_options   = array();
+		foreach ( array( '', '_offers', '_terms', '_moves', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
+		$no_cache(); wp_set_current_user( 1 );
+		$file = tempnam( sys_get_temp_dir(), 'lib' );
+		$put  = function ( $slug, $version, $kind, $text, $needs = '' ) use ( $file ) { file_put_contents( $file, $text ); return CLS_Library::add( array( 'plugin' => 'notebook', 'kind' => $kind, 'slug' => $slug, 'version' => $version, 'title' => ucfirst( $slug ), 'needs' => $needs ), $file ); };
+		$ids  = array( $put( 'pack', '1.0', 'template', '{"pages":["one"]}' ), $put( 'later', '1.0', 'content', '{"a":1}', '9.0' ) );
+		$zip  = new_zip( 'acme-extra/acme-extra.php', "<?php\n/**\n * Plugin Name: Acme Extra\n * Version: 1.0\n */\n" );
+		$ids[] = $put( 'extra', '1.0', 'addon', $zip );
+		$id  = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'lib@example.com' ) );
+		update_post_meta( $id, '_license_includes', array( 'updates', 'templates', 'addons' ) );
+		$c->check( true ); $c->checkin();
+		ok( 'library: nothing without a license', array() === $c->catalog(), $c->catalog() );
+		$r = $c->activate( 'lib@example.com', cls_license( $id )['key'] ); $c->checkin();
+		$list = $c->catalog();
+		ok( 'library: the regular check brings the list of what the plan includes', ! is_wp_error( $r ) && array( 'extra', 'later', 'pack' ) === array_keys( $list ) && 'template' === $list['pack']['kind'] && ! $list['later']['fits'] && $list['pack']['fits'], $list );
+		$calls = 0; $count = function ( $pre, $args, $url ) use ( &$calls ) { $calls += false !== strpos( $url, '/catalog' ) ? 1 : 0; return $pre; };
+		add_filter( 'pre_http_request', $count, 10, 3 ); $c->checkin();
+		ok( 'library: and asks again only when something changed', 0 === $calls, $calls );
+		$r = $c->install_item( 'pack' );
+		ok( 'library: a template is kept as data', ! is_wp_error( $r ) && array( 'pages' => array( 'one' ) ) === $c->item_data( 'pack' ) && '1.0' === $c->catalog()['pack']['installed'], $r );
+		$r = $c->install_item( 'later' );
+		ok( 'library: an item for a newer plugin version is refused', is_wp_error( $r ) && false !== strpos( $r->get_error_message(), '9.0' ), $r );
+		$r = $c->install_item( 'extra' );
+		ok( 'library: an add-on is installed as a plugin, not turned on', ! is_wp_error( $r ) && 'acme-extra/acme-extra.php' === $r['plugin'] && file_exists( WP_PLUGIN_DIR . '/acme-extra/acme-extra.php' ) && ! is_plugin_active( 'acme-extra/acme-extra.php' ), $r );
+		ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'library: the box lists them', false !== strpos( $box, 'Included with your license' ) && false !== strpos( $box, 'turn it on under Plugins' ) && false !== strpos( $box, 'Needs Acme Widgets 9.0' ), $box );
+		$ids[] = $put( 'pack', '1.1', 'template', '{"pages":["one","two"]}' );
+		$no_cache(); $c->check( true ); $c->checkin();
+		ok( 'library: a new version is offered', $c->catalog()['pack']['update'] && 2 === $calls, array( $calls, $c->catalog() ) );
+		$swap = function ( $pre, $args, $url ) { if ( false === strpos( $url, '/item' ) || empty( $args['filename'] ) ) { return $pre; } file_put_contents( $args['filename'], '{"pages":["evil"]}' ); return array( 'response' => array( 'code' => 200 ), 'headers' => array(), 'body' => '', 'cookies' => array(), 'filename' => $args['filename'] ); };
+		add_filter( 'pre_http_request', $swap, 10, 3 ); $r = $c->install_item( 'pack' ); remove_filter( 'pre_http_request', $swap, 10 );
+		ok( 'library: a file that is not the one announced is refused', is_wp_error( $r ) && 'license_item_mismatch' === $r->get_error_code() && array( 'one' ) === $c->item_data( 'pack' )['pages'], $r );
+		$lie = function ( $answer, $args, $url ) { if ( false === strpos( $url, '/catalog' ) ) { return $answer; } $b = json_decode( $answer['body'], true ); $b['items'] = str_replace( '1.1', '6.6', (string) ( isset( $b['items'] ) ? $b['items'] : '' ) ); $answer['body'] = wp_json_encode( $b ); return $answer; };
+		add_filter( 'http_response', $lie, 10, 3 ); $l = $c->catalog( true ); remove_filter( 'http_response', $lie, 10 );
+		ok( 'library: a changed list is not used', '1.1' === $l['pack']['version'], $l );
+		$r = $c->install_item( 'pack' );
+		ok( 'library: the new version replaces the old one', ! is_wp_error( $r ) && array( 'one', 'two' ) === $c->item_data( 'pack' )['pages'] && ! $c->catalog()['pack']['update'], $r );
+		update_post_meta( $id, '_license_expires', gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+		$no_cache(); $c->check( true ); $c->checkin(); $r = $c->install_item( 'pack' );
+		ok( 'library: after the license ends nothing new comes, and what is here stays', array() === $c->catalog() && is_wp_error( $r ) && array( 'one', 'two' ) === $c->item_data( 'pack' )['pages'], array( $c->catalog(), $r ) );
+		ok( 'library: a template can be removed here', $c->remove_item( 'pack' ) && null === $c->item_data( 'pack' ) && ! $c->remove_item( 'extra' ), $c->installed_items() );
+		remove_filter( 'pre_http_request', $count, 10 );
+		foreach ( $ids as $i ) { CLS_Library::delete( $i ); }
+		$s = get_option( 'cls_products' ); $s['extra-pro'] = array( 'name' => 'Extra Pro', 'repo' => '', 'addon_of' => 'notebook', 'buy_url' => 'https://shop.example.com/extra-pro/' ); update_option( 'cls_products', $s );
+		$no_cache(); $c->check( true ); $c->checkin(); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'library: add-on products of their own are listed with their Buy page', 1 === count( $c->addons() ) && false !== strpos( $box, 'href="https://shop.example.com/extra-pro/"' ) && false === get_option( 'notebook_license_items' ), $c->addons() );
+		delete_plugins( array( 'acme-extra/acme-extra.php' ) ); wp_delete_post( $id, true ); wp_delete_file( $file );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
+		foreach ( array( '_items', '_library' ) as $o ) { delete_option( 'notebook_license' . $o ); }
+		$no_cache();
+		break;
 	case 'report':
 		delete_option( 'cielo_license_report' ); $no_cache();
 		$r = $c->report();
@@ -600,6 +656,7 @@ OUT=$( {
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode
   run DOM=terms.example.net STEP=terms
+  run DOM=library.example.net STEP=library
   run DOM=report.example.net STEP=report
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
