@@ -22,13 +22,13 @@ Each license has:
 
 | | |
 | --- | --- |
-| **Key** | `CIELO-` and 20 letters and digits. Made by the server, never changes (also on renewal). |
+| **Key** | `CIELO-` and 20 letters and digits. Made by the server. It stays the same, also on renewal, unless you [issue a new one](#8-day-to-day). |
 | **Owner email** | A site must send the email and the key together. The account with this email sees the license on **My licenses**. |
 | **Plugin** | One product slug, or `all-access` (every product; given by hand only). |
 | **Kind** | Free (sign-up form), paid (WooCommerce) or given by hand. |
-| **Plan** | The license type, such as `free`, `lifetime` or `yearly` (section 4). It decides the term, sites and what the license **includes**: `updates`, `templates`, `addons`. |
+| **Plan** | The license type, such as `free`, `lifetime` or `yearly` (section 4). It decides the term, sites and what the license **includes**: `updates`, `templates`, `addons`, `support`. |
 | **Updates through** | A date, or blank for lifetime. After it, updates stop; the plugin keeps working. |
-| **Sites at a time** | Usually 1. 0 means no limit. Local and test sites never count. |
+| **Sites at a time** | How many sites the same key can be active on. Usually 1; 0 means no limit. Local, test and staging sites never count, and a multisite network can count once. See [How sites are counted](#how-sites-are-counted). |
 | **Status** | Active, revoked (turned off by you) or expired. |
 
 ## 2. How the pieces fit
@@ -105,9 +105,9 @@ Instead of typing a product in, let the plugin's repo describe it. The repo has 
 2. Click **Fill in from GitHub**. The server reads the file and fills in the product card and its plan cards, open and highlighted. Nothing is saved yet.
 3. Check the highlighted cards, change anything, then **Save Changes**.
 
-Running it again for an existing slug fills that card in again and replaces its plans on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file.
+Running it again for an existing slug fills that card in again and replaces its plans on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file. A field the file leaves out is filled in with its default, so look over the whole card before you save.
 
-`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), `features` (`full`, `licensed`), and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), `features` (`full`, `licensed`), `signed` (`off` = default, `require`: *Release signatures*), `multisite` (`network` = default, `site`: *Multisite networks*), `price`, and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id", "price" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
 
 ### Product basics
 
@@ -135,7 +135,66 @@ Free keys come from the sign-up form (`[cielo_license_signup product="slug"]`) a
 | **WooCommerce product id** | The WooCommerce product that sells this license. Find the id under Products > All Products (point at a product; the id shows under its name). 0 or empty: no paid licenses through this card, unless you set a *Price* (then a product is made for you); [plans](#plans-several-license-types-per-plugin) can still sell some. |
 | **Price** | What a paid license costs, such as `49` or `9.99`, in the store's currency. See [Prices](#prices). Empty: set the price in WooCommerce as before. |
 | **Paid updates end** | How long a paid license gets updates, counted from the order: a date, a length of time (`+1 year`), or empty for lifetime. |
-| **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local, test and staging sites (`localhost`, `.local`, `.test`, private IP addresses, and the Test and staging sites list) never count. Changing it affects new licenses only; change an existing license on its own screen. |
+| **Sites** | How many sites a new license can be active on at a time (free and paid). Default 1. 0 = no limit. Local, test and staging sites never count. Changing it affects new licenses only; change an existing license on its own screen. See [How sites are counted](#how-sites-are-counted). |
+| **Multisite networks** | How a network-activated plugin counts on a WordPress multisite: **Count the network once** (default) or **Count each subsite**. Needs SDK 1.2.2 or later in the plugin. See [Multisite networks](#multisite-networks). |
+
+### How sites are counted
+
+One license key works on as many sites at a time as its plan allows. The customer uses the same email and key on each site.
+
+**Setting the limit**
+
+- **Per plan:** *Sites* on the plan's card, such as 1 for Personal, 5 for Business and 0 (no limit) for Agency. Without a plan card of its own, a license uses *Sites* on the product's card. The default is 1.
+- **Per license:** *Sites at a time* on the license's own screen, for example to give one customer an extra site.
+- Changing *Sites* on a plan or product affects licenses made from then on. Licenses already made keep their number until you change it on their own screens.
+
+**At the limit,** activating one more site answers `domain_limit` and names the sites in use. Nothing is taken from the sites already active, and the new site keeps working as a site without a license. To make room, the customer can:
+
+- click **Deactivate on this site** in the plugin on a site they no longer use,
+- click **Free this site** next to it on My licenses,
+- click **Move the license here** on the new site. When the license is full, this frees **all** the sites it counts, so with a license for several sites use one of the other two. Do the same to move off a [multisite network](#multisite-networks) that shares one site: free each of its subsites first.
+
+My licenses shows every active site in its "Active on" count, also those that use up no site, so that number can be higher than the number of sites allowed.
+
+**What never uses up a site**
+
+| Site | Counted? |
+| --- | --- |
+| `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example` | No |
+| Private and loopback IP addresses (`192.168.…`, `10.…`, `127.0.0.1`) | No |
+| Addresses on the [Test and staging sites](#test-and-staging-sites) list, such as `*.wpengine.com` or `staging.*` | No |
+| A copy activated with **This is a staging copy** | No, for 14 days, up to 3 copies at a time |
+| A public IP address | Yes, since 1.4.5 (those active before that stay free) |
+| Any other address, including other subdomains such as `shop.example.com` | Yes, each one. `www.` is ignored. |
+
+#### Test and staging sites
+
+Licenses > Settings > **Test and staging sites** is the list of addresses that can be activated without using up a site. Built in: `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*` and `dev.*`. One per line:
+
+- `*.host.com`: `host.com` and every name under it.
+- `name.*`: any address starting with `name.`.
+- `shop-copy.example.com`: that address only.
+- Lines starting with `#` are notes.
+
+An empty box means no list; *Reset to the built-in list* brings it back. The local names and private IP addresses above always stay free. The filter `cls_is_dev_domain` has the last word.
+
+#### Multisite networks
+
+**Multisite networks** on the product's card decides how a WordPress multisite counts, for each plugin on its own:
+
+| Choice | What counts | Good for |
+| --- | --- | --- |
+| **Count the network once** (default) | The subsites share one of the license's sites, counted as the network's main site. | Free plugins, and paid ones where a network is one customer's site |
+| **Count each subsite** | Each subsite with its own address uses up a site. | Paid plugins sold by the number of sites: otherwise a license for 1 site could cover a whole network of client sites |
+
+- **Subdomains** of the main site always share its site. **Subsites with their own domain** share it up to 10 per network (filter `cls_network_mapped_max`), because the store can't check which network a site belongs to. Further ones each use up a site.
+- **Subdirectory networks** (`example.com/one`, `example.com/two`) have a single domain, so they are one site with either choice.
+- **Network-activated only.** Sharing works when the plugin is network-activated. Activated on single subsites, each of those with its own address counts.
+- **Each subsite still activates** with the email and key. Sharing only means that it uses up no extra site. Every subsite is listed on the license, where it can be freed.
+- **The plugin needs SDK 1.2.2 or later** (or that version of the drop-in client), which sends the network's main site. With older copies each subsite counts, whatever you choose.
+- A change applies to new activations; subsites already active stay as they were counted.
+
+Decide before you start selling, and say in your license terms and on the pricing page which one applies.
 
 ### Where updates come from
 
@@ -198,10 +257,18 @@ Licenses > Settings > **Plans** sells more than one kind of license for the same
 | **WooCommerce product id** | The product that sells this plan. Each plan needs its own WooCommerce product. 0 with a *Price*: a draft product is made for you. |
 | **Price** | What this plan costs, such as `49` or `9.99`, in the store's currency; billed every term for a subscription product. See [Prices](#prices). Empty: set the price in WooCommerce. |
 | **Term** | How long its updates last: empty for lifetime, a length of time counted from the order (`+1 year`, `+1 month`), or a date. |
-| **Sites** | Sites a license on this plan can be active on at a time. 0 = no limit. |
+| **Sites** | Sites a license on this plan can be active on at a time, with the same key. Default 1; 0 = no limit. See [How sites are counted](#how-sites-are-counted). |
 | **Includes** | Tick what a license on this plan unlocks: **Updates** (new versions), **Templates and content**, **Add-ons**, **Support** (tells the plugin the customer may ask for help). The filter `cls_include_types` adds more. |
 
 Buying a dated plan again within 30 days of its end, or after it ended, renews the same key from its end date.
+
+Example: the same plugin sold by the number of sites:
+
+| Plugin | Plan slug | Name | Term | Sites | Includes |
+| --- | --- | --- | --- | --- | --- |
+| `acme-widgets` | `personal` | Personal | +1 year | 1 | Updates |
+| `acme-widgets` | `business` | Business | +1 year | 5 | Updates, Support |
+| `acme-widgets` | `agency` | Agency | +1 year | 0 (no limit) | Updates, Support |
 
 Example: a plugin sold as lifetime for $59 or yearly for $19, with a templates pack for $29:
 
@@ -286,7 +353,7 @@ Use this for reviewers, agencies, support cases, refunds outside WooCommerce, an
 
 ### What customers see
 
-**My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active site, any end-of-support notice and the terms, with two buttons: **Free this site** (to move to a new site when the old one is gone) and **Email it to me**. Signed out, it shows a sign-in form and a password-reset link.
+**My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active sites out of those allowed, any end-of-support notice and the terms, with a **Free this site** button by each site (to move to a new site when the old one is gone) and **Email it to me**. Signed out, it shows a sign-in form and a password-reset link.
 
 ## 6. Add licensing to your plugin
 
@@ -387,6 +454,28 @@ $acme_license->deactivate();
 
 In `readme.txt`, under **External services**, name your store, what is sent (license key, license email, the site's domain, the plugin slug and version, and the system report: WordPress and PHP versions, and unless the admin chose *Send only the minimum*, web server, database, theme and other active plugins), when (on Get license, Activate, Deactivate and about twice a day with WordPress's update check, only after a license is saved), and link your terms and privacy policy.
 
+If your plugin can be network-activated on a multisite, say that the network's main domain is sent too (SDK 1.2.2 or later).
+
+### What the SDK version adds
+
+The version is in `cielo-license/cielo-license.php`. Store settings that need something from the plugin work only on sites that run a plugin release with that SDK (or the drop-in client of the same version); older copies keep working.
+
+| SDK | Adds |
+| --- | --- |
+| 1.1.0 | One update call for all plugins on a site, *View details* with requirements and release notes, **Move the license here** and **This is a staging copy** |
+| 1.1.1 | Updates for sites whose license ended, when sites without a license can update |
+| 1.1.2 | Local mode, and the system report with *Send only the minimum* |
+| 1.2.0 | Zips checked against the SHA-256 the store pinned, and [release signatures](#sign-your-releases-optional-recommended) |
+| 1.2.1 | Tells the administrator to enter the new key when theirs was replaced |
+| 1.2.2 | Sends the network's main site, so a [multisite network](#multisite-networks) can count as one site |
+| 1.2.3 | **Check for updates** link on the Plugins page |
+
+To upgrade, replace the `cielo-license/` folder with a new download from Licenses > Integrate, and ship it in your next release. If you download `cielo-license.json` again too, put your own `release_keys` back into its `client` block: the store doesn't know them.
+
+### Check for updates link
+
+With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that the plugin is up to date, or that no server answered. There is nothing to add to your plugin. Make sure the link is there in every release.
+
 ### Client rules
 
 The drop-in client already does these (docs/API.md, "Rules for client plugins"). If you write your own client, do them too:
@@ -404,7 +493,7 @@ Writing your own client: the full API is in [API.md](API.md), including the exac
 
 ### Copies, staging sites and moves
 
-A copy of a licensed site on another domain is unlicensed until the owner chooses, in the License box: **Move the license here** (frees the old site; for a site that moved) or **This is a staging copy** (updates for 14 days without using a site, up to 3 copies at a time). Local and test domains (`localhost`, `.local`, `.test`) never need either. A local site that has never reached the store at all runs in **local mode**: the plugin's own `local_mode` setting in `cielo-license.json` decides (`full`, the default, or `free`), and the License box shows no warnings until the store answers.
+A copy of a licensed site on another domain is unlicensed until the owner chooses, in the License box: **Move the license here** (frees the old site; for a site that moved) or **This is a staging copy** (updates for 14 days without using a site, up to 3 copies at a time). Local, test and staging addresses that [never use up a site](#how-sites-are-counted) need neither: activate them with the email and key as usual. A local site that has never reached the store at all runs in **local mode**: the plugin's own `local_mode` setting in `cielo-license.json` decides (`full`, the default, or `free`), and the License box shows no warnings until the store answers.
 
 ### Renewal reminders
 
@@ -417,7 +506,7 @@ Where sites get the zip is set per product with **Updates from** (section 4); th
 1. Raise the `Version:` in your plugin header. Keep `Requires at least`, `Requires PHP` and `Tested up to` current in `readme.txt`: the server reads them at the release's tag and WordPress then holds back the update on sites that can't run it. The GitHub release text becomes the **View details** changelog. (With *Another host*, put `requires`, `requires_php`, `tested` and `changelog` in latest.json.)
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
 3. Tag `v1.1.0` (or `1.1.0`; a leading `v` is dropped) and create a GitHub release with the zip as its **first** asset. Drafts are never offered. Mark betas and release candidates (`v1.2.0-beta.1`) as pre-releases: only sites the product's **Betas** setting allows get them (by default, sites already running a beta), and those sites also get the final release when it comes.
-4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. **Check now** in the License box, or Dashboard > Updates > Check again, asks at once.
+4. Within an hour (the server's cache) licensed sites see 1.1.0 at their next update check. To see it sooner, use **Check for updates** on the Plugins page, **Check now** in the License box, or Dashboard > Updates > *Check again*. With SDK 1.2.3 these ask at once, and the store looks the release up again too (at most every 5 minutes per product); with older copies the store's saved lookup can be up to an hour old.
 
 ### Sign your releases (optional, recommended)
 
@@ -456,7 +545,7 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | Customer changed email | Change *Owner email* on the license screen; the site must then activate with the new email. |
 | Extend or renew by hand | Change *Updates through* (or clear it for lifetime). An expired license with a future date becomes active again. |
 | Abuse, chargeback | Set *Status* to Revoked. The site keeps the plugin but gets no updates; the client shows "turned off". |
-| A second site | Sell or give a second license, or raise *Sites at a time* on the license. |
+| A second site | Raise *Sites at a time* on the license, or sell or give a second license. The customer then activates the new site with the same email and key. See [How sites are counted](#how-sites-are-counted). |
 | How many sites use version X | Licenses > Installations: sites active in the last 7 and 30 days per plugin, with and without a license (the part without one on its own line), by version and by the server address they called. Sites without a license are counted from the plugin's keyless check every 12 hours, so they need the 1.4.0 drop-in client or newer. |
 
 ### Active installations
@@ -522,8 +611,8 @@ Three ways to work with licenses from outside the admin screens (1.4.4). Each ch
 
 ## 9. Test before you ship
 
-- **Local, test and staging sites are free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the addresses in Settings > **Test and staging sites** activate, verify and update like any site but never use up a license's site. That list starts with managed hosts' staging addresses (`*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`) and any address starting with `staging.` or `dev.`; change it as you like (`*.host.com`, `name.*` or an exact address, one per line). Since 1.4.5 a public IP address counts like any site; public addresses already active before then stay free. The `cls_is_dev_domain` filter has the last word.
-- **Multisite networks:** on a product's card, *Multisite networks* decides what a network-activated plugin uses up: by default the whole network shares one site (subdomains of the main site always, subsites with their own domain up to 10), or *Count each subsite*. Plugins need SDK 1.2.2 or later for this; with older copies each subsite counts.
+- **Local, test and staging sites are free:** they activate, verify and update like any site but never use up a license's site. See [How sites are counted](#how-sites-are-counted) for which addresses that covers. To try out the site limit itself, use an address that counts.
+- **Multisite:** if your plugin can be network-activated, try it on a multisite with the product's *Multisite networks* choice: activate the main site and one subsite, and look at the license's sites.
 - Give yourself a license by hand (section 5) and activate it on a local site.
 - Publish a normal (not pre-release) release on a test repo, point a test product at it, and run **Check now**: Dashboard > Updates should offer it with an "Update now" link.
 - Remove the license and check the update still shows, with your "add your license" note and no download.
@@ -538,14 +627,18 @@ What the License box shows, why, and what to do:
 | `invalid` | Key not found (typo, extra spaces, wrong store). | Copy the key from the license email. Check the client's `server` address. |
 | `email_mismatch` | The key belongs to another email. | Use the email the key was sent to, or change *Owner email*. |
 | `wrong_plugin` | The key is for another product, or the client sends a different slug. | Check the `product` slug in the client against Licenses > Settings. |
-| `domain_limit` | Active on another site (named in `domain`). | Deactivate there, or free that site on My licenses or the license screen. |
+| `domain_limit` | The license is active on as many sites as it allows (named in `domain`). | Deactivate or free one of them, on My licenses or the license screen, or raise *Sites at a time*. On a multisite, see [Multisite networks](#multisite-networks). |
+| `staging_limit`, `staging_used` | Three staging copies are already running, or this copy's 14 days have ended. | Deactivate a staging copy, or add the address to [Test and staging sites](#test-and-staging-sites). |
+| `replaced` | You issued a new key for this license; the site still has the old one (shown for 30 days, then `invalid`). | Enter the new key from the license email or My licenses. |
 | `site_inactive` | The site's domain changed since activation (moved, or a copy). | Activate again on this domain. |
 | `expired` | *Updates through* has passed. | Renew (WooCommerce, same key) or extend by hand. |
 | `revoked` | You turned it off, or a refund did. | Set *Status* back to Active if that was a mistake. |
 | "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Settings), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
 | `rate_limited` (HTTP 429) | Too many calls: 60 per 10 minutes for one site or key; from one address, 600 per 10 minutes with known keys or no key (120 with unknown keys), or 30 unknown keys an hour. The filter `cls_rate_limits` changes the numbers. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
 | Update shows, no "Update now" | No valid license on this site, its plan doesn't include updates, or support has ended. | Activate a license; check the plan's *Includes*; check the status above. |
-| No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or press **Check now**. |
+| No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or click **Check for updates** on the Plugins page. |
+| No **Check for updates** link | The plugin ships an SDK older than 1.2.3, or the user may not update plugins. | Ship the current SDK (section 6). |
+| Each subsite of a network uses up a site | The product is set to *Count each subsite*, the plugin is not network-activated, or it ships an SDK older than 1.2.2. | See [Multisite networks](#multisite-networks). |
 | Download fails after "Update now" | Link older than an hour, the license changed, or the asset is private. | Check again for updates; make release assets public or use `cls_download_url`. |
 | Free sign-up says closed | Outside *Free from / Free until* (UTC). | Fix the dates. |
 | Subdomain shows a 404 or the host's default page | DNS and Cloudflare work, but the web host doesn't know the name belongs to the store. | Add it to the store's site as a domain or alias with a shared document root (section 3, "Give the license API its own address"). |
@@ -557,9 +650,9 @@ What the License box shows, why, and what to do:
 
 ## 11. Reference
 
-- **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key}` (copy it into your plugin; clients must not fetch it).
+- **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key, keys}` (build every key in `keys` into your plugin; clients must not fetch it).
 - **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their colors follow **Settings > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
 - **Actions:** `cls_license_created`, `cls_license_changed`, `cls_license_ended`, `cls_license_refunded`, `cls_key_replaced`, `cls_license_activated` and `cls_license_deactivated`: for example to notify yourself or a CRM (or use webhooks, which need no code).
-- **Filters:** `cls_answer` (add to answers before they are signed), `cls_create_license_args`, `cls_expiry_date`, `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_cloudflare_ranges`. Every hook is listed in API.md under Hooks.
-- **Data:** licenses are `cielo_license` posts with `_license_*` meta (including `_license_plan` and, when set by hand, `_license_includes`); plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
+- **Filters:** `cls_answer` (add to answers before they are signed), `cls_create_license_args`, `cls_expiry_date`, `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_network_mapped_max` (subsites with their own domain that share a network's site, 10 by default), `cls_rate_limits`, `cls_license_capability`, `cls_cloudflare_ranges`. Every hook is listed in API.md under Hooks.
+- **Data:** licenses are read from the tables `{prefix}cls_licenses`, `{prefix}cls_activations` (one row per license and site) and `{prefix}cls_old_keys` since 1.4.5, and kept as `cielo_license` posts with `_license_*` meta as a backup (including `_license_plan` and, when set by hand, `_license_includes`). To change a license in code, use the functions, WP-CLI or the management API, never the tables; plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.

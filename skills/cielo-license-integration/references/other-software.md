@@ -24,7 +24,7 @@ Product code calls only these. Nothing else talks to the server or reads the sto
 
 1. **Addresses.** Built-in list: License API address first, then fallbacks, overridable by config/env for the site owner. Try the next address only on network error, timeout, HTTP 5xx or a bad signature, never on a signed refusal. Timeout 5 to 15 seconds.
 2. **Signatures.** Built-in public key(s) by `kid`. Accept only answers that verify, are for this site's own domain (computed locally), name this product in the signed text, and are within 24 hours of the local clock. Anything else counts as unreachable.
-3. **Packages.** Install only from the signed `package`: a link (match `package_sha256` when given), `github:owner/name[#betas]` (first asset of newest non-draft release, pre-releases only with `#betas`, match GitHub's `digest`), or `url:…/latest.json[#betas]` (match `sha256`). Ask `update` again right before every download. Never choose a source the store didn't name.
+3. **Packages.** Install only from the signed `package`: a link (match `package_sha256` when given), `github:owner/name[#betas]` (first asset of newest non-draft release, pre-releases only with `#betas`, match GitHub's `digest`), or `url:…/latest.json[#betas]` (match `sha256`). When the answer has `package_sha256` and the release found is its `new_version`, the zip must match that hash. Refuse a zip with no checksum at all. Pointers can also end in `#signed`: then check the release signature too (api.md). Ask `update` again right before every download. Never choose a source the store didn't name.
 4. **Offline grace.** Unreachable: keep the last good signed answer (licensed stays licensed; signed end dates still apply on their day). After 30 days unreachable, show a notice with a **Check now** action. Never switch features off because of an outage. No new update is offered while unreachable.
 5. **Copies.** A copy on another domain/machine identity is unlicensed (it asks only keyless) until activated there. Offer "move the license here" (`mode: move`) and "this is a staging copy" (`mode: staging`).
 6. **Offers and features.** A copy that never had a signed answer works fully. After one, follow the last `signature2`-verified `features` (`licensed` = premium features need a valid license) and show Get license / Buy / buy link and no-license wording from `offers`, `unlicensed`, `buy_url`.
@@ -47,7 +47,7 @@ The signed `site` must equal what the client sends as `domain`, normalised (lowe
 | Desktop / CLI app | A stable per-machine host-like id, e.g. `<machine-id-hash>.device` (keep it lower case, letters, digits, `-`, `.`) |
 | SaaS tenant | The tenant's host (`acme.yoursaas.example`) |
 
-Machine-style ids are real domains to the store and use a site slot; local/test names (`localhost`, `*.local`, `*.test`, `*.example`, IPs) don't. Don't send hardware details beyond the id.
+Machine-style ids are real domains to the store and use a site slot, so a plan's *Sites* is then its number of machines or tenants. Local and test names (`localhost`, `*.local`, `*.test`, `*.example`, private IP addresses, and the store's *Test and staging sites* list) don't. A public IP address does. `network` is for WordPress multisite only. Don't send hardware details beyond the id.
 
 ## Storage
 
