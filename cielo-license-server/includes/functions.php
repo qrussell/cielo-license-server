@@ -429,10 +429,20 @@ function cls_expiry_from_rule( $rule, $from = 0 ) {
 		return '';
 	}
 	if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $rule ) ) {
-		return $rule;
+		$date = $rule;
+	} else {
+		$time = strtotime( $rule, $from ? (int) $from : time() );
+		$date = $time ? gmdate( 'Y-m-d', $time ) : '';
 	}
-	$time = strtotime( $rule, $from ? (int) $from : time() );
-	return $time ? gmdate( 'Y-m-d', $time ) : '';
+	/**
+	 * Filters the end date a rule gives (new licenses, renewals, sign-ups,
+	 * orders). '' means lifetime.
+	 *
+	 * @param string $date Y-m-d, or ''.
+	 * @param string $rule The rule, such as "+1 year".
+	 * @param int    $from Unix time it counts from (0 = now).
+	 */
+	return (string) apply_filters( 'cls_expiry_date', $date, $rule, (int) $from );
 }
 
 /** Days of notice required before support and updates for a product end. */
@@ -837,6 +847,13 @@ function cls_create_license( $args ) {
 			'title'       => '',
 		)
 	);
+	/**
+	 * Filters what a new license is made with (plugin, email, kind, plan,
+	 * expires, max_domains, owner, title), before it is made.
+	 *
+	 * @param array $args The arguments.
+	 */
+	$args = apply_filters( 'cls_create_license_args', $args );
 	if ( CLS_Self_License::locked() ) {
 		return 0; // This store needs its own license before it makes new ones.
 	}

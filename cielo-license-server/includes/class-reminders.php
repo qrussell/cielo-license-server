@@ -23,7 +23,55 @@ class CLS_Reminders {
 
 	public static function init() {
 		add_action( 'cls_renewal_reminders', array( __CLASS__, 'run' ) );
+		add_action( 'cls_license_ends', array( __CLASS__, 'ended' ) );
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
+	}
+
+	/** Days back that ended() looks, so a site's first run does not announce every old end. */
+	const ENDED_DAYS = 7;
+
+	/**
+	 * Daily: fires cls_license_ended once for each license whose end date passed
+	 * in the last ENDED_DAYS days (active, not revoked). Returns how many.
+	 *
+	 * @param int $now Unix time (for tests).
+	 */
+	public static function ended( $now = 0 ) {
+		$now   = $now ? (int) $now : time();
+		$ids   = get_posts(
+			array(
+				'post_type'      => 'cielo_license',
+				'post_status'    => 'publish',
+				'fields'         => 'ids',
+				'posts_per_page' => 500,
+				'no_found_rows'  => true,
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Once a day.
+					array(
+						'key'     => '_license_expires',
+						'value'   => array( gmdate( 'Y-m-d', $now - self::ENDED_DAYS * DAY_IN_SECONDS ), gmdate( 'Y-m-d', $now - DAY_IN_SECONDS ) ),
+						'compare' => 'BETWEEN',
+						'type'    => 'CHAR',
+					),
+				),
+			)
+		);
+		$count = 0;
+		foreach ( $ids as $id ) {
+			$license = cls_license( $id );
+			if ( 'revoked' === $license['status'] || ! cls_is_past( $license['expires'] ) || get_post_meta( $id, '_license_ended_on', true ) === $license['expires'] ) {
+				continue;
+			}
+			update_post_meta( $id, '_license_ended_on', $license['expires'] );
+			/**
+			 * Fires once when a license's end date has passed (checked daily).
+			 *
+			 * @param int    $id      The license.
+			 * @param string $expires Its end date (Y-m-d).
+			 */
+			do_action( 'cls_license_ended', (int) $id, $license['expires'] );
+			++$count;
+		}
+		return $count;
 	}
 
 	/** Which licenses get reminders: paid (default), all, off. */
@@ -43,6 +91,9 @@ class CLS_Reminders {
 
 	/** A daily run while reminders are on. */
 	public static function schedule() {
+		if ( ! wp_next_scheduled( 'cls_license_ends' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'cls_license_ends' );
+		}
 		$next = wp_next_scheduled( 'cls_renewal_reminders' );
 		if ( 'off' !== self::setting() && ! $next ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'cls_renewal_reminders' );

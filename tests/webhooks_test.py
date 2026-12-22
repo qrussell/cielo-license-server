@@ -74,7 +74,7 @@ try:
     lid = int(php("$id = cls_create_license(array('plugin' => 'notebook', 'email' => 'hook-owner@example.com', 'kind' => 'manual')); update_post_meta($id, '_license_notes', 'secret note'); echo $id;"))
     d = deliveries()
     check('a new license queues one license.created delivery (nothing sent during the request)', len(d) == 1 and d[0]['event'] == 'license.created' and d[0]['status'] == 'pending' and received() == [], d)
-    check('the background task is scheduled', php("echo wp_next_scheduled('cls_webhooks_send') ? 'y' : 'n';") == 'y')
+    check('the background task is scheduled', php("echo CLS_Webhooks::scheduled() ? 'y' : 'n';") == 'y')
     process()
     got = received()
     body = json.loads(got[0]['body']) if got else {}
@@ -131,7 +131,7 @@ try:
     process()
     d = deliveries()[0]
     check('a failed delivery is kept for a retry about a minute later', d['status'] == 'pending' and int(d['attempts']) == 1 and int(d['code']) == 500 and 50 <= int(d['next_at']) - time.time() <= 61, d)
-    check('the retry is scheduled', php("echo wp_next_scheduled('cls_webhooks_send') ? 'y' : 'n';") == 'y')
+    check('the retry is scheduled', php("echo CLS_Webhooks::scheduled() ? 'y' : 'n';") == 'y')
     process()
     check('it is not sent again before its time', int(deliveries()[0]['attempts']) == 1)
     for i in range(5):

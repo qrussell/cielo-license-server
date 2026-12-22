@@ -233,6 +233,14 @@ class CLS_Woo {
 					update_post_meta( $id, '_license_status', 'revoked' );
 				}
 				cls_log( $id, 'refunded', '#' . $order->get_order_number() );
+				/**
+				 * Fires for each license a full refund or cancellation took back
+				 * (revoked, or put back as it was before a renewal).
+				 *
+				 * @param int      $id    The license.
+				 * @param WC_Order $order The order.
+				 */
+				do_action( 'cls_license_refunded', (int) $id, $order );
 				$keys[] = (string) get_post_meta( $id, '_license_key', true );
 			}
 		}
