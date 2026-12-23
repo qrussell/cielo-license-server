@@ -98,7 +98,8 @@ check('the previous release runs, with licenses', 'v' + was == PREVIOUS and len(
 # ---- Update ----
 use(REPO)
 now = version(); db_now = js("return (int) get_option('cls_data_version');")
-check('the update runs on the first page view', now != was and db_now > db_was, (was, now, db_was, db_now))
+db_new = js('return CLS_DATA_VERSION;')  # The same as before when a release changes nothing in the database.
+check('the update runs on the first page view', now != was and db_now == db_new >= db_was, (was, now, db_was, db_now, db_new))
 lost = same(before, licenses())
 check('every license is as it was', not lost, lost)
 check('products, plans, settings and the signing key are as they were', settings() == kept)
