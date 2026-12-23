@@ -1,6 +1,6 @@
 # Cielo License Server: guide for plugin developers
 
-How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. Written for version 1.4.7.
+How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.7.
 
 - [1. What a license does](#1-what-a-license-does)
 - [2. How the pieces fit](#2-how-the-pieces-fit)
@@ -408,7 +408,7 @@ Licenses > Add license (administrators only). The key is filled in for you. Choo
 
 Use this for reviewers, agencies, support cases, refunds outside WooCommerce, and licenses for your own sites.
 
-The same license works for an app (a desktop app, a command-line tool, a web app you host): choose its product, and count each computer as a site. When the app can reach your server, the license key is all it needs.
+The same license works for an app (a desktop app, a command-line tool, a web app you host): choose its product, and count each computer as a site. When the app can reach your server, the license key is all it needs. The guide for apps is [APPS.md](APPS.md).
 
 ### Offline keys for apps
 
@@ -919,6 +919,7 @@ What the License box shows, why, and what to do:
 
 ## 11. Reference
 
+- **Apps that are not WordPress plugins:** [APPS.md](APPS.md), with a working client in Python.
 - **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key, keys}` (build every key in `keys` into your plugin; clients must not fetch it).
 - **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their colors follow **Settings > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
 - **Actions:** `cls_license_created`, `cls_license_changed`, `cls_license_ended`, `cls_license_refunded`, `cls_key_replaced`, `cls_license_activated` and `cls_license_deactivated`: for example to notify yourself or a CRM (or use webhooks, which need no code).

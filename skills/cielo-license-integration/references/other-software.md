@@ -2,6 +2,8 @@
 
 Themes, desktop apps, CLIs, mobile apps, self-hosted services and SaaS can't use the PHP SDK. They write a small client in their own language against the API (api.md) and must keep every client rule below. The principles in SKILL.md apply as written.
 
+Start from the guide for apps, [docs/APPS.md](https://github.com/qrussell/cielo-license-server/blob/main/docs/APPS.md), and its working client in Python, [examples/app-client/cielo_license.py](https://github.com/qrussell/cielo-license-server/blob/main/examples/app-client/cielo_license.py) (tested against the server). Copy that file into a Python app; for another language, port it function by function. It takes offline keys too. It leaves out betas, release signatures (`#signed`, which it refuses) and the library.
+
 ## What to build
 
 A client module with one public surface the rest of the product uses, for example:
@@ -48,6 +50,8 @@ The signed `site` must equal what the client sends as `domain`, normalised (lowe
 | Desktop / CLI app | A stable per-machine host-like id, e.g. `<machine-id-hash>.device` (keep it lower case, letters, digits, `-`, `.`) |
 | SaaS tenant | The tenant's host (`acme.yoursaas.example`) |
 
+The store keeps only lower case letters, digits, `.` and `-` in an id (an underscore makes it empty, so nothing works). For a computer, hash the system's id (`MachineGuid`, `IOPlatformUUID`, `/etc/machine-id`) with the product slug. For a container or an app on a home network, make a random id once and keep it in the app's settings, on a volume. For a tenant of a hosted app, check on the server, never in the browser.
+
 Machine-style ids are real domains to the store and use a site slot, so a plan's *Sites* is then its number of machines or tenants. Local and test names (`localhost`, `*.local`, `*.test`, `*.example`, private IP addresses, and the store's *Test and staging sites* list) don't. A public IP address does. `network` is for WordPress multisite only. Don't send hardware details beyond the id.
 
 ## Offline keys (server 1.4.8)
@@ -65,40 +69,21 @@ For computers that can't reach the store. The store's administrator makes one on
 
 Persist: `email`, `key`, `site` (domain it was activated for), last signed answer fields (`status`, `expires`, `plan`, `includes`, `new_version`, `notice`, `updates_end`), `checked` (last attempt), `ok` (last verified answer), and the verified offers (`offers`, `unlicensed`, `buy_url`, `features`), the verified `terms` with their `ts`, and the store's moves. Store the key like a credential (OS keychain / encrypted config where available). On start-up, if stored `site` ≠ current domain, treat as unlicensed copy.
 
+## Editions
+
+`plan` is not signed; `includes` is. Never unlock anything by the plan's name. To sell editions, add a word to what plans can include on the store (filter `cls_include_types`), tick it on the plan, and check it in the signed `includes`.
+
 ## Updating outside WordPress
 
+- **Several files per release:** the store pins and signs the SHA-256 of the release's **first** file only. Make that a small `release.json` (`{"product", "version", "files": {"windows-x64": {"url", "sha256"}, ...}}`) and check each file against it.
+- **Never a first file of 64 MB or more:** before server 1.4.8 the store takes such a release for swapped and offers no update; from 1.4.8 it doesn't pin it and relies on the host's checksum.
 - Desktop apps: download to a temp file, verify SHA-256, then hand to the platform updater; keep the old version until the new one is verified.
 - Services/containers: the client can report "update available" and the verified artifact URL; deployment tooling installs it. Never auto-run unverified code.
 - Version comparison: semantic versions with pre-releases (`1.3.0-beta.1 < 1.3.0-rc.1 < 1.3.0`). Never `-preview`-style suffixes that sort after the final.
 
-## Minimal Python client sketch
+## User agent
 
-```python
-import json, time, urllib.request
-from verify_answer import verify  # scripts/verify_answer.py
-
-SERVERS = ["https://licenses.example.com/wp-json/cielo-licenses/v1/",
-           "https://shop.example.com/wp-json/cielo-licenses/v1/"]
-PUBLIC_KEYS = {"3f9a0c1d2e4b5a69": "base64 public key"}
-PRODUCT, VERSION = "acme-widgets", "1.0.0"
-
-def call(action, domain, key="", email="", **extra):
-    body = json.dumps({"license_key": key, "email": email, "domain": domain,
-                       "plugin": PRODUCT, "version": VERSION, **extra}).encode()
-    for base in SERVERS:
-        try:
-            req = urllib.request.Request(base + action, body, {"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                answer = json.load(r)
-        except Exception:
-            continue                          # unreachable: next address
-        if verify(answer, action, PRODUCT, domain, PUBLIC_KEYS):
-            return answer                     # signed: an answer, even a refusal
-        # bad signature: treat as unreachable, try the next address
-    return None                               # keep the last good answer
-```
-
-Add scheduling (12 h), the 30-day notice, storage, offers from `signature2` and package handling per the rules.
+Send one of the product's own, such as `acme-widgets/1.0.0`: Cloudflare and some hosts refuse a language's standard one.
 
 ## Testing
 
