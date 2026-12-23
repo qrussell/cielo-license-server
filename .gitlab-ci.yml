@@ -144,7 +144,7 @@ upgrade:
   variables:
     WC_VERSION: "10.4.2"
     NO_SITE: "1"
-    PREVIOUS: v1.4.6
+    PREVIOUS: v1.4.7
     MARIADB_DATABASE: wp
     MARIADB_USER: wp
     MARIADB_PASSWORD: throwaway

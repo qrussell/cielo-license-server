@@ -3,7 +3,7 @@ licenses, is updated to this copy, put back on the previous release, and updated
 again. Nothing may be lost on the way, and the database must take every query.
 
 Makes its own test site (it replaces the one in SITE_ROOT). Needs the release's git tag.
-    PREVIOUS=v1.4.6 python3 tests/upgrade_test.py
+    PREVIOUS=v1.4.7 python3 tests/upgrade_test.py
 On MySQL or MariaDB instead of SQLite (an empty database):
     CLS_TEST_DB=host:name:user:password python3 tests/upgrade_test.py
 With WC_ZIP (see setup-site.sh) it also sells licenses."""
@@ -11,7 +11,7 @@ import json, os, re, shutil, subprocess, sys, requests
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.environ.get('SITE_ROOT', '/tmp/cls-site')
-PREVIOUS = os.environ.get('PREVIOUS', 'v1.4.6')
+PREVIOUS = os.environ.get('PREVIOUS', 'v1.4.7')
 DB = os.environ.get('CLS_TEST_DB', '')
 OLD = '/tmp/cls-previous'
 PLUGIN = ROOT + '/site/wp-content/plugins/cielo-license-server'
