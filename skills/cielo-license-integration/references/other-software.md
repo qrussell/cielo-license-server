@@ -2,7 +2,7 @@
 
 Themes, desktop apps, CLIs, mobile apps, self-hosted services and SaaS can't use the PHP SDK. They write a small client in their own language against the API (api.md) and must keep every client rule below. The principles in SKILL.md apply as written.
 
-Start from the guide for apps, [docs/APPS.md](https://github.com/qrussell/cielo-license-server/blob/main/docs/APPS.md), and its working client in Python, [examples/app-client/cielo_license.py](https://github.com/qrussell/cielo-license-server/blob/main/examples/app-client/cielo_license.py) (tested against the server). Copy that file into a Python app; for another language, port it function by function. It leaves out betas, release signatures (`#signed`, which it refuses) and the library.
+Start from the guide for apps, [docs/APPS.md](https://github.com/qrussell/cielo-license-server/blob/main/docs/APPS.md), and its working client in Python, [examples/app-client/cielo_license.py](https://github.com/qrussell/cielo-license-server/blob/main/examples/app-client/cielo_license.py) (tested against the server). Copy that file into a Python app; for another language, port it function by function. It takes offline keys too. It leaves out betas, release signatures (`#signed`, which it refuses) and the library.
 
 ## What to build
 
@@ -54,6 +54,17 @@ The store keeps only lower case letters, digits, `.` and `-` in an id (an unders
 
 Machine-style ids are real domains to the store and use a site slot, so a plan's *Sites* is then its number of machines or tenants. Local and test names (`localhost`, `*.local`, `*.test`, `*.example`, private IP addresses, and the store's *Test and staging sites* list) don't. A public IP address does. `network` is for WordPress multisite only. Don't send hardware details beyond the id.
 
+## Offline keys (server 1.4.8)
+
+For computers that can't reach the store. The store's administrator makes one on the license screen: `CIELO1.<payload>.<signature>`, one line, checked with the built-in public key and no request. Use `scripts/check_offline_key.py` or `scripts/check-offline-key.mjs`; format and order of checks are in api.md, "Offline keys".
+
+- One entry field takes both: text starting with `CIELO1.` is an offline key, anything else a license key. Accept a `.license` file too, and show the computer ID with a copy button next to it.
+- Save the whole text and check it at every start. Never save only the result.
+- Online, call `activate` in the background with the `key` and `email` inside and this computer's own ID. The newest signed statement wins: an answer with `ts` later than `issued` replaces the offline key, also a refusal. Unreachable: the offline key stands.
+- `ended` (its own last day): ask for a new key or a connection. `expired`: as an expired license online.
+- Keep old public keys built in while offline keys signed with them are out, unless that key leaked.
+- Tell the store owner the limits: offline it can't be revoked, and one made for any computer isn't counted.
+
 ## Storage
 
 Persist: `email`, `key`, `site` (domain it was activated for), last signed answer fields (`status`, `expires`, `plan`, `includes`, `new_version`, `notice`, `updates_end`), `checked` (last attempt), `ok` (last verified answer), and the verified offers (`offers`, `unlicensed`, `buy_url`, `features`), the verified `terms` with their `ts`, and the store's moves. Store the key like a credential (OS keychain / encrypted config where available). On start-up, if stored `site` ≠ current domain, treat as unlicensed copy.
@@ -65,7 +76,7 @@ Persist: `email`, `key`, `site` (domain it was activated for), last signed answe
 ## Updating outside WordPress
 
 - **Several files per release:** the store pins and signs the SHA-256 of the release's **first** file only. Make that a small `release.json` (`{"product", "version", "files": {"windows-x64": {"url", "sha256"}, ...}}`) and check each file against it.
-- **Never a first file over 64 MB:** the store hashes only its first 64 MB, takes the release for swapped and offers no update.
+- **Never a first file of 64 MB or more:** before server 1.4.8 the store takes such a release for swapped and offers no update; from 1.4.8 it doesn't pin it and relies on the host's checksum.
 - Desktop apps: download to a temp file, verify SHA-256, then hand to the platform updater; keep the old version until the new one is verified.
 - Services/containers: the client can report "update available" and the verified artifact URL; deployment tooling installs it. Never auto-run unverified code.
 - Version comparison: semantic versions with pre-releases (`1.3.0-beta.1 < 1.3.0-rc.1 < 1.3.0`). Never `-preview`-style suffixes that sort after the final.

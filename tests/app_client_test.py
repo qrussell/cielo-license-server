@@ -174,6 +174,46 @@ try:
     real(urllib.request.Request(link, data=b''), timeout=20).read()
     check('confirmed: the license turns itself on', d.poll_claim() is True and d.is_active(), d.state)
 
+    # Offline keys, on a computer that never reaches the store
+    def offline_key(license_key, site='', until=''):
+        return php("$r = CLS_Offline::make(cls_find_license('%s'), '%s', '%s'); echo is_string($r) ? $r : wp_json_encode($r);" % (license_key, site, until))
+    def day(n):
+        return time.strftime('%Y-%m-%d', time.gmtime(time.time() + n * 86400))
+    team2 = new_license('off@example.com', plan='team', expires=day(30))
+    off = offline_key(team2, 'eeee5555eeee5555.device', day(10))
+    e = app('eeee5555eeee5555.device')
+    e.default_features, store, e.own_servers = 'licensed', e.own_servers, ['http://localhost:9/']
+    e.activate('', off[:80] + '\r\n ' + off[80:] + '\n')
+    check('an offline key turns the license on with no connection, line breaks and all', e.is_active() and e.includes('team') and e.allowed('sync') and e.screen()['offline_until'] == day(10), e.screen())
+    e.check(force=True); e.state['failed'] = int(time.time()) - 40 * 86400
+    check('never reaching the store changes nothing, and gives no notice', e.is_active() and not e.screen()['unreachable_30_days'])
+    e.save(); again = app('eeee5555eeee5555.device')
+    check('it is kept whole and checked again after a restart', again.is_active() and again.state['offline'] == off)
+    again.state['offline'] = off[:-4] + 'AAAA'
+    check('a changed key file does nothing', not again.is_active() and again.standing() in ('new', 'unreached'))
+    f = app('ffff6666ffff6666.device')
+    check('another computer, a changed key and another product are refused', [refused(lambda: f.activate('', k)) for k in (off, off[:-4] + 'AAAA')] == ['offline_wrong_computer', 'offline_invalid'] and (setattr(f, 'product', 'other') or refused(lambda: f.activate('', off))) == 'offline_wrong_plugin')
+    clock = cl.time.time
+    try:
+        for days, want in ((9, ('valid', True)), (11, ('ended', False)), (-3, ('clock', False))):
+            cl.time.time = lambda: clock() + days * 86400
+            check('%+d days: %s' % (days, want[0]), (e.screen()['status'], e.is_active()) == want, e.screen())
+            if want[0] == 'ended':
+                check('its last day over: premium features off where the app says they need a license', e.standing() == 'ended' and not e.allowed('sync'))
+    finally:
+        cl.time.time = clock
+    e.own_servers = store
+    e.check(force=True)
+    check('online again, the store confirms it and takes over', e.is_active() and not e.state['offline'] and e.state['key'] == team2 and not e.screen()['offline'], e.state)
+    check('an offline key older than the store\'s last word is refused', refused(lambda: e.activate('', off)) == 'offline_replaced' or e.state['answered'][1] <= int(e.read_offline(off)[1]['issued']), e.state.get('answered'))
+    g = app('9999aaaa9999aaaa.device')
+    free = offline_key(new_license('any@example.com'))
+    g.activate('', free)
+    php("update_post_meta(cls_find_license('%s'), '_license_status', 'revoked');" % g.license()['key'])
+    check('revoked, but offline it still works', g.is_active())
+    g.check(force=True)
+    check('revoked: once online the refusal wins, and pasting it again does not help', not g.is_active() and g.state['status'] == 'revoked' and (time.sleep(1.1) or g.check(force=True) or True) and refused(lambda: g.activate('', free)) == 'offline_replaced', g.state)
+
     # Leaving
     d.deactivate()
     check('deactivated: the key is gone here', not d.is_active() and 'key' not in d.state and d.standing() == 'unlicensed')

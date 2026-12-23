@@ -175,6 +175,14 @@ Ignore keys you don't know. Never replace saved terms with ones signed earlier (
 
 Reference implementations: `scripts/verify_answer.py`, `scripts/verify-answer.mjs`.
 
+## Offline keys (server 1.4.8)
+
+`CIELO1.<payload>.<signature>`, base64url without padding; strip all white space first. Ed25519 (same keys as answers) over `cls-key-v1`, `\n`, and the payload exactly as written (not decoded). Payload JSON: `v` (1), `kid`, `id`, `product` (slug or `all-access`), `site` (computer ID or host; empty: any), `plan`, `includes`, `expires` (`YYYY-MM-DD` or `lifetime`), `until` (last day of this offline key, or empty), `key`, `email`, `issued` (Unix time). Dates count through that day, UTC.
+
+Check in order: signature by the built-in key for `kid`, `v`, `product`, `site`, clock not over 24 hours before `issued`, `until`, `expires`. A signed answer with `ts` later than `issued` replaces it. It can't be revoked while the app is offline.
+
+Implementations: `scripts/check_offline_key.py`, `scripts/check-offline-key.mjs`.
+
 ## Library (server 1.4.7)
 
 `catalog` (body as `verify`) answers `items`, a JSON text listing `{ slug, kind, version, title, size, sha256, needs }`; its SHA-256 is the signed `package_sha256`. `fetch` with `item` (slug) answers a one-hour link in `package` and the file's `package_sha256`, or `no_item`. Check the signature, the list's hash, and the file against the item's `sha256` in the list. `kind`: `template` and `content` are JSON data, never run; `addon` is a plugin zip. Installed items stay when a license ends.

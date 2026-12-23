@@ -126,6 +126,7 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 | Leaked or shared key | *Issue a new key* on the license screen. The old one answers `replaced` for 30 days; sites, plan and dates stay. |
 | One more site for a customer | Raise *Sites at a time* on the license. |
 | Changed email | Change *Owner email* on the license; the site re-activates with it. |
+| An app's computer has no internet | License screen: *Make an offline key when I save*, with the computer ID and, if it must end, a last day (server 1.4.8). It can't be revoked. |
 | Extend by hand | Change *Updates through* (blank = lifetime). |
 | Chargeback / abuse | Status *Revoked*: the product keeps working, no updates. |
 | Retiring a product, closing the store or moving it to another server | Licenses > Setup > *Close or move the store*, at least 30 days ahead. |

@@ -1,9 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.4.8 (unreleased)
+
+Offline keys: a license made by hand that an app checks without internet.
 
 ### New
+- **Offline keys** (license screen, *Make an offline key when I save*): a signed key for desktop apps, command-line tools and self-hosted apps on computers that can't reach your server. The app checks it with the public key built into it. Make it for one computer ID, which then uses one of the license's sites, or for any computer, and give it a last day if you want one. Copy it, download it as a file, or send it with the license email (`{offline_key}` in your own email text). It can't be taken back once it is out: see the guide, "Offline keys for apps".
+- The same from the management API (`POST admin/licenses/{id}/offline-key`) and WP-CLI (`wp cielo-license offline-key`). Each one is in the audit log.
+- The integration skill has ready-made checks for offline keys in Python and JavaScript. New `tests/offline_test.py` (39 checks).
 - **Guide for apps** ([docs/APPS.md](docs/APPS.md)): licensing web apps and apps for PC, Mac and Linux, with a working client in Python (`examples/app-client/cielo_license.py`), tested against the server.
+
+### Changes
+- The license email no longer assumes a WordPress plugin, and names how many sites or computers the license is for.
+
+### Fixes
+- A release whose file is 64 MB or larger, such as an app's installer, was taken for a replaced file and offered no update. It is no longer pinned; the host's own checksum still counts.
 
 ## 1.4.7 (2026-12-23)
 

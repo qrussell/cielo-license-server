@@ -60,7 +60,7 @@ python3 tests/security_test.py # security checks: rate limits (fixed windows, ma
 python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free license per site), Setup page and backups, plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
-python3 tests/app_client_test.py # 41 checks: the example client for apps against the server (machines as sites, features, trials, outages, forged answers, updates through release.json)
+python3 tests/app_client_test.py # 54 checks: the example client for apps against the server (machines as sites, features, trials, outages, forged answers, offline keys, updates through release.json)
 python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
 python3 tests/product_terms_test.py # 38 checks: license types, free trials, after the end, terms for new installs only or from a later day
 python3 tests/closing_test.py # 33 checks: closing a product or the store, moving to another server, products in a restored backup
@@ -71,6 +71,7 @@ python3 tests/nodes_test.py # 75 checks with WooCommerce: a shop on a second sit
 python3 tests/sites_test.py # 40 checks: the Sites list, filters and CSV, a site's page, blocking, plugins turned off or removed
 tests/conformance_test.sh    # 25 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
 tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
+python3 tests/offline_test.py # 39 checks: offline keys (license screen, management API, WP-CLI), checked with the skill's Python and JavaScript scripts, limits, refusals
 python3 tests/upgrade_test.py # 24 checks: updating a site from the last release and going back (makes its own site; CLS_TEST_DB for MySQL or MariaDB)
 ```
 

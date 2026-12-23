@@ -60,6 +60,9 @@ msgstr ""
 msgid "This license has no key."
 msgstr ""
 
+msgid "until must be YYYY-MM-DD or a relative time such as +1 year."
+msgstr ""
+
 msgid "Licenses"
 msgstr ""
 
@@ -198,7 +201,7 @@ msgstr ""
 msgid "Sites at a time"
 msgstr ""
 
-msgid "0 = no limit."
+msgid "0 = no limit. For an app, each computer counts as a site."
 msgstr ""
 
 msgid "Active on"
@@ -1372,6 +1375,9 @@ msgstr ""
 msgid "New key issued (the old one was replaced)"
 msgstr ""
 
+msgid "Offline key made"
+msgstr ""
+
 msgid "Moved to the trash"
 msgstr ""
 
@@ -1906,6 +1912,9 @@ msgstr ""
 msgid "End of updates notice"
 msgstr ""
 
+msgid "Offline key:"
+msgstr ""
+
 msgid "Emails"
 msgstr ""
 
@@ -2215,6 +2224,12 @@ msgid "Make a license by hand"
 msgstr ""
 
 msgid "Every field on the license screen: owner, plan, updates through, sites at a time, status."
+msgstr ""
+
+msgid "Offline keys for apps"
+msgstr ""
+
+msgid "A license an app checks without internet, for one computer or any, and its limits."
 msgstr ""
 
 msgid "Day to day"
@@ -3095,6 +3110,89 @@ msgstr ""
 #. translators: %s: reason code
 #, php-format
 msgid "Refused: %s"
+msgstr ""
+
+msgid "A backup server makes no offline keys. Make it on the main server."
+msgstr ""
+
+msgid "This license has no key or no product yet."
+msgstr ""
+
+msgid "This license is revoked or has ended, so no offline key was made."
+msgstr ""
+
+msgid "The offline key's last day must be a date that is not past, so no offline key was made."
+msgstr ""
+
+msgid "A computer ID has only letters, digits, dots and hyphens, so no offline key was made. Copy it from the app."
+msgstr ""
+
+msgid "This server can't sign: PHP's sodium extension or the signing key is missing (Licenses > Setup)."
+msgstr ""
+
+#. translators: %s: the computers or sites it is active on
+#, php-format
+msgid "This license is already active on as many sites or computers as it allows (%s), so no offline key was made. Free one, or raise \"Sites at a time\"."
+msgstr ""
+
+msgid "Offline keys"
+msgstr ""
+
+msgid "Make an offline key when I save"
+msgstr ""
+
+msgid "For an app on a computer without internet: the app checks this key by itself. An app that gets online only needs the license key above."
+msgstr ""
+
+msgid "Help: Offline keys"
+msgstr ""
+
+msgid "Only for this computer ID"
+msgstr ""
+
+msgid "The app shows its ID. The computer then uses one of the license's sites. Blank: the key works on any computer, and nothing counts them."
+msgstr ""
+
+msgid "Last day the offline key works"
+msgstr ""
+
+msgid "Blank: no last day of its own. An offline key can't be taken back, even by revoking the license, so a last day is the only sure way to end it."
+msgstr ""
+
+msgid "Any computer"
+msgstr ""
+
+#. translators: %s: date
+#, php-format
+msgid "made %s"
+msgstr ""
+
+#. translators: %s: date, such as 2030-12-31
+#, php-format
+msgid "ended %s"
+msgstr ""
+
+#. translators: %s: date, such as 2030-12-31
+#, php-format
+msgid "works through %s"
+msgstr ""
+
+msgid "made with a replaced license key"
+msgstr ""
+
+msgid "this computer was freed; the key still works there offline"
+msgstr ""
+
+#. translators: %d: number
+#, php-format
+msgid "Offline key %d"
+msgstr ""
+
+#. translators: %d: number
+msgid "Download as a file"
+msgstr ""
+
+msgid "The offline key is ready to copy or download, under Offline keys."
 msgstr ""
 
 #. translators: %s: price
@@ -4373,8 +4471,15 @@ msgstr ""
 
 #. translators: %s: product name
 #, php-format
-msgid "To activate it, open %s's settings page in WordPress, enter this email and key, and click Activate. A license works on one site at a time."
+msgid "To activate it, open the license settings in %s (for a plugin: its settings page in WordPress), enter this email and key, and click Activate."
 msgstr ""
+
+#. translators: %d: number of sites
+#, php-format
+msgid "It works on %d site or computer at a time."
+msgid_plural "It works on %d sites or computers at a time."
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: %s: address of the My licenses page
 #, php-format
@@ -4382,4 +4487,7 @@ msgid "See your licenses, or free one from a site you no longer use: %s"
 msgstr ""
 
 msgid "To use it on another site, click Deactivate in the plugin on the old site first. If the old site is gone, choose to move the license when you activate it on the new one."
+msgstr ""
+
+msgid "For a computer without internet, enter this offline key in the app instead (all of it, as one line):"
 msgstr ""

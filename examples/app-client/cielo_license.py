@@ -7,11 +7,12 @@ docs/APPS.md for how to use it and what to change.
     lic = License("cielo-license.json", version="1.0.0", state_file=path, install=machine_id("acme-notes"))
     lic.start()                          # checks in the background, about every 12 hours
     if lic.allowed("export-pdf"): ...    # reads the saved answer; never waits
-    lic.activate(email, key)             # when the user clicks Activate
+    lic.activate(email, key)             # when the user clicks Activate; key may be an offline key
     path = lic.download_update("windows-x64", folder)
 
 Only what the store has signed is believed. When the store can't be reached, the
-last signed answer stays in force.
+last signed answer stays in force. An offline key ("CIELO1.…", server 1.4.8) is such
+a statement too, for computers that never reach the store.
 """
 import base64
 import binascii
@@ -145,19 +146,59 @@ class License:
             json.dump(self.state, f)
         os.replace(temp, self.path)
 
+    # ---------- Offline keys (docs/API.md, "Offline keys") ----------
+
+    def read_offline(self, text):
+        """(status, contents) of an offline key: valid, expired, ended (its own last day is over),
+        wrong_computer, wrong_plugin, clock or invalid. Nothing in it counts before the signature does."""
+        parts = "".join(str(text).split()).split(".")  # emails wrap long lines
+        if len(parts) != 3 or parts[0] != "CIELO1":
+            return "invalid", {}
+        try:
+            payload, sig = (base64.b64decode(p + "=" * (-len(p) % 4), altchars=b"-_", validate=True) for p in parts[1:])
+            data = json.loads(payload)
+            public = base64.b64decode(self.all_keys()[data["kid"]], validate=True)
+            Ed25519PublicKey.from_public_bytes(public).verify(sig, b"cls-key-v1\n" + parts[1].encode("ascii"))
+        except (InvalidSignature, KeyError, TypeError, ValueError):
+            return "invalid", {}
+        now = time.time()
+        if data.get("v") != 1:
+            return "invalid", {}
+        if data["product"] not in (self.product, "all-access"):
+            return "wrong_plugin", data
+        if data["site"] not in ("", self.install):
+            return "wrong_computer", data
+        if now < data["issued"] - DAY:
+            return "clock", data
+        if data["until"] and now > _end_of(data["until"]):
+            return "ended", data
+        if data["expires"] != "lifetime" and now > _end_of(data["expires"]):
+            return "expired", data
+        return "valid", data
+
+    def license(self):
+        """The license in force here: the offline key, checked again each time, or the last signed answer. {} for none."""
+        s = self.state
+        if s.get("offline"):
+            status, data = self.read_offline(s["offline"])
+            if status in ("valid", "expired", "ended", "clock"):
+                return {"key": data["key"], "email": data["email"], "status": status, "expires": data["expires"],
+                        "until": data["until"], "includes": data["includes"].split(","), "offline": True}
+        if s.get("key") and s.get("site") == self.install:  # a copy of the files elsewhere is not licensed
+            return {f: s.get(f, "") for f in ("key", "email", "status", "expires", "includes")}
+        return {}
+
     # ---------- What the app asks (saved answers only; never waits) ----------
 
     def is_active(self):
         """Whether this installation holds a valid license."""
-        s = self.state
-        if not s.get("key") or s.get("site") != self.install or s.get("status") != "valid":
-            return False
-        end = _end_of(s.get("expires"))
-        return not end or time.time() <= end
+        lic = self.license()
+        end = _end_of(lic.get("expires"))
+        return lic.get("status") == "valid" and (not end or time.time() <= end)
 
     def includes(self, what):
         """Whether the license's plan includes something: updates, templates, addons, support, or your own."""
-        return self.is_active() and what in self.state.get("includes", [])
+        return self.is_active() and what in self.license()["includes"]
 
     def terms(self):
         return self.state.get("terms") or {}
@@ -167,7 +208,7 @@ class License:
         return closing if closing.get("at", 0) and closing["at"] <= time.time() else None
 
     def grace_ends(self):
-        end, days = _end_of(self.state.get("expires")), self.terms().get("grace", 0)
+        end, days = _end_of(self.license().get("expires")), self.terms().get("grace", 0)
         return end + days * DAY if end and days else 0
 
     def standing(self):
@@ -180,7 +221,7 @@ class License:
         trial = self.terms().get("trial_ends", 0)
         if trial > now:
             return "trial"
-        if s.get("key") and s.get("site") == self.install and s.get("status") in ("valid", "expired"):
+        if self.license().get("status") in ("valid", "expired", "ended"):
             return "grace" if self.grace_ends() > now else "ended"
         if trial:
             return "trial_ended"
@@ -197,27 +238,28 @@ class License:
             return True
         if standing == "unreached":
             return self.default_features != "licensed"
-        if terms.get("features", self.state.get("features", "full")) != "licensed" or standing in ("trial", "new"):
+        if terms.get("features", self.state.get("features", self.default_features)) != "licensed" or standing in ("trial", "new"):
             return True
         if standing in ("ended", "trial_ended") and terms.get("ended") == "full":
             return True
         kind = feature if feature in ("templates", "addons") else ""  # what plans sell apart
         if standing == "grace":
-            return not kind or kind in self.state.get("includes", [])
+            return not kind or kind in self.license()["includes"]
         return self.includes(kind) if kind else self.is_active()
 
     def screen(self):
         """What a license screen needs, from the last signed answer."""
-        s, terms = self.state, self.terms()
+        s, terms, lic = self.state, self.terms(), self.license()
         return {
-            "standing": self.standing(), "status": s.get("status", ""), "email": s.get("email", ""),
-            "expires": s.get("expires", ""), "install": self.install, "notice": s.get("notice", ""),
+            "standing": self.standing(), "status": lic.get("status", ""), "email": lic.get("email", ""),
+            "expires": lic.get("expires", ""), "offline": lic.get("offline", False),
+            "offline_until": lic.get("until", ""), "install": self.install, "notice": s.get("notice", ""),
             "trial_ends": terms.get("trial_ends", 0), "grace_ends": self.grace_ends(),
             "free_offered": "free" in s.get("offers", []), "plans": terms.get("plans", []),
             "buy_url": s.get("buy_url", ""), "account": terms.get("account", ""),
             "terms": terms.get("text", ""), "closing": terms.get("closing"),
             "new_version": s.get("new_version", "") if newer(s.get("new_version") or "0", self.version) else "",
-            "unreachable_30_days": bool(s.get("failed") and time.time() - s["failed"] > 30 * DAY and not self.closed()),
+            "unreachable_30_days": bool(s.get("failed") and time.time() - s["failed"] > 30 * DAY and not self.closed() and not lic.get("offline")),
         }
 
     # ---------- Talking to the store ----------
@@ -228,6 +270,14 @@ class License:
         moved = [m["url"] for m in reversed(self.state.get("moves", [])) if m["at"] <= now]
         listed = [u for u in self.terms().get("servers", [])[:6] if _https(u)]
         return list(dict.fromkeys(u.rstrip("/") + "/" for u in moved + listed + self.own_servers))
+
+    def all_keys(self):
+        """Every key the app trusts, for offline keys: those made before a move stay good."""
+        keys = dict(self.own_keys)
+        for m in self.state.get("moves", []):
+            if m["at"] <= time.time():
+                keys.update(m["keys"])
+        return keys
 
     def key_for(self, kid, ts):
         keys, now = dict(self.own_keys), time.time()
@@ -285,6 +335,8 @@ class License:
             if answer["status"] == "rate_limited":
                 raise LicenseError("rate_limited", answer)
             self.keep(action, answer)
+            if key and answer["status"] != "email_mismatch":
+                self.state["answered"] = [key, int(answer["signature"]["ts"])]  # newer than any offline key made before
             return answer
         self.state["failed"] = self.state.get("failed") or int(time.time())
         self.save()
@@ -321,34 +373,48 @@ class License:
 
     def activate(self, email, key, mode=""):
         """Turns the license on here. mode "move" frees the installations it is on first.
-        Raises LicenseError with the store's refusal; a license already here then stays."""
+        Raises LicenseError with the store's refusal; a license already here then stays.
+        An offline key goes in the same field; it has the email inside and needs no connection."""
+        if key.strip().upper().startswith("CIELO1."):
+            return self.activate_offline(key)
         email, key = email.strip().lower(), re.sub(r"[^A-Za-z0-9\-]", "", key)
         with self.lock:
             answer = self.call("activate", key, email, **({"mode": mode} if mode else {}))
             if answer["status"] != "valid":
                 self.save()
                 raise LicenseError(answer["status"], answer)
-            old = dict(self.state)
-            self.state.update(email=email, key=key, site=self.install, claim=None)
+            old = self.license()
+            self.state.update(email=email, key=key, site=self.install, claim=None, offline="")
             self.remember(answer)
-            if old.get("key") and old["key"] != key and old.get("site") == self.install:
+            if old and old["key"] != key:
                 try:
                     self.call("deactivate", old["key"], old["email"])  # one license at a time
                 except LicenseError:
                     pass
             self.save()
 
+    def activate_offline(self, text):
+        """Turns an offline key on, without the store. check() confirms it online when it can."""
+        with self.lock:
+            status, data = self.read_offline(text)
+            if status != "valid":
+                raise LicenseError("offline_" + status, data)
+            known, ts = self.state.get("answered") or ["", 0]
+            if known == data["key"] and ts > data["issued"]:
+                raise LicenseError("offline_replaced", data)  # the store has said something newer about this license
+            self.state.update(offline="".join(text.split()), checked=0, retry=0)
+            self.save()
+
     def deactivate(self):
         """Frees the license from this installation and forgets the key.
         Raises LicenseError("unreachable") when the store could not be told: the key is gone here all the same."""
         with self.lock:
-            s = self.state
-            key, email, here = s.get("key"), s.get("email"), s.get("site") == self.install
+            s, lic = self.state, self.license()
             try:
-                if key and here:
-                    self.call("deactivate", key, email)
+                if lic:
+                    self.call("deactivate", lic["key"], lic["email"])
             finally:
-                for field in ("key", "email", "site", "status", "expires", "plan", "includes", "notice", "claim"):
+                for field in ("offline", "key", "email", "site", "status", "expires", "plan", "includes", "notice", "claim"):
                     s.pop(field, None)
                 s["checked"] = 0
                 self.save()
@@ -418,9 +484,14 @@ class License:
             wait = 7 * DAY if self.closed() else EVERY
             if not force and (now < s.get("checked", 0) + wait or now < s.get("retry", 0)):
                 return None
-            mine = s.get("key") and s.get("site") == self.install  # a copy of the files is not licensed
+            mine = self.license()
             try:
-                answer = self.call("update", *((s["key"], s["email"]) if mine else ()), **({"fresh": 1} if force else {}))
+                if mine.get("offline"):  # online after all: the store's answer now counts, also a refusal
+                    answer = self.call("activate", mine["key"], mine["email"])
+                    s.update(key=mine["key"], email=mine["email"], site=self.install, offline="", expires="", includes=[])
+                    self.remember(answer)
+                    self.save()
+                answer = self.call("update", *((mine["key"], mine["email"]) if mine else ()), **({"fresh": 1} if force else {}))
             except LicenseError:
                 s["retry"] = int(now + HOUR + random.randint(0, 600))
                 self.save()

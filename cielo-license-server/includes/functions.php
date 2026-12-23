@@ -12,6 +12,7 @@
  *   _license_email        owner's email
  *   _license_kind         free | paid | manual
  *   _license_notes        internal notes, for administrators only
+ *   _license_offline      offline keys made for it (see CLS_Offline)
  *   _license_old_keys     replaced keys: old key => time its "replaced" answers end
  *   post_author           owner's user id (0 when unknown)
  *
@@ -2334,8 +2335,13 @@ function cls_license_has_account( $license ) {
 	return (int) $license['owner'] > 0 || ( '' !== $license['email'] && (bool) get_user_by( 'email', $license['email'] ) );
 }
 
-/** Emails a license's key to its owner. */
-function cls_send_license_email( $license_id ) {
+/**
+ * Emails a license's key to its owner.
+ *
+ * @param int    $license_id  License post id.
+ * @param string $offline_key An offline key to send with it (CLS_Offline::make()), or ''.
+ */
+function cls_send_license_email( $license_id, $offline_key = '' ) {
 	$license = cls_license( $license_id );
 	$product = cls_product( $license['plugin'] );
 	$name    = $product ? $product['name'] : $license['plugin'];
@@ -2354,7 +2360,9 @@ function cls_send_license_email( $license_id ) {
 		cls_updates_end_text( $product ),
 		'',
 		/* translators: %s: product name */
-		sprintf( __( 'To activate it, open %s\'s settings page in WordPress, enter this email and key, and click Activate. A license works on one site at a time.', 'cielo-license-server' ), $name ),
+		sprintf( __( 'To activate it, open the license settings in %s (for a plugin: its settings page in WordPress), enter this email and key, and click Activate.', 'cielo-license-server' ), $name )
+			/* translators: %d: number of sites */
+			. ( $license['max_domains'] > 0 ? ' ' . sprintf( _n( 'It works on %d site or computer at a time.', 'It works on %d sites or computers at a time.', $license['max_domains'], 'cielo-license-server' ), $license['max_domains'] ) : '' ),
 		'',
 		cls_license_has_account( $license )
 			/* translators: %s: address of the My licenses page */
@@ -2363,6 +2371,18 @@ function cls_send_license_email( $license_id ) {
 		'',
 		cls_terms_text(),
 	);
+	if ( '' !== $offline_key ) {
+		array_splice(
+			$lines,
+			-2, // Before the empty line and the terms.
+			0,
+			array(
+				'',
+				__( 'For a computer without internet, enter this offline key in the app instead (all of it, as one line):', 'cielo-license-server' ),
+				$offline_key,
+			)
+		);
+	}
 	return CLS_Emails::send(
 		'license_key',
 		$license['email'],
@@ -2376,6 +2396,7 @@ function cls_send_license_email( $license_id ) {
 			'expires'     => cls_expiry_text( $license['expires'] ),
 			'account_url' => cls_account_url(),
 			'terms'       => cls_terms_text(),
+			'offline_key' => $offline_key,
 		)
 	);
 }

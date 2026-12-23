@@ -26,7 +26,7 @@ The example app is **Acme Notes** (`acme-notes`) and the store `licenses.example
 4. Every answer is signed. The app has the store's public key built in and ignores anything that key didn't sign, so nobody can pretend to be your store.
 5. If the store can't be reached, the last answer stays in force. An outage never turns anything off.
 
-The app needs to go online to activate, and now and then after that. A key can't be checked on a computer that is never online.
+With a normal license key, the app needs to go online to activate, and now and then after that. For a computer that never goes online, you can make an [offline key](#offline-keys).
 
 ## 2. Decide four things first
 
@@ -65,7 +65,7 @@ It becomes a tick box on every plan, and the app asks `lic.includes("team")`.
 3. Under *Sites without a license*, choose the *License type*. *License optional* is the default.
 4. Add **plans** if you sell more than one kind, for example Personal (1 computer), Family (5) and Team (20, includes *Team features*).
 5. Save, then open **Licenses > Integrate**, pick the app and download **`cielo-license.json`**. It holds the store's addresses and public key. Put it in your app. Nothing in it is secret. You don't need the SDK zip.
-6. **Licenses > Settings > Emails:** the built-in texts speak of WordPress, plugins and sites ("open the settings page in WordPress"). Reword *License key*, *Confirm a free license* and *Renewal reminder* so they fit apps too. The texts are shared by all your products.
+6. **Licenses > Settings > Emails:** some built-in texts still speak of plugins and sites. Read *License key*, *Confirm a free license* and *Renewal reminder*, and reword them so they fit apps too. The texts are shared by all your products.
 
 All product and plan fields are explained in the [developer guide, section 4](GUIDE.md#4-add-a-product-for-each-plugin).
 
@@ -78,6 +78,19 @@ All product and plan fields are explained in the [developer guide, section 4](GU
 3. Send the key yourself, or tick **Email the key to the owner when I update** and click **Update**.
 
 The key works at once. The user enters the same email and key in the app. You can change its end date, change its number of installations, free one, or revoke the key on the same screen, and the app follows at its next check.
+
+### Offline keys
+
+*(Server 1.4.8 or later.)* For a computer that can't reach your store, make a key the app can check by itself. It is one long line that starts with `CIELO1.`, signed by your store.
+
+1. In the app, the user copies the computer's ID from the license screen and sends it to you.
+2. Open the license and tick **Make an offline key when I save**. Paste the ID under *Only for this computer ID*, and give a last day if you want one.
+3. Click **Update**, then copy the key or download it as a `.license` file and send it.
+4. The user pastes it into the same field as any other key.
+
+**Know its limits.** While the app is offline, nothing you change reaches it: not revoking, a refund, a renewal or a new plan. Only the last day in the key ends it, so give one whenever that matters. A key made without a computer ID works on any number of computers, and none of them are counted.
+
+If the computer does go online later, your store's answer takes the offline key's place, also when it is a refusal. More in the [developer guide](GUIDE.md#offline-keys-for-apps).
 
 **Other ways**, the same as for plugins: a free sign-up page, *Get license* inside the app, and WooCommerce. See the [developer guide, section 5](GUIDE.md#5-give-out-licenses). From a script or another system, use the [management API](API.md#management-api-144).
 
@@ -119,6 +132,13 @@ MESSAGES = {
     "site_blocked": "Please contact us about this license.",
     "rate_limited": "Too many tries. Please wait ten minutes.",
     "unreachable": "The license server did not answer. Please try again later.",
+    "offline_invalid": "This key is not complete. Copy all of it, or use the file.",
+    "offline_wrong_computer": "This key was made for another computer.",
+    "offline_wrong_plugin": "This key is for another product.",
+    "offline_clock": "Please set this computer's date and time first.",
+    "offline_ended": "This offline key has ended. Please ask for a new one.",
+    "offline_expired": "This license has ended.",
+    "offline_replaced": "This offline key is out of date. Use your license key, or ask for a new one.",
 }
 
 try:
@@ -126,6 +146,8 @@ try:
 except LicenseError as e:
     show(MESSAGES.get(e.status, "This license could not be turned on."))
 ```
+
+The key field takes an offline key too: `activate()` sees the difference, needs no email for it, and makes no request. The app keeps the whole key and checks it again every time it asks.
 
 | Button | Call |
 | --- | --- |
@@ -138,7 +160,7 @@ except LicenseError as e:
 
 These calls wait for the store, so run them in a worker thread, not on the interface's own.
 
-`lic.screen()` gives what else to show: the standing (`licensed`, `trial`, `grace`, `ended`, `unlicensed` and so on), the end date, plans on sale with prices, the link to the customer's account, your usage terms, a notice, whether a new version is out, and `unreachable_30_days`. Show the installation's ID too, `screen()["install"]`: it is what customers see on My licenses when they free an old computer.
+`lic.screen()` gives what else to show: the standing (`licensed`, `trial`, `grace`, `ended`, `unlicensed` and so on), the end date, plans on sale with prices, the link to the customer's account, your usage terms, a notice, whether a new version is out, and `unreachable_30_days`. Show the installation's ID too, `screen()["install"]`: customers see it on My licenses when they free an old computer, and need it to ask for an offline key. Give it a copy button.
 
 **When the app is uninstalled**, call `lic.uninstall()`. It frees the license for another computer.
 
@@ -209,7 +231,7 @@ The store signs the SHA-256 of `release.json`, and `release.json` has the SHA-25
 - **GitHub releases:** set *GitHub repo*. Make a draft release tagged `v1.1.0`, upload `release.json` **first**, then the other files, and publish. The files must be public.
 - **Another host:** set *latest.json address* to a file such as `{"version": "1.1.0", "package": "https://dl.example.com/notes/1.1.0/release.json", "sha256": "…"}`. Upload the files first and change this one last.
 
-Don't use an installer itself as the first file when it is larger than 64 MB. The store reads only that much, takes the checksum for wrong, and then offers no update at all.
+Don't use an installer itself as the first file when it is 64 MB or larger. Before 1.4.8 the store then offers no update at all, and from 1.4.8 it relies on the host's own checksum.
 
 In the app, after the user clicks *Update*:
 
@@ -223,7 +245,7 @@ The example leaves out two things: betas, and release signatures. Keep the produ
 
 ## 9. Another language
 
-Any language that can send HTTPS requests and check an Ed25519 signature will do. Follow the Python example function by function; it is about 530 lines. Checked signature code for JavaScript (Node 18 or later) is in [verify-answer.mjs](../skills/cielo-license-integration/scripts/verify-answer.mjs).
+Any language that can send HTTPS requests and check an Ed25519 signature will do. Follow the Python example function by function; it is about 600 lines. Checked signature code for JavaScript (Node 18 or later) is in [verify-answer.mjs](../skills/cielo-license-integration/scripts/verify-answer.mjs).
 
 Every client must:
 
@@ -236,6 +258,7 @@ Every client must:
 7. Read `terms` only after `signature3` checks out, never replace them with older ones, and follow `closing`, `servers` and `successor` in them ([API.md](API.md#signed-answers)).
 8. Install only files whose SHA-256 leads back to the signed answer.
 9. Free the license on uninstall.
+10. If it takes offline keys, check them as [API.md](API.md#offline-keys) says, at every start. Ready-made checks for Python and JavaScript are in the [skill's scripts](../skills/cielo-license-integration/scripts/).
 
 Two things often go wrong. The signed text uses each field exactly as it was sent, so check the signature on `terms` before you parse it. And send a `User-Agent` of your own, such as `acme-notes/1.0.0`: Cloudflare and some hosts turn away the standard one of a programming language.
 
@@ -252,6 +275,7 @@ Give yourself a license by hand with *Sites at a time* 1, and check:
 - [ ] With the network off, the app starts just as fast and everything stays on.
 - [ ] *Revoke* the license on the store, click *Check now*: if the app's features need a license, the premium ones go off, and the user's own work can still be opened.
 - [ ] With *Updates through* in the past, the app says the license has ended.
+- [ ] With the network off, an offline key for this computer turns the app on. On another computer, or with one character changed, it is refused.
 - [ ] A new release is offered, downloaded and checked. With one character changed in `release.json`, it is refused.
 - [ ] Deactivate and uninstall free the computer on the license's screen on the store.
 

@@ -33,7 +33,7 @@ class CLS_Emails {
 		return array(
 			'license_key' => array(
 				'label'        => __( 'License key', 'cielo-license-server' ),
-				'placeholders' => array( 'key', 'email', 'product', 'store', 'expires', 'account_url', 'terms' ),
+				'placeholders' => array( 'key', 'email', 'product', 'store', 'expires', 'account_url', 'terms', 'offline_key' ),
 			),
 			'node_keys'   => array(
 				'label'        => __( 'License keys that came after the order (a shop selling for another license server)', 'cielo-license-server' ),
@@ -87,6 +87,10 @@ class CLS_Emails {
 		}
 		$has_subject = isset( $custom['subject'] ) && '' !== trim( (string) $custom['subject'] );
 		$has_body    = isset( $custom['body'] ) && '' !== trim( (string) $custom['body'] );
+		if ( $has_body && ! empty( $vars['offline_key'] ) && false === strpos( (string) $custom['body'], '{offline_key}' ) ) {
+			// The administrator just asked to send it: never leave it out without a word.
+			$custom['body'] .= "\n\n" . __( 'Offline key:', 'cielo-license-server' ) . "\n{offline_key}";
+		}
 		return array(
 			// Subjects are one line: a value with a line break never makes a header.
 			'subject' => $has_subject ? str_replace( array( "\r", "\n" ), ' ', strtr( (string) $custom['subject'], $pairs ) ) : $subject,
