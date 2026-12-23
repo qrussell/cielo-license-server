@@ -30,9 +30,11 @@ def js(code): return json.loads(php('echo wp_json_encode((function () { global $
 def version(): return php('echo CLS_VERSION;')
 def use(repo):
     """Puts this copy of the plugin on the site, as an update from the Plugins page does."""
+    run(REPO + '/tests/server.sh', 'stop')  # A new server: PHP's opcode cache may still hold the other version.
     shutil.rmtree(PLUGIN)
     shutil.copytree(repo + '/cielo-license-server', PLUGIN)
     run(repo + '/bin/copy-sdk.sh', PLUGIN + '/sdk')
+    run(REPO + '/tests/server.sh', 'start', ROOT)
     requests.get(SITE + '/')
 def licenses(): return js("$o = array(); foreach (CLS_Restore::export()['licenses'] as $l) { $o[] = $l; } return $o;")
 def same(before, after):
@@ -46,7 +48,8 @@ def errors():
     new = text[errors.at:]; errors.at = len(text)
     found = []
     for entry in re.split(r'(?m)^(?=\[\d\d-\w{3}-\d{4} )', new):  # SQLite's errors run over several lines.
-        if re.search(r'WordPress database error|PHP (Fatal|Parse|Recoverable)|PHP (Warning|Notice|Deprecated).*cielo-license-server', entry) and 'actionscheduler' not in entry and 'Unable to claim actions' not in entry:
+        if re.search(r'WordPress database error|PHP (Fatal|Parse|Recoverable)|PHP (Warning|Notice|Deprecated).*cielo-license-server', entry) and 'actionscheduler' not in entry and 'Unable to claim actions' not in entry \
+                and 'LIMIT 0, 18446744073709551615' not in entry:  # WooCommerce's own queries that SQLite can't take.
             found.append(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', entry))[:700])
     return found[:4]
 errors.at = 0
