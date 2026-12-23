@@ -1,19 +1,20 @@
 # Changelog
 
-## 1.4.8 (unreleased)
+## 1.4.8 (2026-12-23)
 
-Offline keys: a license made by hand that an app checks without internet.
+Plugins on the same website as the license server can be updated again, and offline keys: a license made by hand that an app checks without internet. To update that website itself from 1.4.7 or older, upload the zip once (see Fixes).
 
 ### New
 - **Offline keys** (license screen, *Make an offline key when I save*): a signed key for desktop apps, command-line tools and self-hosted apps on computers that can't reach your server. The app checks it with the public key built into it. Make it for one computer ID, which then uses one of the license's sites, or for any computer, and give it a last day if you want one. Copy it, download it as a file, or send it with the license email (`{offline_key}` in your own email text). It can't be taken back once it is out: see the guide, "Offline keys for apps".
 - The same from the management API (`POST admin/licenses/{id}/offline-key`) and WP-CLI (`wp cielo-license offline-key`). Each one is in the audit log.
 - The integration skill has ready-made checks for offline keys in Python and JavaScript. New `tests/offline_test.py` (39 checks).
-- **Guide for apps** ([docs/APPS.md](docs/APPS.md)): licensing web apps and apps for PC, Mac and Linux, with a working client in Python (`examples/app-client/cielo_license.py`), tested against the server.
+- **Guide for apps** ([docs/APPS.md](https://github.com/qrussell/cielo-license-server/blob/main/docs/APPS.md)): licensing web apps and apps for PC, Mac and Linux, with a working client in Python (`examples/app-client/cielo_license.py`), tested against the server.
 
 ### Changes
 - The license email no longer assumes a WordPress plugin, and names how many sites or computers the license is for.
 
 ### Fixes
+- **Updating a plugin on the same website as the license server** (the license server itself included) failed after *update now*: WordPress puts the site in maintenance mode first, so the site could not answer its own plugin. The server now answers plugins on its own site directly, which also works on hosts that don't let a site call itself. No change in the plugins. Going from 1.4.7 or older to this version on such a site still needs the zip uploaded once (Plugins > Add Plugin > Upload Plugin). New `tests/same_site_test.py` (9 checks).
 - A release whose file is 64 MB or larger, such as an app's installer, was taken for a replaced file and offered no update. It is no longer pinned; the host's own checksum still counts.
 
 ## 1.4.7 (2026-12-23)

@@ -3,7 +3,7 @@
  * Plugin Name:       Cielo License Server
  * Plugin URI:        https://cielocloud.org/
  * Description:       License keys for your own WordPress plugins: free keys by email, paid keys from WooCommerce, one site at a time, a My licenses page for customers, and update downloads for licensed sites.
- * Version:           1.4.7
+ * Version:           1.4.8
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Cielo Cloud Plugins
@@ -21,11 +21,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CLS_VERSION', '1.4.7' );
+define( 'CLS_VERSION', '1.4.8' );
 define( 'CLS_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/class-api.php';
+require_once __DIR__ . '/includes/class-same-site.php';
 require_once __DIR__ . '/includes/class-admin.php';
 require_once __DIR__ . '/includes/class-frontend.php';
 require_once __DIR__ . '/includes/class-theme.php';
@@ -64,6 +65,7 @@ require_once __DIR__ . '/includes/class-offline.php';
 
 CLS_Admin::init();
 CLS_API::init();
+CLS_Same_Site::init();
 CLS_Frontend::init();
 CLS_Theme::init();
 CLS_Woo::init();

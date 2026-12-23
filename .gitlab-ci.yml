@@ -94,6 +94,7 @@ test-api:
     - tests/sdk_test.sh
     - tests/conformance_test.sh
     - python3 tests/extras_test.py
+    - python3 tests/same_site_test.py
     - python3 tests/app_client_test.py
     - python3 tests/allow_test.py
     - python3 tests/staging_test.py
@@ -143,7 +144,7 @@ upgrade:
   variables:
     WC_VERSION: "10.4.2"
     NO_SITE: "1"
-    PREVIOUS: v1.4.6
+    PREVIOUS: v1.4.7
     MARIADB_DATABASE: wp
     MARIADB_USER: wp
     MARIADB_PASSWORD: throwaway
