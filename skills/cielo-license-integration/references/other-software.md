@@ -50,6 +50,17 @@ The signed `site` must equal what the client sends as `domain`, normalised (lowe
 
 Machine-style ids are real domains to the store and use a site slot, so a plan's *Sites* is then its number of machines or tenants. Local and test names (`localhost`, `*.local`, `*.test`, `*.example`, private IP addresses, and the store's *Test and staging sites* list) don't. A public IP address does. `network` is for WordPress multisite only. Don't send hardware details beyond the id.
 
+## Offline keys (server 1.4.8)
+
+For computers that can't reach the store. The store's administrator makes one on the license screen: `CIELO1.<payload>.<signature>`, one line, checked with the built-in public key and no request. Use `scripts/check_offline_key.py` or `scripts/check-offline-key.mjs`; format and order of checks are in api.md, "Offline keys".
+
+- One entry field takes both: text starting with `CIELO1.` is an offline key, anything else a license key. Accept a `.license` file too, and show the computer ID with a copy button next to it.
+- Save the whole text and check it at every start. Never save only the result.
+- Online, call `activate` in the background with the `key` and `email` inside and this computer's own ID. The newest signed statement wins: an answer with `ts` later than `issued` replaces the offline key, also a refusal. Unreachable: the offline key stands.
+- `ended` (its own last day): ask for a new key or a connection. `expired`: as an expired license online.
+- Keep old public keys built in while offline keys signed with them are out, unless that key leaked.
+- Tell the store owner the limits: offline it can't be revoked, and one made for any computer isn't counted.
+
 ## Storage
 
 Persist: `email`, `key`, `site` (domain it was activated for), last signed answer fields (`status`, `expires`, `plan`, `includes`, `new_version`, `notice`, `updates_end`), `checked` (last attempt), `ok` (last verified answer), and the verified offers (`offers`, `unlicensed`, `buy_url`, `features`), the verified `terms` with their `ts`, and the store's moves. Store the key like a credential (OS keychain / encrypted config where available). On start-up, if stored `site` ≠ current domain, treat as unlicensed copy.

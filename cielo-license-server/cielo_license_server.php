@@ -60,6 +60,7 @@ require_once __DIR__ . '/includes/class-library.php';
 require_once __DIR__ . '/includes/class-nodes.php';
 require_once __DIR__ . '/includes/class-node.php';
 require_once __DIR__ . '/includes/class-backup.php';
+require_once __DIR__ . '/includes/class-offline.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -99,6 +100,7 @@ CLS_Library::init();
 CLS_Nodes::init();
 CLS_Node::init();
 CLS_Backup::init();
+CLS_Offline::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which

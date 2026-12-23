@@ -283,6 +283,37 @@ class CLS_CLI {
 	}
 
 	/**
+	 * Makes an offline key: a license an app checks without internet. It can't be taken back.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : License id.
+	 *
+	 * [--site=<computer-id>]
+	 * : Only for this computer (the ID the app shows) or web address. Uses one of the license's sites. Default: any computer.
+	 *
+	 * [--until=<date>]
+	 * : Last day it works: YYYY-MM-DD or a relative time such as "+1 year". Default: no last day of its own.
+	 *
+	 * [--send]
+	 * : Email the license key and the offline key to the owner.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp cielo-license offline-key 123 --site=4f1c0a9be27d.device --until="+1 year" > acme.license
+	 *
+	 * @subcommand offline-key
+	 */
+	public function offline_key( $args, $assoc ) {
+		$params = self::only( $assoc, array( 'site', 'until' ) );
+		if ( ! empty( $assoc['send'] ) ) {
+			$params['send'] = true;
+		}
+		WP_CLI::line( self::call( 'offline_key', $params, $args[0] )->get_data()['offline_key'] );
+	}
+
+	/**
 	 * Emails a license key to its owner.
 	 *
 	 * ## OPTIONS

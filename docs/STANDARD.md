@@ -273,7 +273,7 @@ The server and the SDK keep this promise, so products don't have to release in s
 
 ## 13. Software that is not a WordPress plugin
 
-Themes, apps and services that can't use the PHP SDK **must** follow the protocol in [API.md](API.md) and every client rule in [GUIDE.md, "Client rules"](GUIDE.md#client-rules): address with fallbacks, Ed25519 signature check with a built-in key, signed packages only, 30-day offline grace, site moves, plans, offers from `signature2`, keyless `update` without a license, at most one check every 12 hours, freeing the license on uninstall, disclosure. Sections 1, 5, 7, 8 and 10 of this standard apply as written. The test kit (section 14) is for WordPress plugins; such a client **must** be tested against the same states before release.
+Themes, apps and services that can't use the PHP SDK **must** follow the protocol in [API.md](API.md) and every client rule in [GUIDE.md, "Client rules"](GUIDE.md#client-rules): address with fallbacks, Ed25519 signature check with a built-in key, signed packages only, 30-day offline grace, site moves, plans, offers from `signature2`, keyless `update` without a license, at most one check every 12 hours, freeing the license on uninstall, disclosure. An app **may** also accept offline keys (API.md, "Offline keys") for computers without internet; it **must** then check them as written there, at every start. Sections 1, 5, 7, 8 and 10 of this standard apply as written. The test kit (section 14) is for WordPress plugins; such a client **must** be tested against the same states before release.
 
 ## 14. Conformance
 

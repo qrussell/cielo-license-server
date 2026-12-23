@@ -68,6 +68,7 @@ class CLS_Help {
 		$licenses = array(
 			array( '5-give-out-licenses', __( 'Give out licenses', 'cielo-license-server' ), __( 'Free sign-up, the Get license button, WooCommerce orders and licenses made by hand.', 'cielo-license-server' ) ),
 			array( 'by-hand', __( 'Make a license by hand', 'cielo-license-server' ), __( 'Every field on the license screen: owner, plan, updates through, sites at a time, status.', 'cielo-license-server' ) ),
+			array( 'offline-keys-for-apps', __( 'Offline keys for apps', 'cielo-license-server' ), __( 'A license an app checks without internet, for one computer or any, and its limits.', 'cielo-license-server' ) ),
 			array( '8-day-to-day', __( 'Day to day', 'cielo-license-server' ), __( 'Moves to a new domain, lost keys, changed emails, renewals, refunds and abuse.', 'cielo-license-server' ) ),
 			array( 'copies-staging-sites-and-moves', __( 'Copies, staging sites and moves', 'cielo-license-server' ), __( 'Which sites count toward a license and how a site moves.', 'cielo-license-server' ) ),
 		);
