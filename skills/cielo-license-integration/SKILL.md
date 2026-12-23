@@ -115,4 +115,5 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 - **Turned off or deleted:** the SDK (1.2.5) tells the store by itself; don't add your own call.
 - **Key replacement:** when the store prepares its next signing key, download `cielo-license.json` again (it then holds both public keys) and ship a release before the store switches.
 - **Downloading `cielo-license.json` again** drops what the store doesn't know: put your own `client.release_keys` back.
+- **A plugin on the same website as the license server** shows the new version but fails on "update now" while that server is 1.4.7 or older (WordPress is in maintenance mode and can't answer itself). License server 1.4.8 fixes it, with no change in the plugin; until then upload the zip.
 - **Check for updates link:** SDK 1.2.3 and later add it to the plugin's row on the Plugins page. Check that it is there in every release; if it isn't, the SDK copy is too old.

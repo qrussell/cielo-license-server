@@ -26,6 +26,7 @@ define( 'CLS_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/class-api.php';
+require_once __DIR__ . '/includes/class-same-site.php';
 require_once __DIR__ . '/includes/class-admin.php';
 require_once __DIR__ . '/includes/class-frontend.php';
 require_once __DIR__ . '/includes/class-theme.php';
@@ -64,6 +65,7 @@ require_once __DIR__ . '/includes/class-offline.php';
 
 CLS_Admin::init();
 CLS_API::init();
+CLS_Same_Site::init();
 CLS_Frontend::init();
 CLS_Theme::init();
 CLS_Woo::init();

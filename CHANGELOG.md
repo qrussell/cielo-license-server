@@ -14,6 +14,7 @@ Offline keys: a license made by hand that an app checks without internet.
 - The license email no longer assumes a WordPress plugin, and names how many sites or computers the license is for.
 
 ### Fixes
+- **Updating a plugin on the same website as the license server** (the license server itself included) failed after *update now*: WordPress puts the site in maintenance mode first, so the site could not answer its own plugin. The server now answers plugins on its own site directly, which also works on hosts that don't let a site call itself. No change in the plugins. Going from 1.4.7 or older to this version on such a site still needs the zip uploaded once (Plugins > Add Plugin > Upload Plugin). New `tests/same_site_test.py` (9 checks).
 - A release whose file is 64 MB or larger, such as an app's installer, was taken for a replaced file and offered no update. It is no longer pinned; the host's own checksum still counts.
 
 ## 1.4.7 (2026-12-23)

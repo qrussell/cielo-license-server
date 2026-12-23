@@ -94,6 +94,7 @@ test-api:
     - tests/sdk_test.sh
     - tests/conformance_test.sh
     - python3 tests/extras_test.py
+    - python3 tests/same_site_test.py
     - python3 tests/app_client_test.py
     - python3 tests/allow_test.py
     - python3 tests/staging_test.py
