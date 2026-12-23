@@ -41,7 +41,7 @@ If any of these is unknown, ask. Never put the store's signing **secret**, licen
 | Setting up the product on the store | Product row, plans, *Updates from*, *Sites without a license*, *Betas* | [references/store-setup.md](references/store-setup.md) |
 | Testing or checking an integration before release | Conformance checklist, pretend server | [references/testing.md](references/testing.md) |
 
-Signature helpers for non-PHP clients and tests are in `scripts/`: `verify_answer.py` (Python, `cryptography`), `verify-answer.mjs` (Node 18+, no dependencies) and `sign_test_answer.py` (makes a test key pair and signed answers for a pretend server).
+Signature helpers for non-PHP clients and tests are in `scripts/`: `verify_answer.py` (Python, `cryptography`), `verify-answer.mjs` (Node 18+, no dependencies), `check_offline_key.py` and `check-offline-key.mjs` (offline keys, for apps on computers without internet) and `sign_test_answer.py` (makes a test key pair and signed answers for a pretend server).
 
 ## WordPress plugin quick start (SDK)
 

@@ -177,6 +177,49 @@ A client ignores keys it does not know: later settings are added here. The third
 
 A `github:` or `url:` package may end in flags: `#betas` (betas too) and, since 1.4.3, `#signed` (the product requires release signatures). A **release signature** is a JSON object `{ v: 1, alg: "ed25519", kid, sig }` (plus `slug`, `version`, `sha256` for people) over the four lines `cls-release-v1`, the product slug, the version and the zip's lowercase SHA-256, joined by `\n`, made with the plugin's own release key (not the store's key). It is the GitHub asset `<zip name>.sig` or latest.json's `signature`. `bin/release-sign.php` makes keys and signs and checks zips.
 
+## Offline keys
+
+*(1.4.8)* A license an app checks by itself, for computers that can't reach the server. An administrator makes it by hand (guide, "Offline keys for apps"). It is one line of text:
+
+```
+CIELO1.<payload>.<signature>
+```
+
+Both parts are base64url without padding. Remove all white space first: emails wrap long lines. The signature is Ed25519, by the same key as signed answers, over these bytes, with the payload exactly as it stands in the key (not decoded):
+
+```
+cls-key-v1
+<payload>
+```
+
+(one `\n` between the lines, none at the end). The decoded payload is a JSON object:
+
+| Field | Value |
+| --- | --- |
+| `v` | `1`. Refuse others |
+| `kid` | the key id of the public key to check it with |
+| `id` | this offline key's own id |
+| `product` | the product slug, or `all-access` (every product of the store) |
+| `site` | the computer ID or host it is for, or empty: any |
+| `plan`, `includes` | as in a `valid` answer |
+| `expires` | the license's end: `YYYY-MM-DD`, or `lifetime` |
+| `until` | the last day of this offline key: `YYYY-MM-DD`, or empty |
+| `key`, `email` | the license key and email, for calls when the app is online |
+| `issued` | when it was made (Unix time, a number) |
+
+Ignore fields you don't know. Dates count through that day, UTC. The app checks in this order:
+
+1. The signature, with the built-in public key for `kid`. Trust nothing else in the payload before that.
+2. `product` is its own slug or `all-access`.
+3. `site` is empty or its own ID.
+4. The clock is not more than 24 hours before `issued`. If it is, ask the user to set it.
+5. `until` is not past. If it is, the offline key has ended: ask for a new one, or go online.
+6. `expires` is not past. If it is, treat it like the answer `expired`.
+
+Keep the whole text and check it at every start, not only once. When the app is online, it calls `activate` in the background with `key`, `email` and its own ID. **The newest signed statement wins**: a signed answer with `ts` later than `issued` replaces the offline key, also when it is a refusal such as `revoked`. While the server can't be reached the offline key stands. An offline key can't be revoked, so without a connection only `until` and `expires` end it.
+
+Ready-made checks: `check_offline_key.py` and `check-offline-key.mjs` in [the skill's scripts](../skills/cielo-license-integration/scripts/).
+
 ## Management API (1.4.4)
 
 For the store's own tools and scripts, never for client plugins. Every call needs a user with the license capability (administrators by default, filter `cls_license_capability`), signed in with an **application password** (Users > Profile > Application Passwords, sent as HTTP Basic auth over HTTPS) or a cookie and REST nonce. Calls are limited to 600 per user per 10 minutes (HTTP 429 after). Every change is in the audit log under the calling user. Answers are not signed.
@@ -190,9 +233,10 @@ For the store's own tools and scripts, never for client plugins. Every call need
 | `POST admin/licenses/{id}/revoke` | Turns the license off (status `revoked`). |
 | `POST admin/licenses/{id}/new-key` | Issues a new key; the old one answers `replaced` for 30 days. Optional `send`. |
 | `POST admin/licenses/{id}/send` | Emails the key to the owner. |
+| `POST admin/licenses/{id}/offline-key` | Makes an [offline key](#offline-keys) (1.4.8). Optional `site` (computer ID or host; uses one of the license's sites), `until` (`YYYY-MM-DD` or a relative time), `send` (email it with the license key). Answers 201 with `{ offline_key, id, site, until, issued, old_key }`; 409 `not_active`, `domain_limit`, `no_key`, `no_signing` or `read_only`; 400 `bad_site` or `bad_until`. |
 | `GET admin/stats` | Licenses per plugin and status, and active installations per product (7 and 30 days, by version). |
 
-A license is answered as `{ id, key, email, plugin, plan, kind, status, ended, expires, max_sites, sites, staging, old_keys, notes, created, trashed }`. Errors are WordPress REST errors (`{ code, message, data: { status } }`).
+A license is answered as `{ id, key, email, plugin, plan, kind, status, ended, expires, max_sites, sites, staging, old_keys, offline, notes, created, trashed }` (`offline`: its offline keys, newest first; `old_key` marks one made before the license got its present key). Errors are WordPress REST errors (`{ code, message, data: { status } }`).
 
 ## Webhooks (1.4.4)
 

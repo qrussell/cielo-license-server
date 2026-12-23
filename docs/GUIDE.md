@@ -408,6 +408,34 @@ Licenses > Add license (administrators only). The key is filled in for you. Choo
 
 Use this for reviewers, agencies, support cases, refunds outside WooCommerce, and licenses for your own sites.
 
+The same license works for an app (a desktop app, a command-line tool, a web app you host): choose its product, and count each computer as a site. When the app can reach your server, the license key is all it needs.
+
+### Offline keys for apps
+
+*(1.4.8)* For a computer that can't reach your server, make an **offline key**: one long line of text, signed by your server, that the app checks by itself with the public key built into it.
+
+1. Open the license (or start a new one) and tick **Make an offline key when I save**.
+2. **Only for this computer ID**: paste the ID the app shows. The key then works on that computer only, and the computer uses one of the license's sites. Blank: the key works on any computer.
+3. **Last day the offline key works**: a date, or blank for no last day of its own.
+4. **Publish** or **Update**. The key is under *Offline keys*, to copy or download as a `.license` file. With *Email the key to the owner* ticked at the same time, it goes out with the license email.
+
+The license's plan, what it includes, its end date, email and license key are inside the offline key, so changes you make later are not in keys already made. Make a new one after a renewal or a plan change.
+
+**What an offline key can't do.** The app never asks your server, so:
+
+| | License key, online | Offline key |
+| --- | --- | --- |
+| Revoke, refund, free the computer or issue a new key | Reaches the app at its next check | Does not reach the app |
+| Count computers | Every activation | One made for a computer ID counts once, when you make it. One for any computer is not counted |
+| Renewals and plan changes | By themselves | Need a new offline key |
+| New versions | The server names them | The app does not hear of them |
+
+Give a last day when that matters: it is the only sure way to end an offline key. Prefer a computer ID over *any computer*, which can be passed around freely. If the app does get online later, it uses the license key inside, and your server's answer replaces the offline key, also when that answer is a refusal.
+
+Offline keys are checked with the store's signing key. After [changing it](#change-the-signing-key), keep the old public key in your app for as long as offline keys signed with it are out. If the old key leaked, take it out and make new offline keys, because whoever has it can make their own.
+
+WordPress plugins with the SDK don't use offline keys. How an app checks one: [API.md](API.md#offline-keys).
+
 ### What customers see
 
 **My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active sites out of those allowed, any end-of-support notice and the terms, with a **Free this site** button by each site (to move to a new site when the old one is gone) and **Email it to me**.
@@ -649,10 +677,11 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 | Find a license | Licenses: search for a key (also a replaced one), an email or a site, and narrow the list by plugin, status (Active, Ended, Revoked) and kind. |
 | Check the server's health | Tools > Site Health lists the license server's checks: signing key kept outside the database, daily tasks on time, GitHub reachable (when a product updates from it), WooCommerce active for priced plans, the last email sent, and which products do not require signed releases yet. |
 | Remove the plugin for good | Deleting the plugin keeps all license data unless Licenses > Settings > *Remove all license data when the plugin is deleted* is ticked. Then Plugins > Delete removes every license, site, report, log, setting and the signing key kept in the database, without asking again: download the key backup and a licenses backup first. |
-| Change the wording of an email | Licenses > Settings > **Emails**: subject and text for the license key email, the renewal reminder, the free-license confirmation and the end-of-updates notice, with placeholders such as `{key}`, `{product}` and `{account_url}`. Empty fields send the built-in text. *Emails sent* below lists the last 50 (when, to whom, which email, sent or refused; never the text), kept for 90 days, and is part of the personal data export. |
+| Change the wording of an email | Licenses > Settings > **Emails**: subject and text for the license key email, the renewal reminder, the free-license confirmation and the end-of-updates notice, with placeholders such as `{key}`, `{offline_key}`, `{product}` and `{account_url}`. Empty fields send the built-in text. *Emails sent* below lists the last 50 (when, to whom, which email, sent or refused; never the text), kept for 90 days, and is part of the personal data export. |
 | See everything about a customer | *Customer* under a license on the list (or *Everything for this email* on the license screen) shows all licenses for that email, also ones in the trash, with keys, sites and notes, plus their WooCommerce orders, their account and what administrators changed. *Internal notes* on the license screen are for administrators only: never shown to the customer or sent to sites, kept in the audit log and included in the customer's personal data export. |
 | Change many licenses at once | Tick them on the license list (search or filter first), then pick a bulk action: *Revoke*, *Turn back on*, *Extend by a term* (from the end date, or from today when it has ended; lifetime licenses stay), *Change plan* (only licenses of that plan's plugin) or *Email the key to the owner*. A confirm screen lists the licenses first; each one changed goes into the audit log. |
 | A key leaked or was shared | On the license screen tick *Issue a new key when I update* (and *Email the key to the owner*), then Update. The old key stops working at once; sites, plan and dates stay. For 30 days, sites still using the old key are told to enter the new one (they are never shown it), then the old key is simply unknown. The audit log keeps which key was replaced. |
+| An app's computer has no internet | Make an [offline key](#offline-keys-for-apps) on the license screen. |
 | Customer changed email | Change *Owner email* on the license screen; the site must then activate with the new email. |
 | Extend or renew by hand | Change *Updates through* (or clear it for lifetime). An expired license with a future date becomes active again. |
 | Abuse, chargeback | Set *Status* to Revoked. The site keeps the plugin but gets no updates; the client shows "turned off". |
@@ -794,7 +823,7 @@ Licenses > **Audit log** lists what administrators did and who did it, newest fi
 
 Three ways to work with licenses from outside the admin screens (1.4.4). Each change is in the audit log.
 
-- **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, `check-setup` (the Setup steps and Site Health tests), and `migrate` (copy licenses into the license tables now; `--status`, `--verify`). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
+- **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `offline-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, `check-setup` (the Setup steps and Site Health tests), and `migrate` (copy licenses into the license tables now; `--status`, `--verify`). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
 - **Management API**, from other machines: the same actions over REST under `cielo-licenses/v1/admin/`, for an administrator signed in with an application password (Users > Profile > Application Passwords). See docs/API.md.
 - **Webhooks**, to tell other systems: Licenses > Settings > Webhooks sends a signed message to an address when a license is made, changed, revoked or given a new key, or a site is activated or freed. Copy each address's secret into the receiving system to check the `X-Cielo-Signature` header. *Send a test* checks the address; Deliveries shows what was sent and retried.
 

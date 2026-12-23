@@ -231,7 +231,7 @@ class CLS_Admin {
 				<p class="description"><?php esc_html_e( 'Leave blank for a lifetime license. Updates stop after this day (UTC); the plugin keeps working.', 'cielo-license-server' ); ?></p></td></tr>
 			<tr><th><label for="cielo_license_max"><?php esc_html_e( 'Sites at a time', 'cielo-license-server' ); ?></label></th>
 				<td><input type="number" min="0" id="cielo_license_max" name="cielo_license_max" value="<?php echo esc_attr( $new ? 1 : $license['max_domains'] ); ?>" class="small-text">
-				<p class="description"><?php esc_html_e( '0 = no limit.', 'cielo-license-server' ); ?></p></td></tr>
+				<p class="description"><?php esc_html_e( '0 = no limit. For an app, each computer counts as a site.', 'cielo-license-server' ); ?></p></td></tr>
 			<tr><th><?php esc_html_e( 'Active on', 'cielo-license-server' ); ?></th>
 				<td>
 				<?php if ( ! $license['domains'] ) : ?>
@@ -269,6 +269,7 @@ class CLS_Admin {
 					<?php endforeach; ?>
 				<?php endif; ?>
 				</td></tr>
+			<?php CLS_Offline::row( $license, $new ); ?>
 			<tr><th><label for="cielo_license_notes"><?php esc_html_e( 'Internal notes', 'cielo-license-server' ); ?></label></th>
 				<td><textarea id="cielo_license_notes" name="cielo_license_notes" rows="3" class="large-text"><?php echo esc_textarea( (string) get_post_meta( $post->ID, '_license_notes', true ) ); ?></textarea>
 				<p class="description"><?php esc_html_e( 'For administrators only; never shown to the customer or sent to sites. Changes are kept in the audit log, and the notes are part of the customer\'s personal data export.', 'cielo-license-server' ); ?></p></td></tr>
@@ -377,8 +378,16 @@ class CLS_Admin {
 				CLS_Audit::log( 'new_key', $post_id, array( 'old_key' => $old_key ) );
 			}
 		}
+		$offline_key = '';
+		if ( ! empty( $_POST['cielo_license_offline'] ) ) {
+			$offline_key = CLS_Offline::save(
+				$post_id,
+				isset( $_POST['cielo_license_offline_site'] ) ? sanitize_text_field( wp_unslash( $_POST['cielo_license_offline_site'] ) ) : '',
+				isset( $_POST['cielo_license_offline_until'] ) ? sanitize_text_field( wp_unslash( $_POST['cielo_license_offline_until'] ) ) : ''
+			);
+		}
 		if ( ! empty( $_POST['cielo_license_send'] ) ) {
-			cls_send_license_email( $post_id );
+			cls_send_license_email( $post_id, $offline_key );
 			CLS_Audit::log( 'send', $post_id );
 		}
 	}

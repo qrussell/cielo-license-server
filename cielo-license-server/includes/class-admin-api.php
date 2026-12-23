@@ -59,7 +59,7 @@ class CLS_Admin_API {
 				),
 			)
 		);
-		foreach ( array( 'revoke', 'new-key', 'send' ) as $action ) {
+		foreach ( array( 'revoke', 'new-key', 'send', 'offline-key' ) as $action ) {
 			register_rest_route(
 				$ns,
 				'/admin/licenses/(?P<id>\d+)/' . $action,
@@ -122,6 +122,7 @@ class CLS_Admin_API {
 				},
 				cls_old_keys( $id )
 			),
+			'offline'   => CLS_Offline::all( $id ),
 			'notes'     => (string) get_post_meta( $id, '_license_notes', true ),
 			'created'   => get_post_field( 'post_date_gmt', $id ),
 			'trashed'   => 'trash' === get_post_status( $id ),
@@ -346,6 +347,30 @@ class CLS_Admin_API {
 		$ok = cls_send_license_email( $id );
 		CLS_Audit::log( 'send', $id );
 		return rest_ensure_response( array( 'sent' => (bool) $ok ) );
+	}
+
+	/** POST admin/licenses/{id}/offline-key: makes an offline key (see CLS_Offline). */
+	public static function offline_key( WP_REST_Request $request ) {
+		$id = self::license( $request );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		$until = self::expires( $request['until'] );
+		if ( is_wp_error( $until ) ) {
+			return new WP_Error( 'bad_until', __( 'until must be YYYY-MM-DD or a relative time such as +1 year.', 'cielo-license-server' ), array( 'status' => 400 ) );
+		}
+		$made = CLS_Offline::make( $id, (string) $request['site'], $until );
+		if ( is_wp_error( $made ) ) {
+			$made->add_data( array( 'status' => in_array( $made->get_error_code(), array( 'bad_until', 'bad_site' ), true ) ? 400 : 409 ) );
+			return $made;
+		}
+		if ( $request['send'] ) {
+			cls_send_license_email( $id, $made );
+			CLS_Audit::log( 'send', $id );
+		}
+		$response = rest_ensure_response( CLS_Offline::all( $id )[0] );
+		$response->set_status( 201 );
+		return $response;
 	}
 
 	/** GET admin/stats: licenses per plugin and status, and active installations. */

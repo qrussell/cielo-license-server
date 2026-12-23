@@ -282,10 +282,13 @@ class CLS_API {
 	 * Adds a domain if the license has room. Returns null or a domain_limit answer.
 	 *
 	 * @param string $network The network's main site when the plugin is network-activated, or ''.
+	 * @param bool   $seen    Whether the site itself is asking, so this is its check-in (not for an offline key).
 	 */
-	private static function add_domain( $license, $domain, $network = '' ) {
+	public static function add_domain( $license, $domain, $network = '', $seen = true ) {
 		if ( in_array( $domain, $license['domains'], true ) ) {
-			cls_mark_seen( $license['id'], $domain );
+			if ( $seen ) {
+				cls_mark_seen( $license['id'], $domain );
+			}
 			return null;
 		}
 		// Subsites of a network count once when the product says so (the default).
@@ -325,7 +328,9 @@ class CLS_API {
 				}
 			);
 			if ( 'exists' === $done ) {
-				cls_mark_seen( $license['id'], $domain );
+				if ( $seen ) {
+					cls_mark_seen( $license['id'], $domain );
+				}
 				return null;
 			}
 			if ( 'full' === $done ) {
@@ -345,7 +350,9 @@ class CLS_API {
 			}
 		}
 		cls_log( $license['id'], 'activated', $domain );
-		cls_mark_seen( $license['id'], $domain );
+		if ( $seen ) {
+			cls_mark_seen( $license['id'], $domain );
+		}
 		/**
 		 * Fires when a license is activated on a domain.
 		 *
@@ -745,7 +752,10 @@ class CLS_API {
 		return $release;
 	}
 
-	/** The SHA-256 of a zip at an https address, or '' when it can't be downloaded. */
+	/** Largest release file the server downloads to pin its hash. */
+	const HASH_MAX = 64 * MB_IN_BYTES;
+
+	/** The SHA-256 of a zip at an https address, or '' when it can't be downloaded or is HASH_MAX or larger (an app's installer): it is then not pinned. */
 	public static function hash_zip( $url ) {
 		if ( 0 !== strpos( (string) $url, 'https://' ) ) {
 			return '';
@@ -754,7 +764,7 @@ class CLS_API {
 			$url,
 			array(
 				'timeout'             => 30,
-				'limit_response_size' => 64 * MB_IN_BYTES,
+				'limit_response_size' => self::HASH_MAX,
 				'headers'             => array( 'User-Agent' => 'Cielo-License-Server' ),
 			)
 		);
@@ -762,7 +772,7 @@ class CLS_API {
 			return '';
 		}
 		$body = (string) wp_remote_retrieve_body( $response );
-		return '' === $body ? '' : hash( 'sha256', $body );
+		return '' === $body || strlen( $body ) >= self::HASH_MAX ? '' : hash( 'sha256', $body ); // Cut off at the limit: not the file's hash.
 	}
 
 	/** A product's latest release, from where its updates come from. */

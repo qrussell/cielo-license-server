@@ -75,6 +75,7 @@ class CLS_Audit {
 			'bulk'    => __( 'Changed in bulk', 'cielo-license-server' ),
 			'send'    => __( 'Key emailed to the owner', 'cielo-license-server' ),
 			'new_key' => __( 'New key issued (the old one was replaced)', 'cielo-license-server' ),
+			'offline_key' => __( 'Offline key made', 'cielo-license-server' ),
 			'trash'   => __( 'Moved to the trash', 'cielo-license-server' ),
 			'untrash' => __( 'Taken out of the trash', 'cielo-license-server' ),
 			'delete'  => __( 'Deleted', 'cielo-license-server' ),
