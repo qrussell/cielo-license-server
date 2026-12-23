@@ -425,7 +425,12 @@ KEY order_id (order_id)
 	public static function waiting( $order_id = 0, $limit = 100 ) {
 		global $wpdb;
 		$table = self::table();
-		return (array) $wpdb->get_results( $order_id ? $wpdb->prepare( "SELECT * FROM {$table} WHERE state = 'wait' AND order_id = %d ORDER BY id LIMIT %d", $order_id, $limit ) : $wpdb->prepare( "SELECT * FROM {$table} WHERE state = 'wait' ORDER BY id LIMIT %d", $limit ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		if ( $order_id ) {
+			return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE state = 'wait' AND order_id = %d ORDER BY id LIMIT %d", $order_id, $limit ) );
+		}
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE state = 'wait' ORDER BY id LIMIT %d", $limit ) );
+		// phpcs:enable
 	}
 
 	/** Puts what an order's items sold in the queue, once, and asks right away. */

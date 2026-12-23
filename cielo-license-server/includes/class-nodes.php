@@ -191,7 +191,12 @@ KEY at (at)
 	public static function last( $id, $action = '' ) {
 		global $wpdb;
 		$table = self::table();
-		return (int) $wpdb->get_var( '' === $action ? $wpdb->prepare( "SELECT MAX(at) FROM {$table} WHERE node = %s AND action <> 'sale'", $id ) : $wpdb->prepare( "SELECT MAX(at) FROM {$table} WHERE node = %s AND action = %s AND result = 'ok'", $id, $action ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The plugin's own table.
+		if ( '' === $action ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(at) FROM {$table} WHERE node = %s AND action <> 'sale'", $id ) );
+		}
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(at) FROM {$table} WHERE node = %s AND action = %s AND result = 'ok'", $id, $action ) );
+		// phpcs:enable
 	}
 
 	/** What a node has sold and not refunded: currency => { sales, amount }. */
