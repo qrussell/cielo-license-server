@@ -69,9 +69,10 @@ python3 tests/nodes_test.py # 75 checks with WooCommerce: a shop on a second sit
 python3 tests/sites_test.py # 40 checks: the Sites list, filters and CSV, a site's page, blocking, plugins turned off or removed
 tests/conformance_test.sh    # 25 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
 tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
+python3 tests/upgrade_test.py # 24 checks: updating a site from the last release and going back (makes its own site; CLS_TEST_DB for MySQL or MariaDB)
 ```
 
-Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs all three on every merge request, with WooCommerce 10.4.2 from its GitHub release.
+Run each on a freshly built site. CI (`.gitlab-ci.yml`) runs them all on every merge request, with WooCommerce 10.4.2 from its GitHub release, and the update test on MariaDB.
 
 ## Becoming a product later
 
