@@ -21,6 +21,7 @@ A WordPress plugin that gives out and checks license keys, and delivers updates,
 
 - [docs/STANDARD.md](docs/STANDARD.md): the integration standard every product must follow (what to ship, gating features, behaviour in each state, outages, releases, disclosure, conformance checklist).
 - [docs/GUIDE.md](docs/GUIDE.md): guide for plugin developers (set up a store, add products, give out licenses, add licensing to a plugin, releases, troubleshooting).
+- [docs/APPS.md](docs/APPS.md): licensing an app that is not a WordPress plugin (web apps, PC, Mac and Linux apps), with a working client in Python, [examples/app-client/](examples/app-client/cielo_license.py).
 - [sdk/](sdk/README.md): the SDK for client plugins (two lines of code; handed out with the product's settings on Licenses > Integrate).
 - [skills/cielo-license-integration/](skills/cielo-license-integration/SKILL.md): a Claude skill for integrating WordPress plugins and other software with a store (example names only; the website offers it as a zip, rebuilt with `bin/build-skill-zip.sh`).
 - [test-kit/](test-kit/README.md): the conformance test kit; checks a client plugin's files and plays a pretend store against it.
@@ -59,6 +60,7 @@ python3 tests/security_test.py # security checks: rate limits (fixed windows, ma
 python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free license per site), Setup page and backups, plans, signed answers, sign-up, API, one site, test sites, older clients, rate limits (Cloudflare, per key and site), My licenses, admin, privacy, PHP notices
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
+python3 tests/app_client_test.py # 41 checks: the example client for apps against the server (machines as sites, features, trials, outages, forged answers, updates through release.json)
 python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
 python3 tests/product_terms_test.py # 38 checks: license types, free trials, after the end, terms for new installs only or from a later day
 python3 tests/closing_test.py # 33 checks: closing a product or the store, moving to another server, products in a restored backup

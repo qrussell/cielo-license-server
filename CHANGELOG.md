@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Guide for apps** ([docs/APPS.md](docs/APPS.md)): licensing web apps and apps for PC, Mac and Linux, with a working client in Python (`examples/app-client/cielo_license.py`), tested against the server.
+
 ## 1.4.7 (2026-12-23)
 
 License terms and trials per product, a list of every site, plan changes and refunds on My licenses, a library of templates and add-ons, several stores for one license server, and a backup server. Nothing changes for existing products and licenses until you set it.
