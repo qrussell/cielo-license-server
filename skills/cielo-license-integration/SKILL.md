@@ -70,7 +70,7 @@ Signature helpers for non-PHP clients and tests are in `scripts/`: `verify_answe
 5. Gate premium features (only if the product has any) by listing their keys in `client.premium_features` and asking at the point of use, both where the feature is shown and where it runs:
 
    ```php
-   if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) { // SDK 1.2.4; makes no request, so ask every time
+   if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) { // SDK 1.2.4 or later; makes no request, so ask every time
    	// Show it, and run it.
    }
    ```
@@ -93,7 +93,7 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 
 ## Statuses you will see
 
-`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `replaced` (the store issued a new key; ask for it), `staging_limit`, `staging_used`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`.
+`valid`, `no_license` (keyless update call), `domain_limit`, `site_inactive`, `invalid`, `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (the store blocked this site: say to contact it), `replaced` (the store issued a new key; ask for it), `staging_limit`, `staging_used`, `deactivated`, `not_active`, `rate_limited` (HTTP 429). Get license adds `pending`, `checkout`, `ready`, `free_closed`, `site_has_license`, `no_checkout`, `email`.
 
 ## Site limits and multisite
 
@@ -111,6 +111,8 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 - **"Nothing is sent from wp-admin" tests fail in CI** where api.wordpress.org answers: WordPress's own update check makes the keyless call. Assert "only keyless calls", not "no calls".
 - **`cielo_license()` returns `null` before `plugins_loaded` priority 2.** Handle `null` as "no answer yet", which means full functionality.
 - **Version suffixes:** never `-preview` or other suffixes PHP's `version_compare` sorts after the final release; use `-beta.N` / `-rc.N`.
+- **Trials, closing and moving** need SDK 1.2.5: the store sends them in signed terms, and the SDK applies them. Product code only asks `cielo_license_allowed()`.
+- **Turned off or deleted:** the SDK (1.2.5) tells the store by itself; don't add your own call.
 - **Key replacement:** when the store prepares its next signing key, download `cielo-license.json` again (it then holds both public keys) and ship a release before the store switches.
 - **Downloading `cielo-license.json` again** drops what the store doesn't know: put your own `client.release_keys` back.
 - **Check for updates link:** SDK 1.2.3 and later add it to the plugin's row on the Plugins page. Check that it is there in every release; if it isn't, the SDK copy is too old.

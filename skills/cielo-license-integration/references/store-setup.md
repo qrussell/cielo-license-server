@@ -31,6 +31,10 @@ Add it by hand, or paste the product repo's GitHub link into **Set up a product 
 | Updates from | *GitHub releases* (default), *Another host* (`latest.json` address), *This server* (one-hour signed links; private zips, optionally via the `cls_download_url` filter). |
 | Sites without a license | *Can update* (default), *See new versions*, *Nothing*. |
 | Features without a license | *Work fully* (default) or *Need a license* (products' gated features then need a valid license). |
+| License type | A shortcut that fills in the next fields: *License optional* (default), *License for updates*, *Free plugin, paid features*, *Free trial, then a license*. |
+| Free trial (days), After a license or trial ends, Free premium features, Usage terms | Sent to every site in the signed terms (SDK 1.2.5). A change can also apply to new installs only, or from a later day. |
+| Grace days after a license ends | Premium features stay on for this many days after a license ends (`terms.grace`). 0 by default. |
+| Add-on of | For a paid add-on plugin: the slug of the free plugin it adds to. That plugin's License box lists it with price and Buy page (`terms.addons`). |
 | Betas | *Sites running a beta* (default), *Every site*, *No one*. |
 | Release signatures | *Not required* (default) or *Required*. Turn on only when every release is signed and sites run a plugin version with the release key (SDK 1.2.0): older ones are then offered no updates. |
 
@@ -101,11 +105,17 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 
 - **Full access** (allow list): sites that get a product in full without a license (`partner.example.com`, `staging.example.com acme-widgets`, `*.agency.example`).
 - **Renewal reminders**: emails 30 and 7 days before a dated license's updates end.
+- **Sites**: every site using your products, with filters, CSV, and a page per site: licenses, setup (**Copy setup**), **Block this site**.
+- **My licenses** (customer page): free a site, email the key, see notices. Customers sign in with an emailed link or a password. Set its https address in Settings, so paid licenses show **Manage my subscription** in the License box.
+- **Changing plans** (My licenses, needs WooCommerce; server 1.4.7): the customer keeps the key; unused days count toward the new plan, the rest stays as account credit (on the user's profile) and pays renewals. Plugins need no code: the next check brings the new plan.
+- **Library** (Licenses > Library, server 1.4.7): templates and content (JSON, never PHP) and add-ons (plugin zips) for licenses whose plan includes them. Same ID with a higher version = an update. Files are private in `uploads/cls-library`; on nginx deny that folder or set `CLS_LIBRARY_DIR`.
+- **Several stores** (Licenses > Nodes, server 1.4.7): other WooCommerce sites can sell this server's licenses, and a second site can be its backup. The plugin needs nothing for it: keys work the same wherever they were sold, and SDK 1.2.5 learns the backup's address from signed answers. Never add a shop's address or key to the plugin by hand.
+- **Refunds**: customers can ask for one within 30 days of first buying the product; the store pays back in WooCommerce, newest order first, which turns the license off.
+- **Plans on sale**: a plan shows in the License box with its price and a Buy button once its WooCommerce product is published (a draft is not on sale).
 - **Installations**: active sites per product in the last 7/30 days, with and without a license, by version and address called, a 90-day trend, and each site's last system report.
 - **Change the signing key** (Setup): prepare the next key, release every product with both public keys, then switch.
 - **Restore licenses** (Setup): from a backup or a CSV of another license plugin, with a dry run first.
 - **Automation:** WP-CLI (`wp cielo-license …`), a management REST API (`cielo-licenses/v1/admin/…`, application password) and signed webhooks. For the store's own tools, never for products.
-- **My licenses** (customer page): free a site, email the key, see notices.
 
 ## Day to day
 
@@ -118,4 +128,5 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 | Changed email | Change *Owner email* on the license; the site re-activates with it. |
 | Extend by hand | Change *Updates through* (blank = lifetime). |
 | Chargeback / abuse | Status *Revoked*: the product keeps working, no updates. |
+| Retiring a product, closing the store or moving it to another server | Licenses > Setup > *Close or move the store*, at least 30 days ahead. |
 | Ending support | Set *Support ends* (≥ 365 days ahead). |

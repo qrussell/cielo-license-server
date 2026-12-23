@@ -65,6 +65,7 @@ lint-php84:
 test:
   stage: test
   image: php:8.3-cli
+  timeout: 2h
   variables:
     WC_VERSION: "10.4.2"
   before_script:
@@ -72,6 +73,7 @@ test:
     - curl -sSfL -o /tmp/woocommerce.zip "https://github.com/woocommerce/woocommerce/releases/download/${WC_VERSION}/woocommerce.zip"
     - curl -sSfL -o /tmp/wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
   script:
+    - tests/php-cache.sh
     - WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
     - python3 tests/api_test.py
     - python3 tests/woo_test.py
@@ -88,6 +90,13 @@ test:
     - python3 tests/security_test.py
     - python3 tests/restore_test.py
     - python3 tests/terms_test.py
+    - python3 tests/product_terms_test.py
+    - python3 tests/closing_test.py
+    - python3 tests/sites_test.py
+    - python3 tests/portal_test.py
+    - python3 tests/switch_test.py
+    - python3 tests/library_test.py
+    - python3 tests/nodes_test.py
     - python3 tests/audit_test.py
     - python3 tests/find_test.py
     - python3 tests/bulk_test.py

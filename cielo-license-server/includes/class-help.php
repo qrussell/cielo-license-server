@@ -82,6 +82,17 @@ class CLS_Help {
 				array( 'full-access-allow-list', __( 'Full access (allow list)', 'cielo-license-server' ), __( 'Sites that get a product in full without a license.', 'cielo-license-server' ) ),
 				array( '3-set-up-your-store', __( 'Store and Client plugins', 'cielo-license-server' ), __( 'Store name, pages, terms, the License API address, signing key and proxies.', 'cielo-license-server' ) ),
 			),
+			'cls-sites'        => array(
+				array( 'sites', __( 'Sites', 'cielo-license-server' ), __( 'The list, its filters, a site\'s page, CSV, and blocking a site.', 'cielo-license-server' ) ),
+				array( 'system-report', __( 'System report', 'cielo-license-server' ), __( 'What a site sends about its setup, and what "minimum" leaves out.', 'cielo-license-server' ) ),
+			),
+			'cls-library'      => array(
+				array( 'library-templates-content-and-add-ons', __( 'Library', 'cielo-license-server' ), __( 'Templates, content and add-ons for licensed sites, and how a plugin uses them.', 'cielo-license-server' ) ),
+			),
+			'cls-nodes'        => array(
+				array( 'sell-from-several-stores', __( 'Sell from several stores', 'cielo-license-server' ), __( 'Shops on other sites that sell this server\'s licenses, their prices, and orders that wait.', 'cielo-license-server' ) ),
+				array( 'keep-a-backup-server', __( 'Keep a backup server', 'cielo-license-server' ), __( 'A second site that answers your plugins while this one is down, and can take over.', 'cielo-license-server' ) ),
+			),
 			'cls-installs'     => array(
 				array( 'active-installations', __( 'Active installations', 'cielo-license-server' ), __( 'How sites are counted, with and without a license, and what the system report holds.', 'cielo-license-server' ) ),
 				array( '8-day-to-day', __( 'Day to day', 'cielo-license-server' ), __( 'Common customer requests and what to do.', 'cielo-license-server' ) ),
@@ -89,6 +100,7 @@ class CLS_Help {
 			'cls-setup'        => array(
 				array( '3-set-up-your-store', __( 'Set up your store', 'cielo-license-server' ), __( 'Install, pages, store settings and the signing key, step by step.', 'cielo-license-server' ) ),
 				array( 'give-the-license-api-its-own-address', __( 'Give the license API its own address', 'cielo-license-server' ), __( 'A subdomain such as licenses.example.com: DNS, the web host and HTTPS.', 'cielo-license-server' ) ),
+				array( 'close-or-move-the-store', __( 'Close or move the store', 'cielo-license-server' ), __( 'Retire a product, stop the server, or move it to another address.', 'cielo-license-server' ) ),
 				array( '10-troubleshooting', __( 'Troubleshooting', 'cielo-license-server' ), __( 'What each status and error means and how to fix it.', 'cielo-license-server' ) ),
 			),
 			'cls-integrate'    => array(

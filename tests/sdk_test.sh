@@ -195,11 +195,14 @@ switch ( getenv( 'STEP' ) ) {
 		ok( 'move back to the first site', true === $r && in_array( 'sdk.example.net', cls_license( (int) get_option( 'sdk_test_license' ) )['domains'], true ), $r );
 		break;
 	case 'uninstall':
-		$id = (int) get_option( 'sdk_test_license' );
+		$id   = (int) get_option( 'sdk_test_license' );
+		$told = array();
+		add_filter( 'http_request_args', function ( $a, $url ) use ( &$told ) { if ( '/event' === substr( $url, -6 ) ) { $told[] = json_decode( $a['body'], true )['event']; } return $a; }, 10, 2 );
 		// As WordPress runs it: the plugin's main file is not loaded, uninstall.php is.
 		include WP_PLUGIN_DIR . '/acme-sdk/uninstall.php';
 		wp_cache_flush();
 		ok( 'sdk: uninstall frees the site on the server', ! in_array( 'sdk.example.net', cls_license( $id )['domains'], true ), cls_license( $id )['domains'] );
+		ok( 'sdk: uninstall tells the store the plugin was removed', array( 'removed' ) === $told, $told );
 		ok( 'sdk: uninstall forgets the saved settings', false === get_option( 'cielo_license_sdk_notebook' ) );
 		break;
 	case 'missing':
@@ -249,6 +252,8 @@ OUT=$( {
   J=$(mktemp); D=$(mktemp -d)
   curl -s -c "$J" -b "$J" -o /dev/null "$URL/wp-login.php"
   curl -s -c "$J" -b "$J" -o /dev/null --data-urlencode log=admin --data-urlencode pwd=admin-pass-123 --data-urlencode testcookie=1 "$URL/wp-login.php"
+  # The first admin page starts WooCommerce's background jobs, which can fail on a locked test database.
+  curl -s -b "$J" -o /dev/null "$URL/wp-admin/"; sleep 2
   P=$(curl -s -b "$J" "$URL/wp-admin/edit.php?post_type=cielo_license&page=cls-integrate&product=notebook")
   grep -q "cielo_license_register( __FILE__ );" <<< "$P" && grep -q "cielo_license_uninstall( &#039;notebook&#039; );" <<< "$P" && grep -q "cielo_license_allowed( &#039;notebook&#039;" <<< "$P" && grep -q "test-kit/play-store.php" <<< "$P" && echo "PASS integrate: page shows the two lines and the uninstall line, premium features and the test kit" || echo "FAIL integrate: page"
   SDK=$(grep -o 'admin-post.php?action=cls_integrate_download&#038;what=sdk[^"]*' <<< "$P" | head -1 | sed 's/&#038;/\&/g')

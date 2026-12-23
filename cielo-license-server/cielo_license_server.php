@@ -50,7 +50,16 @@ require_once __DIR__ . '/includes/class-admin-api.php';
 require_once __DIR__ . '/includes/class-webhooks.php';
 require_once __DIR__ . '/includes/class-trends.php';
 require_once __DIR__ . '/includes/class-store.php';
+require_once __DIR__ . '/includes/class-product-terms.php';
+require_once __DIR__ . '/includes/class-closing.php';
+require_once __DIR__ . '/includes/class-sites.php';
+require_once __DIR__ . '/includes/class-signin.php';
 require_once __DIR__ . '/includes/class-prices.php';
+require_once __DIR__ . '/includes/class-switch.php';
+require_once __DIR__ . '/includes/class-library.php';
+require_once __DIR__ . '/includes/class-nodes.php';
+require_once __DIR__ . '/includes/class-node.php';
+require_once __DIR__ . '/includes/class-backup.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -76,11 +85,20 @@ CLS_Admin_API::init();
 CLS_Webhooks::init();
 CLS_Trends::init();
 CLS_Store::init();
+CLS_Product_Terms::init();
+CLS_Closing::init();
+CLS_Sites::init();
+CLS_Signin::init();
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/includes/class-cli.php';
 	CLS_CLI::register();
 }
 CLS_Prices::init();
+CLS_Switch::init();
+CLS_Library::init();
+CLS_Nodes::init();
+CLS_Node::init();
+CLS_Backup::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which
@@ -123,5 +141,7 @@ register_deactivation_hook(
 		wp_clear_scheduled_hook( 'cls_renewal_reminders' );
 		wp_clear_scheduled_hook( 'cls_refresh_cloudflare_ranges' );
 		wp_clear_scheduled_hook( 'cls_audit_purge' );
+		wp_clear_scheduled_hook( 'cls_node_hourly' );
+		wp_clear_scheduled_hook( 'cls_backup_copy' );
 	}
 );

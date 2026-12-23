@@ -106,6 +106,24 @@ class CLS_Privacy {
 				}
 			}
 		}
+		// What those sites downloaded from the library.
+		foreach ( self::licenses_for( $email ) as $license ) {
+			foreach ( $license['domains'] as $domain ) {
+				foreach ( CLS_Library::downloads_of( $domain ) as $d ) {
+					$items[] = array(
+						'group_id'    => 'cielo-license-library',
+						'group_label' => __( 'Library downloads', 'cielo-license-server' ),
+						'item_id'     => 'cielo-license-library-' . md5( $domain . $d['plugin'] . $d['slug'] . $d['version'] ),
+						'data'        => array(
+							array( 'name' => __( 'Site', 'cielo-license-server' ), 'value' => $domain ),
+							array( 'name' => __( 'Item', 'cielo-license-server' ), 'value' => $d['title'] . ' ' . $d['version'] ),
+							array( 'name' => __( 'Downloads', 'cielo-license-server' ), 'value' => $d['times'] ),
+							array( 'name' => __( 'Last download', 'cielo-license-server' ), 'value' => gmdate( 'Y-m-d H:i', (int) $d['last'] ) . ' UTC' ),
+						),
+					);
+				}
+			}
+		}
 		// Emails sent to this address (the email log; no text is kept).
 		foreach ( CLS_Emails::entries_for( $email ) as $n => $entry ) {
 			$items[] = array(
@@ -133,6 +151,23 @@ class CLS_Privacy {
 				$consents[ 'license-' . $license['id'] ] = $on_license;
 			}
 		}
+		// Credit from plan changes, and its history.
+		$credit = $user ? get_user_meta( $user->ID, 'cls_credit_log', true ) : '';
+		if ( is_array( $credit ) && $credit ) {
+			$lines = array();
+			foreach ( $credit as $entry ) {
+				$lines[] = gmdate( 'Y-m-d H:i', $entry['at'] ) . ' UTC: ' . $entry['amount'] . ' (' . $entry['why'] . ')';
+			}
+			$items[] = array(
+				'group_id'    => 'cielo-license-credit',
+				'group_label' => __( 'License credit', 'cielo-license-server' ),
+				'item_id'     => 'cielo-license-credit-' . $user->ID,
+				'data'        => array(
+					array( 'name' => __( 'Credit', 'cielo-license-server' ), 'value' => (string) CLS_Switch::balance( $user->ID ) ),
+					array( 'name' => __( 'History', 'cielo-license-server' ), 'value' => implode( "\n", $lines ) ),
+				),
+			);
+		}
 		foreach ( $consents as $key => $consent ) {
 			$items[] = array(
 				'group_id'    => 'cielo-license-consent',
@@ -157,6 +192,8 @@ class CLS_Privacy {
 				cls_remove_domain( $license['id'], $domain, 'erased' );
 				cls_forget_report( $domain );
 				CLS_Trends::forget( $domain );
+				CLS_Product_Terms::forget( $domain );
+				CLS_Library::forget( $domain );
 			}
 			update_post_meta( $license['id'], '_license_email', '' );
 			delete_post_meta( $license['id'], '_license_log' );
@@ -184,12 +221,27 @@ class CLS_Privacy {
 			delete_user_meta( $user->ID, 'cls_news_consent' );
 			$removed = true;
 		}
+		if ( $user && get_user_meta( $user->ID, 'cls_credit_log', true ) ) {
+			foreach ( array( 'cls_credit', 'cls_credit_log', 'cls_credit_order' ) as $key ) {
+				delete_user_meta( $user->ID, $key );
+			}
+			$removed = true;
+		}
 		return array(
 			'items_removed'  => $removed,
 			'items_retained' => false,
 			'messages'       => array(),
 			'done'           => true,
 		);
+	}
+
+	/** For a shop that sells another server's licenses: what goes there. */
+	private static function shop_text() {
+		if ( 'shop' !== CLS_Node::role() ) {
+			return '';
+		}
+		/* translators: %s: address */
+		return ' ' . sprintf( __( 'When you buy a license here, we send your email address, the order number, the plan and the amount to the license server at %s, which makes your license and keeps it.', 'cielo-license-server' ), CLS_Node::master()['home'] );
 	}
 
 	/** Suggested text for the site's privacy policy (Settings > Privacy). */
@@ -199,7 +251,7 @@ class CLS_Privacy {
 		}
 		wp_add_privacy_policy_content(
 			__( 'Cielo License Server', 'cielo-license-server' ),
-			wp_kses_post( wpautop( sprintf( /* translators: 1: days, 2: days, 3: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site\'s administrator chose "Send only the minimum" in the plugin\'s License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site\'s last check. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS, CLS_MAIL_LOG_DAYS, CLS_WEBHOOK_LOG_DAYS ) ) )
+			wp_kses_post( wpautop( sprintf( /* translators: 1: days, 2: days, 3: days, 4: days */ __( 'When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site\'s domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site\'s domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site\'s administrator chose "Send only the minimum" in the plugin\'s License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site\'s last check. The site\'s domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. We note which templates and add-ons a site downloaded, and when. If you change plans we keep the credit for your unused time on your account, with when and why it changed. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS, CLS_MAIL_LOG_DAYS, CLS_WEBHOOK_LOG_DAYS, CLS_Product_Terms::KEEP_DAYS ) . self::shop_text() ) )
 		);
 	}
 }

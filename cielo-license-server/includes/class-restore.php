@@ -81,7 +81,7 @@ class CLS_Restore {
 			);
 		}
 		$settings = array();
-		foreach ( array( 'cls_products', 'cls_plans', 'cls_store_name', 'cls_account_url', 'cls_terms_text', 'cls_terms', 'cls_news_text', 'cls_look', 'cls_legacy_product', 'cls_ip_header', 'cls_trusted_proxies', 'cls_api_url', 'cls_data_version' ) as $option ) {
+		foreach ( array( 'cls_products', 'cls_product_terms', 'cls_plans', 'cls_closing', 'cls_blocked', 'cls_store_name', 'cls_account_url', 'cls_terms_text', 'cls_terms', 'cls_news_text', 'cls_look', 'cls_legacy_product', 'cls_ip_header', 'cls_trusted_proxies', 'cls_api_url', 'cls_data_version' ) as $option ) {
 			$settings[ $option ] = get_option( $option );
 		}
 		return array(
@@ -92,6 +92,8 @@ class CLS_Restore {
 			'made'     => gmdate( 'c' ),
 			'key_id'   => CLS_Signing::key_id(),
 			'settings' => $settings,
+			// When each site was first and last seen, so trials and terms carry on after a move.
+			'installs' => CLS_Product_Terms::export(),
 			'licenses' => $licenses,
 			'checksum' => self::checksum( $licenses ),
 		);
@@ -250,6 +252,59 @@ class CLS_Restore {
 		);
 	}
 
+	/** Slugs in the backup's settings that are not products here. */
+	public static function new_products( array $data ) {
+		$there = isset( $data['settings']['cls_products'] ) && is_array( $data['settings']['cls_products'] ) ? $data['settings']['cls_products'] : array();
+		$slugs = array_map( 'strval', array_keys( array_filter( $there, 'is_array' ) ) );
+		return array_values(
+			array_diff(
+				array_filter(
+					$slugs,
+					function ( $slug ) {
+						return '' !== $slug && sanitize_key( $slug ) === $slug;
+					}
+				),
+				array_keys( cls_products() )
+			)
+		);
+	}
+
+	/**
+	 * Adds the backup's products that are not here, with their plans and terms, and
+	 * when its sites were first seen. Nothing here is changed. WooCommerce product
+	 * ids are left out: they belong to the other site.
+	 *
+	 * @return int Products added.
+	 */
+	public static function apply_products( array $data ) {
+		$slugs    = self::new_products( $data );
+		$products = get_option( 'cls_products', array() );
+		$plans    = get_option( 'cls_plans', array() );
+		$terms    = CLS_Product_Terms::all();
+		$from     = $data['settings'];
+		foreach ( $slugs as $slug ) {
+			$products[ $slug ] = array_merge( map_deep( $from['cls_products'][ $slug ], array( __CLASS__, 'clean' ) ), array( 'woo_product_id' => 0 ) );
+			foreach ( isset( $from['cls_plans'][ $slug ] ) && is_array( $from['cls_plans'][ $slug ] ) ? $from['cls_plans'][ $slug ] : array() as $key => $plan ) {
+				$plans[ $slug ][ sanitize_key( $key ) ] = array_merge( map_deep( (array) $plan, array( __CLASS__, 'clean' ) ), array( 'woo_product_id' => 0 ) );
+			}
+			if ( isset( $from['cls_product_terms'][ $slug ] ) && is_array( $from['cls_product_terms'][ $slug ] ) ) {
+				$terms[ $slug ] = CLS_Product_Terms::clean_entry( $from['cls_product_terms'][ $slug ] );
+			}
+		}
+		if ( $slugs ) {
+			update_option( 'cls_products', $products );
+			update_option( 'cls_plans', $plans );
+			update_option( CLS_Product_Terms::OPTION, $terms );
+		}
+		CLS_Product_Terms::import( isset( $data['installs'] ) ? $data['installs'] : array() );
+		return count( $slugs );
+	}
+
+	/** One setting from a backup: text without tags; numbers and switches as they are. */
+	public static function clean( $value ) {
+		return is_string( $value ) ? sanitize_textarea_field( $value ) : ( is_scalar( $value ) ? $value : '' );
+	}
+
 	/** The license with this key, also in the trash (cls_find_license() skips trashed ones). */
 	private static function find( $key ) {
 		$id = cls_find_license( $key );
@@ -337,6 +392,9 @@ class CLS_Restore {
 		delete_transient( self::pending_key() );
 		if ( ! $data ) {
 			self::back( array( 'cls_done' => 'restore_no_file' ) );
+		}
+		if ( ! empty( $_POST['cls_products'] ) && isset( $data['settings'] ) && is_array( $data['settings'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked by guard().
+			self::apply_products( $data ); // First, so the licenses find their products.
 		}
 		$result = self::apply( $data );
 		self::back(
@@ -446,7 +504,20 @@ class CLS_Restore {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:8px">
 				<input type="hidden" name="action" value="cls_restore_apply">
 				<?php wp_nonce_field( 'cls_restore_apply', 'cls_nonce' ); ?>
-				<button type="submit" class="button button-primary" <?php disabled( ! $plan['new'] ); ?>>
+				<?php $products = isset( $data['settings'] ) && is_array( $data['settings'] ) ? self::new_products( $data ) : array(); ?>
+				<?php if ( ! empty( $data['settings'] ) ) : ?>
+					<p style="display:block"><label><input type="checkbox" name="cls_products" value="1" <?php checked( ! cls_products() ); ?>>
+					<?php
+					echo esc_html(
+						$products
+							/* translators: %s: product slugs */
+							? sprintf( __( 'Also add the products that are not here (%s), with their plans and terms, and when each site was first seen. WooCommerce products are linked again by hand.', 'cielo-license-server' ), implode( ', ', $products ) )
+							: __( 'Also add when each site was first seen (every product in the backup is here already).', 'cielo-license-server' )
+					);
+					?>
+					</label></p>
+				<?php endif; ?>
+				<button type="submit" class="button button-primary" <?php disabled( ! $plan['new'] && empty( $data['settings'] ) ); ?>>
 				<?php
 				/* translators: %d: number of licenses */
 				echo esc_html( sprintf( _n( 'Restore %d license', 'Restore %d licenses', count( $plan['new'] ), 'cielo-license-server' ), count( $plan['new'] ) ) );

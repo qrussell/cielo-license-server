@@ -374,6 +374,7 @@ class CLS_Setup {
 			</p>
 			<?php self::rotation_section(); ?>
 			<?php CLS_Restore::section(); ?>
+			<?php CLS_Closing::section(); ?>
 		</div>
 		<?php
 	}

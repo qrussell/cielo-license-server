@@ -25,9 +25,10 @@ A ready-made PHP client is in [examples/license-client/](../examples/license-cli
 | `deactivate` | `deactivated` · `not_active` · refusals (an expired or revoked license can still be deactivated) |
 | `verify` | `valid` · `site_inactive` (this domain is not active) · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (where to get the update, only when `valid` and `includes` has `updates`; see "Where updates come from"). Without a key: `no_license` (see below). The body may carry `report`, the site's system report (below) |
+| `event` | `ok` · `invalid`. `{"domain", "plugin", "version", "event": "deactivated" \| "removed"}`: the plugin was turned off or deleted on this site (1.4.7, SDK 1.2.5). No key, not signed, nothing to wait for: it is only a note under Licenses > Sites, and the site leaves the counts until its next check. It never changes a license |
 | `download` (GET) | for products whose updates come from this server only: the signed link from `update`, redirects to the release zip; 403 once expired, changed or no longer licensed; 404 `not_served` for other products |
 
-Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`.
+Refusals: `invalid` (key not found), `replaced` (+ `until`: `YYYY-MM-DD`; the store issued a new key for this license and the old one answers this way for 30 days; the new key is never sent), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (1.4.7: the store blocked this site; without a key a blocked site gets `no_license` with no version and no package, and `claim` answers `site_blocked` too; `deactivate` still works).
 
 **Local and test sites** do not count toward a license's site limit: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and the store's Test and staging sites list (by default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`) (filter `cls_is_dev_domain`). Since 1.4.5 public IP addresses count, except those already active before. They activate, verify and update like any site. Other subdomains of real domains count, unless they are activated with `mode: staging`. `domain_limit` names only the sites that count.
 
@@ -41,7 +42,7 @@ An end date counts through that day (UTC). After it the client plugin keeps work
 
 **Older clients** (1.0.x) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
-Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Installations). No IP addresses are kept.
+Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Sites and Installations). No IP addresses are kept.
 
 ## Where updates come from (1.4.0)
 
@@ -68,7 +69,7 @@ The store decides, per product (Licenses > Settings > Products), never the plugi
 | `mode` | What happens |
 | --- | --- |
 | `staging` | This domain is a test copy: `valid` for 14 days without using a site, with `expires` (signed) set to its last day when that is sooner and `staging_until`. Up to 3 running per license (`staging_limit`); a domain whose 14 days ended can't start again (`staging_used`). `verify`, `update` and downloads treat it as active until then; `deactivate` frees it. |
-| `move` | Frees the license's counted sites when it is full, then activates this domain. 5 moves a day per license. |
+| `move` | Frees the license's sites when it is full (all subsites of a multisite network too; local and test sites stay), then activates this domain. 5 moves a day per license. |
 
 **Sites without a license.** A plugin with no saved license (or a copy on another domain) calls `update` with an empty `license_key` and `email`, at most every 12 hours. The answer is signed for that `domain`, has `status: no_license`, and follows the product's **Sites without a license** setting: *Can update* (default since 1.4.1: `package` as for a licensed site), *See new versions* (`new_version` only) or *Nothing* (empty `new_version` and `package`). Each call is counted under Licenses > Installations (1.4.1): only the `domain`, `plugin`, `version`, the server address called and the time are kept, in the table `{prefix}cls_sites`, for products set up on the server; rows older than 90 days are removed. With *Can update*, a licensed call that would get no `package` (ended, revoked, not active on the site, wrong key or email, or a plan without `updates`) gets the same `package` as a keyless call, with its own `status`.
 
@@ -78,7 +79,7 @@ The client's **Get license** and **Buy a license** buttons. These calls are not 
 
 | Call | Body | Answer |
 | --- | --- | --- |
-| `claim` (POST) | `email`, `domain`, `plugin`, `version`, `plan` (`free` by default; `paid` or a plan slug to buy), `return_url` (optional, kept only when on `domain`) | free: `pending` + `claim`, `token` (32 characters, only in this answer), `email`; the store emails a confirm link. Paid: `checkout` + `claim`, `token`, `checkout_url` (the WooCommerce checkout with the plan in the cart). Refusals: `wrong_plugin`, `invalid` (no domain), `email`, `free_closed` (+ `buy_url`), `site_has_license`, `no_checkout` (+ `buy_url`), `rate_limited` (HTTP 429) |
+| `claim` (POST) | `email`, `domain`, `plugin`, `version`, `plan` (`free` by default; `paid`, the cheapest plan on sale unless one is called that, or a plan slug to buy), `return_url` (optional, kept only when on `domain`) | free: `pending` + `claim`, `token` (32 characters, only in this answer), `email`; the store emails a confirm link. Paid: `checkout` + `claim`, `token`, `checkout_url` (the WooCommerce checkout with the plan in the cart). Refusals: `wrong_plugin`, `invalid` (no domain), `email`, `free_closed` (+ `buy_url`), `site_has_license`, `no_checkout` (+ `buy_url`), `rate_limited` (HTTP 429) |
 | `claim/status` (POST) | `claim`, `token` | `pending` · `ready` + `license_key`, `email` · `expired` (unknown, wrong token or older than a day) |
 | `claim/verify` (GET) | `c`, `t` from the email | a page with a **Confirm** button; nothing happens on GET |
 | `claim/verify` (POST) | the Confirm button | makes (or finds) the free license; the link then stops working |
@@ -148,6 +149,30 @@ cls-sig-v2
 
 `signature` (v1) is unchanged and still covers only its own fields, so clients already shipped keep working and ignore the new fields. A client uses the offers only when `signature2` checks out; without it (servers up to 1.4.0) it keeps its own settings. Filter `cls_product_offers` changes the offers sent.
 
+**Terms (1.4.7, SDK 1.2.5).** Every signed answer for a known product also has `terms`: the rest of the product's terms for this site, as a JSON **text** (not an object, so that exactly those characters are signed):
+
+| Key in `terms` | Value |
+| --- | --- |
+| `features` | as above: `full` or `licensed` |
+| `ended` | what happens once a license or trial is over, when `features` is `licensed`: `same` (as without a license), `full` (keep working) or `stop` (the plugin stops, only if it declares `closed_off`; otherwise `same`) |
+| `free` | premium feature keys that need no license even so. Left out when empty. |
+| `trial_ends` | when this site's free trial ends or ended (Unix time). Left out when the product has no trial. |
+| `grace` | days the premium features stay on after the license's `expires` day. Left out when none. During them `features` is `full` in the answer `expired`, for clients that don't read `terms`. |
+| `library` | a mark that changes when the product's library does; left out when it is empty |
+| `addons` | products sold as add-ons of this one: `[{ id, name, price, url }]`, `price` in words or empty |
+| `text` | usage terms to show in the License box. Left out when empty. |
+| `closing` | the store closes for this product: `{ at, state, text }`, a Unix time, `usable` (from then on everything works, license or not) or `unusable` (premium features off, also with a license), and a message for the administrator. Left out when nothing is announced. |
+| `plans` | the plans on sale, cheapest first, ten at most: `[{ id, name, price, sites, includes }]`. `price` is words to show as they are ("$20.00 for 1 year"); `sites` 0 means no limit; `id` is the `plan` for `claim`. Left out when nothing is on sale. |
+| `account` | the store's https page where a customer manages licenses and subscriptions. Left out when the store has not set one. |
+| `servers` | the store's License API addresses in the order to ask them, six at most: its server, then its backups. Left out when it has no backup. |
+| `successor` | the server that takes over: `{ at, url, keys }`, the License API address to ask first from `at` on, and its public keys (key id => base64) when it signs with another key. Left out when no move is announced. |
+
+A client applies a `closing` on its day by itself and keeps to it, whatever its license or trial says, until newer signed terms come without it; it then asks once a week and offers no updates. It remembers a `successor` apart from the terms, because the new server's own answers don't repeat it: before `at` an answer without it cancels the move, after `at` the new address stays first and the earlier ones are fallbacks. When `successor.keys` is there, answers dated `at` or later that are signed with the key that announced the move are refused.
+
+A client with `servers` asks those first, in order, and then its own built-in addresses, which it never drops. It ignores addresses that are not `https://`. When a later answer has no `servers`, it is back to its own. A backup answers with the store's key, so nothing else changes; what it can't do (a new activation, `deactivate`, `claim`, `fetch`) it answers with HTTP 503 and `read_only`, which a client treats as a server that is down.
+
+A client ignores keys it does not know: later settings are added here. The third signature, `signature3` (`"v": 3`), covers the same lines as v2 with `<terms>` between `<features>` and `<ts>`, and starts with `cls-sig-v3`. Keep the terms only when it checks out, never replace them with terms signed earlier (`ts`), and keep the last ones when an answer has none. Use `terms.features` rather than the answer's own `features`: that one is for older clients, and says `full` during a trial, and after an ended license when `ended` is `full`. Filter `cls_signed_terms` changes them.
+
 `GET public-key` gives `{ alg, kid, public_key, keys }` (base64): `kid`/`public_key` are the key answers are signed with now, and `keys` maps every key id to build into clients, including the next key while a key change is prepared (1.4.3). Build the public keys into the client; never fetch them at run time. `update` adds `package_sha256` when it is known: the SHA-256 of the zip of the release it announces in `new_version`. Since 1.4.3 the server **pins** it: the first time it sees a version (GitHub or latest.json) it downloads the zip once and keeps that hash. If the host's own checksum later differs (the zip was replaced), the server names no `package` and warns its admins until the host serves the pinned zip again.
 
 A `github:` or `url:` package may end in flags: `#betas` (betas too) and, since 1.4.3, `#signed` (the product requires release signatures). A **release signature** is a JSON object `{ v: 1, alg: "ed25519", kid, sig }` (plus `slug`, `version`, `sha256` for people) over the four lines `cls-release-v1`, the product slug, the version and the zip's lowercase SHA-256, joined by `\n`, made with the plugin's own release key (not the store's key). It is the GitHub asset `<zip name>.sig` or latest.json's `signature`. `bin/release-sign.php` makes keys and signs and checks zips.
@@ -209,6 +234,9 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 | `cls_webhook_delivered` (delivery, ok, status) | action | After each webhook delivery attempt (1.4.4). |
 | `cls_products`, `cls_plans` | filter | Add or change products and plans in code. |
 | `cls_product_offers` | filter | The offers sent with `signature2`. |
+| `cls_signed_terms` (terms, product, domain) | filter | The `terms` sent with `signature3` (1.4.7). |
+| `cls_node_sale` (id, node, data) | action | Another store's sale made or renewed a license here (1.4.7). `cls_license_refunded` runs for its refunds, with `null` for the order. |
+| `cls_closing_changed` (all) | action | A closing or a move was announced, changed or cancelled (1.4.7). |
 | `cls_download_url` (zip, license, product) | filter | Where a licensed download is sent; serve private zips yourself. |
 | `cls_license_capability` | filter | The capability that may manage licenses (default `manage_options`). |
 | `cls_network_mapped_max` (max, network) | filter | How many subsites with their own domain may share a network's site (default 10) (1.4.5). |
@@ -221,19 +249,42 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 3. **Packages:** install an update only where a signed `package` says: a link (checked against `package_sha256` when given), or a `github:` / `url:` pointer (checked against `package_sha256` when the release found is the one in `new_version`, otherwise against GitHub's digest or the latest.json `sha256`). **Refuse a zip that nothing gives a checksum for** (drop-in client and SDK 1.2.0). Never pick an update source the server did not name. **Release signatures** (SDK 1.2.0): a plugin with `release_keys` checks a release's signature when there is one and refuses it when it does not check out; with `#signed` it also refuses a release without one.
 4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable.
 5. **Site moves:** a copy on another domain is unlicensed until activated there; the owner deactivates the old site or frees it under My licenses.
-6. **Offers and features:** a plugin that has never had a signed answer works fully without a license, until further notice. Once it has one, follow the product's last signed `features` (licensed features need a valid license only when it says `licensed`), and take the License box's buttons (Get license, Buy a license, or a link to `buy_url`) and the no-license wording from the last signed `offers` / `unlicensed` (checked with `signature2`), keeping the plugin's own settings only until such an answer has arrived. **Local mode** (SDK 1.1.2): a site on a local domain (`localhost`, an IP address, `*.localhost`, `*.local`, `*.test`, `*.example`, `*.invalid`, `*.lan`, `*.internal`, `*.home.arpa`) and a private or loopback IP address, whose last call failed and which has never had a signed answer, follows the plugin's own `local_mode` (`full`, the default, or `free`: licensed features off) and shows no warnings. The first signed answer ends it for good.
+6. **Offers and features:** a plugin that has never had a signed answer works fully without a license, until further notice. Once it has one, follow the product's last signed `features` (licensed features need a valid license only when it says `licensed`), and take the License box's buttons (Get license, Buy a license, or a link to `buy_url`) and the no-license wording from the last signed `offers` / `unlicensed` (checked with `signature2`), keeping the plugin's own settings only until such an answer has arrived. **Local mode** (SDK 1.1.2): a site on a local domain (`localhost`, an IP address, `*.localhost`, `*.local`, `*.test`, `*.example`, `*.invalid`, `*.lan`, `*.internal`, `*.home.arpa`) and a private or loopback IP address, whose last call failed and which has never had a signed answer, follows the plugin's own `local_mode` (`full`, the default, or `free`: licensed features off) and shows no warnings. The first signed answer ends it for good. **Trial and end** (SDK 1.2.5): during the free trial everything works; once a trial or license has ended, follow `terms.ended`. A public site whose first call failed more than 7 days ago and that never had a signed answer follows the plugin's own `features` from its `cielo-license.json` (`full` by default); it asks again after 1 hour, at 6 hours, then every 12.
 7. Without a saved license, send only a keyless `update` (domain, plugin, version) and follow its answer (1.4.0; before, nothing was sent); check at most every 12 hours, in the background with a 5-second timeout an address, never while someone waits for a page unless they clicked (SDK 1.2.4); free the license on uninstall; list the store, and GitHub or the other host when a product uses them, under External services in the readme.
 
-## Planned: licensed templates and add-ons (not built yet)
-
-Approved 2026-12-18 as Phase 6; details may change before it is built.
+## Library: templates, content and add-ons (1.4.7)
 
 | Call | Body | Answer |
 | --- | --- | --- |
-| `catalog` (POST) | as `verify` | `valid` + `items`: `[{ id, kind, slug, version, title, size, sha256, needs }]` for the license's product, signed; `package_sha256` carries the SHA-256 of the `items` list as sent (JSON, no spaces), so the signed text format stays the same. Refusals as `verify`; `site_inactive` gets no items. |
-| `fetch` (POST) | as `verify` + `item` (id) | `valid` + `package` (a one-hour signed link) + `package_sha256` (the file's), signed. |
-| `item` (GET) | the signed link | streams the file from private storage; 403 once expired or no longer licensed. |
+| `catalog` (POST) | as `verify` | `valid` + `items`: a JSON text, a list of `{ slug, kind, version, title, size, sha256, needs }` with the newest version of each item this license's plan includes. `package_sha256` is the SHA-256 of that text, so the signature covers it. |
+| `fetch` (POST) | as `verify` + `item` (its slug) | `valid` + `package` (a signed link, good for one hour) + `package_sha256` (the file's) + `new_version`; `no_item` when this license can't have it. |
+| `item` (GET) | the link from `fetch` | the file; 403 (`link_expired`, `invalid`) once the hour is over or the license no longer allows it. |
 
-Clients check the signature and the file's SHA-256, keep templates as data (never run them), install add-on zips with WordPress's upgrader, and keep installed items when a license ends.
+`kind` is `template`, `content` (a JSON file each) or `addon` (a WordPress plugin's zip); `needs` is the lowest version of the product it works with, or empty. Refusals are those of `verify` and carry no items. A site on the allow list calls without a key and gets `no_license` with the items.
+
+A client must check the signature, the list against `package_sha256`, and the file against that item's `sha256` **in the list**, so one item can't be passed off as another. It keeps templates and content as data and never runs them, installs only what someone clicked, and keeps what is installed when a license ends. It needs to ask for the list only when `terms.library` or its own license has changed.
 
 Hooks: `cls_license_activated`, `cls_license_deactivated` (license, domain); filters `cls_products`, `cls_download_url` (serve private zips yourself), `cls_is_dev_domain`.
+
+## Nodes: other stores and backups (1.4.7)
+
+For servers that work for this one (Licenses > Nodes); client plugins don't need any of it. Every call is `POST node/<action>` with
+
+```json
+{"node":"acme-shop-x1y2z3","time":"1893456000","id":"<a new UUID>","kid":"<the store's key id>","data":"{\"ref\":\"1042:17:0\",…}","signature":"<base64>"}
+```
+
+`data` is a JSON **text**. The Ed25519 signature, with the node's own key, covers these lines joined with `\n`: `cls-node-v1`, the action, `node`, `time`, `id`, `kid`, and the SHA-256 (hex) of `data`. A request is refused when its signature doesn't match (HTTP 403), its time is more than 10 minutes off (`clock`), or its `id` was used before (`replayed`). The answer is `{ data, signature }`: a JSON text again, signed with the store's key over `cls-node-answer-v1`, the action, `node`, `id` and the SHA-256 of `data`.
+
+| Action | `data` | Answer |
+| --- | --- | --- |
+| `enroll` | `code` (one-time), `key` (the node's public key, base64; the request is signed with it and `node` is empty), `url`, `currency` | `node`, `role` (`shop` or `backup`), `name`, `store`, `keys` |
+| `catalog` | `currency` | `products` (id => `{ name, plans: id => { name, term, sites, price } }`), `terms`, `account`, `store`, `keys`, `servers` |
+| `issue` | `ref` (`order:item:unit`, numbers), `order` (its number), `product`, `plan`, `email`, `amount`, `currency` | `key`, `email`, `plan`, `expires` (empty: lifetime), `sites`, `renewed` |
+| `renew` | as `issue`, with `license` (the key): a new term, or another `plan`, for a license this node sold | as `issue` |
+| `refund`, `revoke` | `sale` (the order in `ref`) | `keys` that were taken back |
+| `copy` | `have` (the last `hash`) | `hash`, `servers`, `keys` and, when it changed, `copy` (backups only) |
+
+Asking twice with the same `ref` gives the same license. Refusals: `not_allowed` (plan or action), `not_yours` (another seller's license), `taken_back` (refunded before), `node_revoked`, `locked`, `busy` (try again). A backup answers every node call with HTTP 503.
+
+A shop that passes client calls on adds the header `X-Cielo-Relay: <node>;<time>;<visitor's address>;<signature>`, signed over `cls-relay-v1`, `node`, `time`, the address and the SHA-256 of the body, so rate limits count the visitor and not the shop.

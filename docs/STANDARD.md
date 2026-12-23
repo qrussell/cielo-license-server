@@ -5,7 +5,7 @@ How every software product that uses Cielo License Server must integrate with it
 | | |
 | --- | --- |
 | Standard version | 1 (2026-12-22) |
-| Applies to | WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
+| Applies to | WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
 | Owner | Quentin. Changes go through a merge request on `lab/cielo-license-server`. |
 | Related | [GUIDE.md](GUIDE.md) (setting up a store and products), [../sdk/README.md](../sdk/README.md) (the SDK), [API.md](API.md) (the wire protocol), [DESIGN.md](DESIGN.md) (decisions) |
 
@@ -67,8 +67,9 @@ The plugin reads only three parts of it; the other fields are the store's (Setti
 | `client.premium_features` | yes | The feature keys the product gates (section 5). Set them on the product's card (*Premium features*) or here, and *Set up a product from GitHub* reads them back. **Now** (SDK 1.2.4) |
 | `client.premium_off` | yes | One sentence for the site's administrator: what "premium features off" means for this product. The License box shows it while they are off. **Now** (SDK 1.2.4) |
 | `client.local_mode` | yes | `full` (default) or `free`: behaviour on local sites that never reached the store (section 7). **Now** (SDK 1.1.2) |
-| `client.closed_off` | **Planned (phase C)** | Only for a product with no free use: one sentence, what the final state *unusable* means under the closing protocol (section 8a). |
-| everything else (`plans`, `unlicensed`, `features`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
+| `client.closed_off` | yes | Only for a product with no free use: one sentence, what "the plugin has stopped" means for it, after a license or trial ends (section 7) or under the closing protocol (section 8a). A product that sets it **must** ask `cielo_license_stopped()` (section 5). **Now** (SDK 1.2.5) |
+| `features` | yes | Only for a public site that has not reached the store in its first 7 days (section 8); after that the store's answers decide. **Now** (SDK 1.2.5) |
+| everything else (`plans`, `unlicensed`, `trial_days`, `grace_days`, `ended`, `betas`, `updates_from`, …) | no | The store's settings. Change them on the store, not in the plugin. |
 
 Example of the `client` block:
 
@@ -119,7 +120,20 @@ if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) {
 
 It says yes while the product's *Features without a license* is *Work fully* (the default) and while this copy has never heard from the store. When the store says *Need a license*, it says yes only with a valid license on this site. The keys `templates` and `addons` also need a plan that includes them; every other key needs only the license. A key that is not in `premium_features` follows the same rule and is reported as a mistake with `WP_DEBUG`.
 
-**Planned (phase C)**: the store switches single features, and per state (trial, ended). The call in the plugin stays the same.
+The store can leave single features free, give new sites a free trial, and say what happens once a license or trial ends. The call in the plugin stays the same. **Now** (SDK 1.2.5)
+
+A product with no free use, which declares `client.closed_off`, also asks whether it must stop altogether, on `plugins_loaded` at priority 2 or later (always false for any other product):
+
+```php
+add_action( 'plugins_loaded', function () {
+	if ( cielo_license_stopped( 'acme-widgets' ) ) {
+		return; // The SDK tells the administrators why. Keep a way to export or delete the site's data.
+	}
+	// Start the plugin.
+}, 10 );
+```
+
+**Now** (SDK 1.2.5)
 
 Before SDK 1.2.4 the same question was `cielo_license( 'acme-widgets' )->features_unlocked()`; it still works.
 
@@ -129,31 +143,33 @@ Rules:
 - **Must** gate each premium feature both where it is shown (menu, button, block) and where it runs (REST route, AJAX handler, cron job, CLI command). Hiding a button is not enough. **Now**
 - **Must** list every feature key it gates in `client.premium_features`, and use only those keys. Keys are lower case with `-`, and never change meaning once released. **Now**
 - **Must** keep data made with a premium feature readable, exportable and deletable when the feature is off. Only creating and changing more of it may stop. **Now**
-- **Should** sell paid functionality as a separate add-on plugin on a free, license-optional core plugin. When an add-on's license ends, only the add-on changes. **Now**
+- **Should** sell paid functionality as a separate add-on plugin on a free, license-optional core plugin. When an add-on's license ends, only the add-on changes. Name the core plugin in the store's *Add-on of* field so its License box lists the add-on. **Now**
+- **Must** treat library templates and content (`item_data()`) as data: escape them, never run them. Install library items only on a click, after a capability and nonce check. What is installed stays when a license ends. **Now** (SDK 1.2.5)
 - **Must not** nag. One line in the License box and, at most, one dismissible admin notice per state change. **Now**
 
 ## 6. The License box
 
 - **Must** show the SDK's License box to administrators: either the SDK's own License page (the default, with a **License** / **Add license** link on the Plugins screen) or `cielo_license( 'slug' )->render_box()` on the product's settings page with `license_page => false`. **Now**
-- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (price, trial, terms and *Manage my subscription* in the box: **Planned (phases C and E)**)
+- **Must not** build its own key form, status text, Get license or Buy buttons. Every word and button in the box comes from the SDK and the store's signed answer, so the store can change offers, prices, trials and terms for every product at once. **Now** (trial, usage terms, plans with prices and *Manage my subscription*: SDK 1.2.5)
 - **Must** show it only to users who can `manage_options`. **Now** (the SDK does this)
 
 ## 7. Behaviour in each state
 
-Every product **must** say, in its own docs before its first release with a premium feature, what it does in each state. The store's product settings choose between the modes; the product only defines what "premium features off" means (`client.premium_off`) and what local mode allows (`client.local_mode`).
+Every product **must** say, in its own docs before its first release with a premium feature, what it does in each state. The store's product settings choose between the modes; the product only defines what "premium features off" means (`client.premium_off`, or `client.closed_off` for a product with no free use) and what local mode allows (`client.local_mode`). `cielo_license( 'slug' )->state()` names the state.
 
 | State | Who decides | Default | Status |
 | --- | --- | --- | --- |
-| New install, no answer yet (first 7 days) | Store: *First check-in window* | Full functionality | **Now**: full until the first answer, with no time limit. 7-day window: **Planned (phase C)** |
+| New install, no answer yet (first 7 days) | The SDK | Full functionality | **Now** (7 days: SDK 1.2.5) |
 | Answer received, no license | Store: *Features without a license* | Full (until a product is switched to paid) | **Now** |
-| Free trial running | Store: *Free trial* | Full; the License box shows days left | **Planned (phase C)** |
-| Trial or license ended | Store: *Functionality after the end date* | Full; updates follow *Updates after the end date* | **Now**: full, no updates unless *Sites without a license* allows them (MR !19, open). Per-product choice: **Planned (phase C)** |
+| Free trial running | Store: *Free trial (days)* | Full; the License box shows days left | **Now** (SDK 1.2.5) |
+| License ended, grace days running | Store: *Grace days after a license ends* | Full, for what the license's plan included; the License box names the last day | **Now** (SDK 1.2.5) |
+| Trial or license ended | Store: *After a license or trial ends* | As without a license; updates follow *Updates without a license* | **Now** (choice per product: SDK 1.2.5) |
 | License revoked (refund, chargeback) | Store | Same as no license | **Now** |
 | Local mode (local domain, private IP, store unreachable) | The product's `client.local_mode` | Developer's choice, default full | **Now** (SDK 1.1.2) |
-| Closing announced and in effect | Store: `closing` instruction (section 8a) | `usable` until the store says otherwise | **Planned (phase C)** |
-| Public site that never reached the store, after 7 days | Store default carried in the SDK | No-license behaviour | **Planned (phase C)** |
+| Store closed (the closing's day has come) | Store: `closing` instruction (section 8a) | Not closed; `usable` unless the store says otherwise | **Now** (SDK 1.2.5) |
+| Public site that never reached the store, after 7 days | `features` in `cielo-license.json` | Full; premium features off when the file says `licensed` | **Now** (SDK 1.2.5) |
 
-"Stops working" **must never** be a product's default, and a product **must not** switch off core features in any state.
+"Stops working" **must never** be a product's default, and a product **must not** switch off core features in any state, except one that declares `client.closed_off`, once `cielo_license_stopped()` says so.
 
 ## 8. Network, timing and outages
 
@@ -166,41 +182,48 @@ The SDK does all of this; a product **must not** work around it.
 
 | Situation | What happens | Status |
 | --- | --- | --- |
-| One address down | The SDK tries the fallback addresses in order, on network errors, 5xx and bad signatures only, never on a refusal | **Now** |
+| One address down | The SDK tries the other addresses in order (the store's signed list, then those in `cielo-license.json`), on network errors, 5xx and bad signatures only, never on a refusal | **Now** (signed list: SDK 1.2.5) |
 | Had a signed answer, now unreachable | Keeps that answer: licensed stays licensed; signed end dates still apply on their day | **Now** |
 | Unreachable for more than 30 days | Same, plus a notice in the License box with **Check now**; features never switch off for this reason | **Now** |
 | Updates while unreachable | No new update is offered (nothing can be verified); the installed version keeps working | **Now** |
-| Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Planned (phase C)** |
-| Never reached, after 7 days, public site | No-license behaviour; applies the store's answer as soon as one arrives | **Planned (phase C)** |
+| Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Now** (SDK 1.2.5) |
+| Never reached, after 7 days, public site | As `features` in `cielo-license.json` says (full by default); applies the store's answer as soon as one arrives | **Now** (SDK 1.2.5) |
 | Never reached, local mode | `client.local_mode`; no notices | **Now** (SDK 1.1.2) |
-| Store closes, a product is retired, or the server moves | The closing protocol (section 8a) | **Planned (phase C)** |
+| Store closes, a product is retired, or the server moves | The closing protocol (section 8a) | **Now** (SDK 1.2.5) |
 
 Local mode, as the SDK applies it: the site's address is a local domain (`localhost`, an IP address, or a name ending in `.localhost`, `.local`, `.test`, `.example`, `.invalid`, `.lan`, `.internal` or `.home.arpa`), the site runs on a private or loopback IP address, its last call to the store failed, and it has never had a signed answer. The first signed answer ends local mode for good; after that the outage rules above apply. `cielo_license( 'slug' )->local_mode()` says `full`, `free` or `''` (not in local mode), and `features_unlocked()` already follows it.
 
+### Addresses, backups and other stores
+
+- Products trust the store's **signing key**, never an address. Any address that gives an answer signed with that key is the store. **Now**
+- The store's signed `servers` list (its server first, then its backups) updates the addresses a site asks, without a release. The addresses in `cielo-license.json` stay as the last resort, and a list without a signature is ignored. **Now** (SDK 1.2.5)
+- A license key is not tied to where it was sold. One store can have several shops on other sites sell its licenses; a product **must not** show, check or assume which one, and **must** link customers only to what the store sends (`plans`, `buy_url`, `account`). **Now**
+- A server that passes calls on **must** hand the store's signed answers over unchanged. It never signs for the store. **Now**
+
 ## 8a. Closing protocol
 
-Every product supports a closing instruction, so the store can put all its products into a known final state before it stops answering: the store closes, a product is retired, or the server moves. The product stays locked in that state until the server answers again with a new configuration. **Planned (phase C)**; the SDK does all of it, a product only declares its final-state behaviour.
+Every product supports a closing instruction, so the store can put all its products into a known final state before it stops answering: the store closes, a product is retired, or the server moves. The product stays locked in that state until the server answers again with a new configuration. **Now** (SDK 1.2.5): the SDK does all of it, a product only declares its final-state behaviour. The store announces it under Licenses > Setup > *Close or move the store*.
 
 | Part | Requirement |
 | --- | --- |
-| Instruction | A signed field in the normal answer: `closing`, with an effective date and a final state, `usable` (full functionality, or the features listed) or `unusable` (premium features off, or the plugin stops), plus a message for the site admin. The signature covers it, so nobody else can send it. |
+| Instruction | Part of the signed terms of every answer: `closing`, with an effective date and a final state, `usable` (every feature on, license or not) or `unusable` (premium features off, or the plugin stops), plus a message for the site admin. The signature covers it, so nobody else can send it. |
 | Scope | One product, or every product at once (store-wide). |
-| Notice | Sent at least 30 days before the effective date. From the first answer that carries it, the License box shows the date, the final state and the message. |
-| On the effective date | The product applies the final state and locks it. No local rule, trial, expiry or 7-day window changes it. An unreachable server is expected, not an error: no 30-day notice, no retries every 12 hours, one check a week. |
+| Notice | Sent at least 30 days before the effective date; the store refuses an earlier day. From the first answer that carries it, the License box shows the date, the final state and the message. Before an `unusable` closing, administrators also see it on the Dashboard and Plugins screens. |
+| On the effective date | The product applies the final state and locks it. No local rule, trial, expiry or 7-day window changes it. An unreachable server is expected, not an error: no 30-day notice, no retries every 12 hours, one check a week. **Check now** stays in the License box. |
 | Unlocking | Only a new signed answer from the server, with a configuration that cancels or replaces the closing. |
 | Cancelling before the date | The server stops sending `closing`; the next signed answer clears the notice. |
-| Updates | None after the effective date, unless the closing names a final release to install first. |
+| Updates | None after the effective date. A final release has to go out before it. |
 
 A product that never receives a closing instruction follows the outage rules in section 8.
 
 ### Moving to another license server
 
-A closing can name a **successor** instead of, or before, a final state. Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved.
+The store can also name a **successor**, the server that takes over, with or without a closing. **Now** (SDK 1.2.5). Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved.
 
-1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download a backup of all licenses*); the new server imports them with *Restore licenses* (dry run first, keys kept, nothing overwritten). It keeps the same signing key, or, if it gets a new one, the closing carries the new public key and key id, vouched for by the current key.
+1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download a backup of all licenses*); the new server imports them with *Restore licenses* (dry run first, keys kept, nothing overwritten; tick the box that adds the products). It keeps the same signing key, or, if it gets a new one, the announcement carries the new public key and key id, vouched for by the current key.
 2. **Register the new domain with active installations.** From the notice onward, the old server's signed answers carry `successor` (address, public key and key id when it changes, effective date). Each installation saves the new address and, from the effective date, asks it first, with the old address as its fallback. The old key stays trusted only for answers dated before that day.
 3. **Ship the new address in the next release of every product.** Download `cielo-license.json` again from the new server's Licenses > Integrate (new address first, plus the new key if there is one) and release every plugin and software product with it.
-4. **Watch Installations.** Licenses > Installations shows each site's version and the server address it called. The first signed answer from the new server confirms a site's move and clears its notice.
+4. **Watch Installations.** Licenses > Installations shows each site's version and the server address it called. The old server's Setup page counts the installs that still check in there.
 5. **Turn the old server off** only once every active installation is on a release with the new address. Until then it keeps answering.
 6. Before the effective date, a later signed answer from the old server can cancel or replace the successor.
 
@@ -209,8 +232,8 @@ A site still on an old release that never got the successor notice keeps its las
 Rules for products:
 
 - **Must not** override, shorten or work around a received `closing` or `successor`, and **must not** pin the server address or key in code (section 4), so the SDK can follow a move.
-- **Must** ship the new `cielo-license.json` in its next release once a move is announced. **Now** (the file and Licenses > Integrate already exist) **Planned (phase C)**
-- **Must** declare what `unusable` means for it (`client.premium_off`, or `client.closed_off` for a product with no free use) before its first release with a premium feature. Even when the plugin stops, the site owner **should** still be able to export or delete their data. **Planned (phase C)**
+- **Must** ship the new `cielo-license.json` in its next release once a move is announced. **Now**
+- **Must** declare what `unusable` means for it (`client.premium_off`, or `client.closed_off` for a product with no free use) before its first release with a premium feature. Even when the plugin stops, the site owner **should** still be able to export or delete their data. **Now**
 
 ## 9. Updates and releases
 
@@ -227,11 +250,11 @@ Rules for products:
   cielo_license_uninstall( 'acme-widgets' );
   ```
 
-- Report plugin deactivation (not deletion) to the store, so Installations shows inactive copies. **Planned (phase D)**; the SDK will hook it, no product code needed.
+- Tell the store when the plugin is turned off or deleted, so it is not counted as in use. **Now** (SDK 1.2.5): the SDK does it, no product code needed. It sends the domain, slug, version and what happened, no key, and nobody waits for it.
 
 ## 10. Privacy and disclosure
 
-- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain, the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
+- **Must** paste the **External services** text from Licenses > Integrate into `readme.txt`, under `== External services ==`, and keep it current when the store's address or *Updates from* changes. **Now**. Today it says: the store's license server is contacted on Get license, Activate, Deactivate, when something from the store's library is installed, when the plugin is turned off or deleted, and about twice a day with WordPress's update check; it receives the license key and email once saved, the site's domain (on a multisite network where the plugin is turned on for the whole network, the main site's domain too), the plugin's slug and version, and with the update check the system report below; update downloads come from GitHub (or the named host), which receives an ordinary download request; with a link to the terms and privacy page.
 - **Must not** send anything else to the store, or to any other service for licensing or analytics. **Now**
 - System report (WordPress, PHP, web server, database, memory limits, language, multisite, theme, parent theme, other active plugins) sent by the SDK with the update check, with a disclosure in the License box and the admin's *Send only the minimum* opt-out (one choice per site, for every plugin using the SDK). The minimum (domain, slug, version, active, licensed, key, WordPress and PHP versions) is always sent. No names, emails, users or content. **Now** (SDK 1.1.2; from 1.2.4 the full report also names the SDK version the plugin ships): a product **must not** collect any of this itself.
 
@@ -244,7 +267,7 @@ A product listed on WordPress.org **must** ship a second build without licensing
 The server and the SDK keep this promise, so products don't have to release in step with the store:
 
 - New answer fields are optional. An older SDK ignores what it doesn't know (as the second signature `signature2` did in 1.4.1).
-- The server never sends a value an older SDK can misread, and keeps answering every SDK version still in use (Licenses > Installations shows which).
+- The server never sends a value an older SDK can misread, and keeps answering every SDK version still in use (Licenses > Sites and Installations show which).
 - Function names in `cielo-license.php` never change; new ones are only added.
 - A product picks up a newer SDK by replacing the `cielo-license/` folder in its next release; it **should** do so within one release of a new SDK.
 
@@ -270,7 +293,7 @@ A product is integrated when it passes the checklist below before **every** rele
 - [ ] On a local test site with a key given by hand: Activate, Check now, an update shows and installs, Deactivate, delete the plugin frees the site.
 - [ ] Without a license: the plugin works fully and Dashboard > Updates behaves as the store's *Sites without a license* setting says.
 
-**Planned (phase C)**: the kit also plays free trials, the 7-day window, a closing in both final states with its lock and unlock, and a move to a successor server, once the SDK has them.
+The kit also plays free trials, what happens after the end, the 7-day window, a closing in both final states with its lock and unlock, and a move to a successor server with the same or another key (SDK 1.2.5).
 
 Licenses > Integrate shows, per product, the SDK version each installed plugin version ships and whether it is new enough. It comes from the full system report, so sites that send only the minimum are counted as *Not reported*. The store does not see the test kit's results.
 
@@ -282,10 +305,10 @@ Licenses > Integrate shows, per product, the SDK version each installed plugin v
 | 2 | Describe the product in `cielo-license.json` | 3 | Now |
 | 3 | Ask the SDK before every premium feature | 5 | Now |
 | 4 | Declare a behaviour for each no-license state | 7 | Now |
-| 5 | Never block a page on the server; honour the closing protocol | 8, 8a | Now (closing protocol: planned) |
+| 5 | Never block a page on the server; honour the closing protocol | 8, 8a | Now (closing protocol: SDK 1.2.5) |
 | 6 | Show the SDK's License box | 6 | Now |
 | 7 | Send the system report only through the SDK | 10 | Now |
 | 8 | Install updates only from the signed package | 9 | Now |
-| 9 | Free the license on uninstall (and report deactivation) | 9 | Now (deactivation: planned) |
+| 9 | Free the license on uninstall (and report deactivation) | 9 | Now |
 | 10 | Disclose it in `readme.txt` | 10 | Now |
 | 11 | Pass the conformance checklist before each release | 14 | Now |

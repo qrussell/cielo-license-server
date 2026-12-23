@@ -40,10 +40,11 @@ Optional body fields:
 | `verify` | `valid` · `site_inactive` · refusals |
 | `update` | as `verify`, plus `new_version` (always) and `package` (only when valid and `includes` has `updates`, or when the product lets sites without a license update). Empty key and email: `no_license`. Also `info` (unsigned, display only): `requires`, `requires_php`, `tested`, `changelog` (Markdown), `date`. |
 | `update-many` | `{"domain", "items": [{"plugin","version","license_key","email"}, …]}` (up to 20) → `{"status":"ok","items":{"<plugin>": <update answer>}}`, each signed for its own plugin. Older servers answer 404: fall back to `update` per product. |
+| `event` | `{"domain","plugin","version","event":"deactivated"}` or `"removed"` → `ok`. Tells the store the product was turned off or deleted there; no key, unsigned, don't wait for the answer. Older servers answer 404: ignore it. |
 | `download` (GET) | Only for *Updates from: This server*: the one-hour signed link from `update`; redirects to the zip. 403 when expired/changed/unlicensed. |
 | `public-key` (GET) | `{ alg, kid, public_key, keys }`. Build in every key of `keys` (key id => public key): it also has the next key while a key change is prepared (1.4.3). For setting up a client only; never fetch at run time. |
 
-Refusals: `invalid` (key not found), `replaced` (+ `until`; the store issued a new key and never sends it here; ask the user for the new one; after 30 days the old key is `invalid`), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`. An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
+Refusals: `invalid` (key not found), `replaced` (+ `until`; the store issued a new key and never sends it here; ask the user for the new one; after 30 days the old key is `invalid`), `email_mismatch`, `wrong_plugin`, `revoked`, `expired`, `site_blocked` (the store blocked this site: say to contact the store; core features keep working). An end date counts through that day (UTC); after it the product keeps working and only downloads stop.
 
 **Site limit.** A license is active on as many domains at a time as its `Sites` number allows (0 = no limit). When it is full, `activate` answers `domain_limit` with the counted sites in `domain`, comma-separated. These never count: `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses (public ones count since 1.4.5), and the store's *Test and staging sites* list (default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`). Any other copy counts unless activated with `mode: staging`. Don't repeat this list in a client: send the domain and follow the answer.
 
@@ -135,6 +136,8 @@ cls-sig-v2
 <ts>
 ```
 
+v3 (`signature3`, server 1.4.7) starts with `cls-sig-v3`, has the same lines as v2 and `<terms>` between `<features>` and `<ts>`. `terms` is a JSON **text** in the answer: verify it as it is, then parse it.
+
 Accept an answer only when:
 
 1. `kid` names a key built into the client, and the signature verifies with it;
@@ -142,8 +145,36 @@ Accept an answer only when:
 3. `plugin` in the signed text is the product slug the client asked about (the client supplies it, so a swapped answer fails);
 4. `|now - ts| <= 86400` seconds.
 
-Anything else is treated as unreachable (try the next address), never as a refusal. Use `signature2`'s fields (`offers`, `unlicensed`, `buy_url`, `features`) only when `signature2` verifies; older servers don't send it.
+Anything else is treated as unreachable (try the next address), never as a refusal. Use `signature2`'s fields (`offers`, `unlicensed`, `buy_url`, `features`) only when `signature2` verifies, and `terms` only when `signature3` does; older servers don't send them.
 
 Key id = first 16 hex chars of SHA-256 of the raw 32-byte public key.
 
+## Terms (`terms`, server 1.4.7)
+
+| Key | Value |
+| --- | --- |
+| `features` | `full` or `licensed`. Use this one, not the answer's own `features`, which is written for older clients. |
+| `ended` | after a license or trial ends, when `features` is `licensed`: `same` (as without a license), `full` (keep working) or `stop` (only for a product that declares it stops) |
+| `free` | premium feature keys that need no license even so |
+| `trial_ends` | when this site's free trial ends or ended (Unix time); everything is on until then |
+| `grace` | days the premium features stay on after a license's `expires`. Left out when none |
+| `library` | a mark that changes when the product's library does; left out when it is empty |
+| `addons` | products sold as add-ons of this one: `[{ id, name, price, url }]`, `price` in words or empty |
+| `text` | usage terms to show in the license screen |
+| `closing` | the store closes for this product: `{ at, state, text }`; `state` is `usable` (everything on from then, license or not) or `unusable` (premium features off, also with a license) |
+| `plans` | plans on sale: `[{ id, name, price, sites, includes }]`; show `price` as it is; `id` is the `plan` for `claim`; left out when nothing is on sale |
+| `account` | the store's page to manage licenses and subscriptions ("Manage my subscription") |
+| `servers` | the store's License API addresses in the order to ask them, six at most: its server, then its backups. Left out when it has no backup. |
+| `successor` | the server that takes over: `{ at, url, keys }`; ask `url` first from `at` on; `keys` (key id => base64) only when it signs with another key |
+
+Ignore keys you don't know. Never replace saved terms with ones signed earlier (`ts`), and keep them when an answer has none.
+
+- **Closing:** show the date, the result and the text as soon as it is announced. On the day apply it from the saved terms, whatever the license or trial says, and keep to it until newer signed terms come without it. Then ask once a week, offer no updates, and show no "can't reach the store" notice. Keep a **Check now** action.
+- **Servers:** ask the addresses in `servers` first, in order, then your built-in ones (never drop those); `https://` only. A backup signs with the same key; its HTTP 503 `read_only` means "try later", like a server that is down.
+- **Successor:** save it apart from the terms, with the id of the key that signed it; the new server's answers don't repeat it. Before `at`, an answer without it cancels the move. After `at`, keep the new address first and the earlier ones as fallbacks, trust its `keys`, and when it has `keys` refuse answers dated `at` or later that are signed with the old key. Accept only an `https` address, and only keys whose id matches.
+
 Reference implementations: `scripts/verify_answer.py`, `scripts/verify-answer.mjs`.
+
+## Library (server 1.4.7)
+
+`catalog` (body as `verify`) answers `items`, a JSON text listing `{ slug, kind, version, title, size, sha256, needs }`; its SHA-256 is the signed `package_sha256`. `fetch` with `item` (slug) answers a one-hour link in `package` and the file's `package_sha256`, or `no_item`. Check the signature, the list's hash, and the file against the item's `sha256` in the list. `kind`: `template` and `content` are JSON data, never run; `addon` is a plugin zip. Installed items stay when a license ends.

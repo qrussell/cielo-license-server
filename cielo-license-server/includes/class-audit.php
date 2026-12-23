@@ -47,6 +47,23 @@ class CLS_Audit {
 			'cls_integrate_download' => __( 'Integrate file downloaded', 'cielo-license-server' ),
 			'cls_webhooks'           => __( 'Webhooks saved', 'cielo-license-server' ),
 			'cls_webhook_test'       => __( 'Webhook test sent', 'cielo-license-server' ),
+			// Logged once done, not by their nonce.
+			'item_added'             => __( 'Library item added', 'cielo-license-server' ),
+			'item_deleted'           => __( 'Library item deleted', 'cielo-license-server' ),
+			'site_blocked'           => __( 'Site blocked', 'cielo-license-server' ),
+			'site_unblocked'         => __( 'Site unblocked', 'cielo-license-server' ),
+			'closing'                => __( 'Closing announced', 'cielo-license-server' ),
+			'reopened'               => __( 'Closing cancelled', 'cielo-license-server' ),
+			'move'                   => __( 'Move to another server announced', 'cielo-license-server' ),
+			'node_added'             => __( 'Node added', 'cielo-license-server' ),
+			'node_changed'           => __( 'Node changed', 'cielo-license-server' ),
+			'node_code'              => __( 'New code made for a node', 'cielo-license-server' ),
+			'node_joined'            => __( 'Node connected', 'cielo-license-server' ),
+			'node_ended'             => __( 'Node\'s access ended', 'cielo-license-server' ),
+			'node_removed'           => __( 'Node removed', 'cielo-license-server' ),
+			'node_left'              => __( 'Disconnected from the license server', 'cielo-license-server' ),
+			'node_promoted'          => __( 'Backup made the master', 'cielo-license-server' ),
+			'stay'                   => __( 'Move to another server cancelled', 'cielo-license-server' ),
 		);
 	}
 

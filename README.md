@@ -13,6 +13,7 @@ A WordPress plugin that gives out and checks license keys, and delivers updates,
 - **Local, test and staging sites** (localhost, .local, .test, .example, private IP addresses, and an editable list of staging addresses) never use up the one site.
 - **Refunds and cancellations** take an order's licenses back. Guest buyers get an account. One license per unit bought.
 - **Privacy**: WordPress's Export and Erase Personal Data cover licenses and news consent.
+- **Sites** (Licenses > Sites): every site that uses your products, with its WordPress, PHP and theme, filters, CSV, a page per site with its setup to copy, and blocking a site.
 - **Active installations** (Licenses > Installations): sites active in the last 7 and 30 days per plugin, licensed or not (sites without a license are counted from the plugin's keyless check), by version and by the server address they called, so an old address can be retired once no site uses it.
 - **Admin**: Licenses list (plugin, kind, updates, active sites), a license screen (email, plugin, kind, status, end date, sites at a time, free a site, email the key, last check per site, history), Licenses > Settings (products with Buy page, store name, My licenses page, news box text, product for older clients, visitor address behind a proxy, GitHub token).
 
@@ -59,7 +60,14 @@ python3 tests/api_test.py    # 169 checks: Get license (confirm link, one free l
 python3 tests/woo_test.py    # 30 checks with WooCommerce: Buy a license from the plugin, plans (lifetime, yearly, templates), early renewal, one license per unit, guest accounts, renewals, refunds, receipts (skips without WooCommerce)
 tests/client_test.sh         # 60 checks: the drop-in client in examples/ against the server (Get license, offers from the store, signatures, plans and includes, fallback address, package hash, offline notice, activate, copies, domain limit, revoked, deactivate)
 python3 tests/extras_test.py # 30 checks: staging copies, moving a license, update-many, release requirements and notes, renewal reminders
-tests/conformance_test.sh    # 23 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
+python3 tests/product_terms_test.py # 38 checks: license types, free trials, after the end, terms for new installs only or from a later day
+python3 tests/closing_test.py # 33 checks: closing a product or the store, moving to another server, products in a restored backup
+python3 tests/portal_test.py # 21 checks: signing in to My licenses with an emailed link, plans and prices on sale
+python3 tests/switch_test.py # 43 checks with WooCommerce: changing plans, credit, renewals, refund requests, grace days
+python3 tests/library_test.py # 41 checks: the library (adding, private files, catalog, fetch and signed links), add-on products
+python3 tests/nodes_test.py # 75 checks with WooCommerce: a shop on a second site and a backup on a third (joining, sales, refunds, waiting orders, signed requests, passing calls on, the copy, taking over)
+python3 tests/sites_test.py # 40 checks: the Sites list, filters and CSV, a site's page, blocking, plugins turned off or removed
+tests/conformance_test.sh    # 25 checks: the conformance test kit against a plugin that follows the standard and copies that break it; no page waits for the store
 tests/sdk_test.sh            # 56 checks: the SDK (two plugins, newest copy loaded, one update-many call, View details, staging and move from the License box, JSON from Licenses > Integrate, Plugins link, License page, uninstall) and the Integrate page and downloads (admin only)
 ```
 

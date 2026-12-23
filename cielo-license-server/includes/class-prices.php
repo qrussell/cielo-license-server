@@ -68,6 +68,110 @@ class CLS_Prices {
 	}
 
 	/**
+	 * The plans a customer can buy now, cheapest first: linked to a WooCommerce
+	 * product that is published and can be bought (a draft is not on sale).
+	 *
+	 * @return array[] plan slug => { product (WC_Product), plan }
+	 */
+	public static function on_sale( $slug ) {
+		if ( ! self::woo() || ! function_exists( 'wc_get_checkout_url' ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( cls_plans( $slug ) as $plan_slug => $plan ) {
+			$product = 'free' !== $plan_slug && (int) $plan['woo_product_id'] > 0 ? wc_get_product( (int) $plan['woo_product_id'] ) : null;
+			if ( $product && 'publish' === $product->get_status() && $product->is_purchasable() && $product->is_in_stock() ) {
+				$out[ $plan_slug ] = array(
+					'product' => $product,
+					'plan'    => $plan,
+				);
+			}
+		}
+		uasort(
+			$out,
+			function ( $a, $b ) {
+				return (float) $a['product']->get_price() <=> (float) $b['product']->get_price();
+			}
+		);
+		return $out;
+	}
+
+	/** What a plan costs in words, as the shop shows it: "$20.00 every year", "$20.00 for 1 year", "$99.00 once". */
+	public static function price_text( $product, array $plan ) {
+		$price   = self::display( function_exists( 'wc_get_price_to_display' ) ? wc_get_price_to_display( $product ) : $product->get_price() );
+		// As written on the plan ("+18 months"), not capped the way a subscription's billing() is.
+		$billing = preg_match( '/^\+(\d+) (day|week|month|year)s?$/', (string) $plan['term'], $m ) ? array( $m[2], max( 1, (int) $m[1] ) ) : null;
+		if ( ! $billing ) {
+			/* translators: %s: price */
+			return '' === $plan['term'] ? sprintf( __( '%s once', 'cielo-license-server' ), $price ) : sprintf( /* translators: 1: price, 2: date */ __( '%1$s through %2$s', 'cielo-license-server' ), $price, cls_expiry_from_rule( $plan['term'] ) );
+		}
+		$units = array(
+			/* translators: %d: days */
+			'day'   => _n( '%d day', '%d days', $billing[1], 'cielo-license-server' ),
+			/* translators: %d: weeks */
+			'week'  => _n( '%d week', '%d weeks', $billing[1], 'cielo-license-server' ),
+			/* translators: %d: months */
+			'month' => _n( '%d month', '%d months', $billing[1], 'cielo-license-server' ),
+			/* translators: %d: years */
+			'year'  => _n( '%d year', '%d years', $billing[1], 'cielo-license-server' ),
+		);
+		$term = sprintf( $units[ $billing[0] ], $billing[1] );
+		return self::is_subscription( $product )
+			/* translators: 1: price, 2: such as "1 year" */
+			? sprintf( __( '%1$s every %2$s', 'cielo-license-server' ), $price, $term )
+			/* translators: 1: price, 2: such as "1 year" */
+			: sprintf( __( '%1$s for %2$s', 'cielo-license-server' ), $price, $term );
+	}
+
+	/** The plans on sale for the signed terms (docs/API.md): [ { id, name, price, sites, includes } ], ten at most. */
+	public static function signed( $slug ) {
+		$out = CLS_Backup::copied( $slug, 'plans' );
+		if ( null !== $out ) {
+			return $out;
+		}
+		$out = array();
+		foreach ( array_slice( self::on_sale( $slug ), 0, 10, true ) as $plan_slug => $sale ) {
+			$out[] = array(
+				'id'       => (string) $plan_slug,
+				'name'     => (string) $sale['plan']['name'],
+				'price'    => self::price_text( $sale['product'], $sale['plan'] ),
+				'sites'    => (int) $sale['plan']['max_domains'],
+				'includes' => array_values( (array) $sale['plan']['includes'] ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Products sold as add-ons of this one (its "Add-on of"), for the signed terms:
+	 * [ { id, name, price, url } ], twenty at most. The price is the lowest one on
+	 * sale, or "" when there is none; only add-ons with a Buy page are listed.
+	 */
+	public static function addons( $slug ) {
+		$out = CLS_Backup::copied( $slug, 'addons' );
+		if ( null !== $out ) {
+			return $out;
+		}
+		$out = array();
+		foreach ( cls_products() as $id => $product ) {
+			if ( $product['addon_of'] !== $slug || (string) $id === (string) $slug || CLS_Closing::closed( $id ) ) {
+				continue;
+			}
+			$sale = current( self::on_sale( $id ) );
+			$url  = '' !== $product['buy_url'] || ! $sale ? $product['buy_url'] : $sale['product']->get_permalink();
+			if ( '' !== $url && count( $out ) < 20 ) {
+				$out[] = array(
+					'id'    => (string) $id,
+					'name'  => (string) $product['name'],
+					'price' => $sale ? self::price_text( $sale['product'], $sale['plan'] ) : '',
+					'url'   => (string) $url,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A subscription's billing period from a plan term: "+1 month" gives
 	 * [ 'month', 1 ], "+2 weeks" [ 'week', 2 ]. Null for lifetime or a date.
 	 */

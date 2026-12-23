@@ -17,6 +17,9 @@
  * Premium features (listed in "premium_features" in cielo-license.json):
  *     if ( cielo_license_allowed( 'your-slug', 'export-pdf' ) ) { ... }
  *
+ * A plugin with no free use ("closed_off" in cielo-license.json) also asks, after plugins_loaded:
+ *     if ( cielo_license_stopped( 'your-slug' ) ) { return; }
+ *
  * Optional:
  *     cielo_license( 'your-slug' )                 // The client, after plugins_loaded:
  *         ->includes( 'templates' )               //   what the license unlocks,
@@ -50,8 +53,8 @@ if ( empty( $GLOBALS['cielo_license_sdk'] ) || ! is_array( $GLOBALS['cielo_licen
 		'booted'  => false,
 	);
 }
-if ( version_compare( '1.2.4', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
-	$GLOBALS['cielo_license_sdk']['version'] = '1.2.4';
+if ( version_compare( '1.2.5', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
+	$GLOBALS['cielo_license_sdk']['version'] = '1.2.5';
 	$GLOBALS['cielo_license_sdk']['dir']     = __DIR__;
 }
 
@@ -142,5 +145,23 @@ if ( ! function_exists( 'cielo_license_allowed' ) ) {
 		}
 		// An older client class can be in use when another plugin loaded its own copy first.
 		return method_exists( $license, 'allowed' ) ? $license->allowed( $feature ) : $license->features_unlocked();
+	}
+}
+
+if ( ! function_exists( 'cielo_license_stopped' ) ) {
+	/**
+	 * Whether the whole plugin must stop on this site: its license or free trial
+	 * has ended and the store's terms say the plugin then stops. Only for a plugin
+	 * with no free use, which says what stopping means in "closed_off" in
+	 * cielo-license.json; always false for any other. Ask on plugins_loaded
+	 * (priority 2 or later) or after it, and keep a way to export or delete the
+	 * site's data. No request.
+	 *
+	 * @param string $product The product slug.
+	 * @return bool
+	 */
+	function cielo_license_stopped( $product ) {
+		$license = cielo_license( $product );
+		return $license && method_exists( $license, 'stopped' ) && $license->stopped();
 	}
 }

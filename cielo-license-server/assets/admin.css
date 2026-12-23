@@ -11,6 +11,10 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 .cls-howto li:last-child { margin-bottom: 0; }
 .cls-howto-title { margin: 0 0 6px -20px; font-weight: 600; }
 
+/* Licenses > Sites. */
+.cls-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 12px 0; }
+.cls-site h1 .cls-chip { vertical-align: middle; }
+
 /* Cards: one per product or plan. */
 .cls-cards { max-width: 1100px; }
 .cls-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; margin: 0 0 12px; }
@@ -33,6 +37,8 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 .cls-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 20px; }
 .cls-field label.cls-label { display: block; font-weight: 600; margin-bottom: 4px; }
 .cls-field input[type="text"], .cls-field input[type="date"], .cls-field input[type="number"], .cls-field input[type="url"], .cls-field select { width: 100%; max-width: none; }
+.cls-field textarea { width: 100%; }
+.cls-field.cls-license-type select, .cls-field-wide select[id$="-applies"], .cls-field-wide input[id$="-applies-from"] { width: auto; min-width: 200px; }
 .cls-field-wide { grid-column: 1 / -1; }
 .cls-field .description { margin-top: 4px; }
 .cls-field ul.cls-choices { margin: 6px 0 0 18px; list-style: disc; color: #50575e; font-size: 13px; }

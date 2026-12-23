@@ -414,6 +414,7 @@ class CLS_Admin {
 			'freed_admin'   => __( 'Freed by an administrator', 'cielo-license-server' ),
 			'order'         => __( 'Order paid', 'cielo-license-server' ),
 			'refunded'      => __( 'Order refunded or cancelled', 'cielo-license-server' ),
+			'refund_asked'  => __( 'The customer asked for a refund', 'cielo-license-server' ),
 			'erased'        => __( 'Personal data erased', 'cielo-license-server' ),
 			'moved'         => __( 'Freed: the license moved to another site', 'cielo-license-server' ),
 			'staging'       => __( 'Staging copy started (14 days, no site used)', 'cielo-license-server' ),
@@ -446,7 +447,7 @@ class CLS_Admin {
 		} elseif ( 'cls_updates' === $column ) {
 			echo esc_html( 'revoked' === $license['status'] ? __( 'Revoked', 'cielo-license-server' ) : ( cls_is_past( $license['expires'] ) ? __( 'Ended', 'cielo-license-server' ) : cls_expiry_text( $license['expires'] ) ) );
 		} elseif ( 'cls_domains' === $column ) {
-			echo esc_html( $license['domains'] ? implode( ', ', $license['domains'] ) : '—' );
+			echo $license['domains'] ? implode( ', ', array_map( array( 'CLS_Sites', 'link' ), $license['domains'] ) ) : '—'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in link().
 		}
 	}
 
@@ -772,8 +773,31 @@ class CLS_Admin {
 			<?php if ( ! $stats ) : ?>
 				<p><em><?php esc_html_e( 'No site has checked in during the last 30 days.', 'cielo-license-server' ); ?></em></p>
 			<?php endif; ?>
+			<?php if ( $stats ) : ?>
+			<table class="widefat striped cls-products-view" style="max-width:900px">
+				<thead><tr>
+					<th scope="col"><?php esc_html_e( 'Product', 'cielo-license-server' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Sites (30 days)', 'cielo-license-server' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Licensed', 'cielo-license-server' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Without a license', 'cielo-license-server' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Newest version in use', 'cielo-license-server' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( $stats as $slug => $row ) : ?>
+					<tr>
+						<td><a href="#cls-product-<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( isset( $products[ $slug ] ) ? $products[ $slug ]['name'] : $slug ); ?></a></td>
+						<td><a href="<?php echo esc_url( CLS_Sites::url( '', array( 'product' => $slug, 'active' => '30' ) ) ); ?>"><?php echo esc_html( number_format_i18n( $row['d30'] ) ); ?></a></td>
+						<td><?php echo esc_html( number_format_i18n( $row['d30'] - $row['free_d30'] ) ); ?></td>
+						<td><?php echo esc_html( number_format_i18n( $row['free_d30'] ) ); ?></td>
+						<td><?php echo esc_html( $row['versions'] ? key( $row['versions'] ) . ' (' . number_format_i18n( reset( $row['versions'] ) ) . ')' : '' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php endif; ?>
 			<?php foreach ( $stats as $slug => $row ) : ?>
-				<h2><?php echo esc_html( isset( $products[ $slug ] ) ? $products[ $slug ]['name'] : $slug ); ?></h2>
+				<h2 id="cls-product-<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( isset( $products[ $slug ] ) ? $products[ $slug ]['name'] : $slug ); ?></h2>
+				<p><a href="<?php echo esc_url( CLS_Sites::url( '', array( 'product' => $slug ) ) ); ?>"><?php esc_html_e( 'Its sites', 'cielo-license-server' ); ?></a></p>
 				<table class="widefat striped cls-installs" style="max-width:720px">
 					<tbody>
 						<tr><th><?php esc_html_e( 'Active in the last 7 days', 'cielo-license-server' ); ?></th><td class="cls-d7"><?php echo esc_html( number_format_i18n( $row['d7'] ) ); ?></td></tr>
@@ -795,78 +819,8 @@ class CLS_Admin {
 				</table>
 				<?php CLS_Trends::section( $slug ); ?>
 			<?php endforeach; ?>
-			<?php self::reports_section(); ?>
+			<p id="cls-sites"><a class="button" href="<?php echo esc_url( CLS_Sites::url() ); ?>"><?php esc_html_e( 'See every site', 'cielo-license-server' ); ?></a></p>
 		</div>
-		<?php
-	}
-
-	/**
-	 * Licenses > Installations, Sites: each site's last system report, newest
-	 * first, so a problem can be reproduced on the same WordPress, PHP, theme and
-	 * plugins. Sites that chose "Send only the minimum" show versions only.
-	 */
-	private static function reports_section() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A filter on a read-only report.
-		$find    = isset( $_GET['site'] ) ? cls_normalize_domain( sanitize_text_field( wp_unslash( $_GET['site'] ) ) ) : '';
-		$reports = cls_reports( 200, $find );
-		$names   = cls_products();
-		?>
-		<h2 id="cls-sites"><?php esc_html_e( 'Sites', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'system-report' ); ?></h2>
-		<p><?php echo esc_html( sprintf( /* translators: %d: days */ __( 'The last system report from each site (plugins with the SDK 1.1.2 or later send one with their update check). Sites that chose "Send only the minimum" send only the WordPress and PHP versions and their plugins\' state. Reports are deleted %d days after a site\'s last check.', 'cielo-license-server' ), CLS_UNLICENSED_KEEP_DAYS ) ); ?></p>
-		<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
-			<input type="hidden" name="post_type" value="cielo_license"><input type="hidden" name="page" value="cls-installs">
-			<label><?php esc_html_e( 'Site', 'cielo-license-server' ); ?> <input type="search" name="site" value="<?php echo esc_attr( $find ); ?>" placeholder="shop.example.com"></label>
-			<button class="button"><?php esc_html_e( 'Find', 'cielo-license-server' ); ?></button>
-		</form>
-		<?php if ( ! $reports ) : ?>
-			<p><em><?php esc_html_e( 'No system report yet.', 'cielo-license-server' ); ?></em></p>
-			<?php return; ?>
-		<?php endif; ?>
-		<table class="widefat striped cls-reports">
-			<thead><tr>
-				<th><?php esc_html_e( 'Site', 'cielo-license-server' ); ?></th>
-				<th><?php esc_html_e( 'Last report', 'cielo-license-server' ); ?></th>
-				<th><?php esc_html_e( 'WordPress', 'cielo-license-server' ); ?></th>
-				<th><?php esc_html_e( 'PHP', 'cielo-license-server' ); ?></th>
-				<th><?php esc_html_e( 'Products', 'cielo-license-server' ); ?></th>
-				<th><?php esc_html_e( 'Details', 'cielo-license-server' ); ?></th>
-			</tr></thead>
-			<tbody>
-			<?php foreach ( $reports as $r ) : ?>
-				<tr>
-					<td><?php echo esc_html( $r['domain'] ); ?><?php echo cls_is_dev_domain( $r['domain'] ) ? ' <span class="description">' . esc_html__( '(local or test)', 'cielo-license-server' ) . '</span>' : ''; ?></td>
-					<td><?php echo esc_html( sprintf( /* translators: %s: time */ __( '%s ago', 'cielo-license-server' ), human_time_diff( $r['seen'] ) ) ); ?></td>
-					<td><?php echo esc_html( $r['wp'] ); ?></td>
-					<td><?php echo esc_html( $r['php'] ); ?></td>
-					<td>
-					<?php foreach ( $r['products'] as $slug => $p ) : ?>
-						<div><?php echo esc_html( ( isset( $names[ $slug ] ) ? $names[ $slug ]['name'] : $slug ) . ' ' . ( isset( $p['version'] ) ? $p['version'] : '' ) . ( empty( $p['licensed'] ) ? '' : ' · ' . __( 'licensed', 'cielo-license-server' ) ) . ( isset( $p['active'] ) && ! $p['active'] ? ' · ' . __( 'inactive', 'cielo-license-server' ) : '' ) ); ?></div>
-					<?php endforeach; ?>
-					</td>
-					<td>
-					<?php if ( 'minimum' === $r['level'] || ! $r['env'] ) : ?>
-						<span class="description"><?php esc_html_e( 'Minimum only (the site opted out)', 'cielo-license-server' ); ?></span>
-					<?php else : ?>
-						<?php $e = $r['env']; ?>
-						<details><summary><?php esc_html_e( 'System report', 'cielo-license-server' ); ?></summary>
-							<div><?php echo esc_html( __( 'Web server:', 'cielo-license-server' ) . ' ' . $e['server'] ); ?></div>
-							<div><?php echo esc_html( __( 'Database:', 'cielo-license-server' ) . ' ' . $e['db'] ); ?></div>
-							<div><?php echo esc_html( __( 'Memory (PHP / WordPress):', 'cielo-license-server' ) . ' ' . $e['php_memory'] . ' / ' . $e['wp_memory'] ); ?></div>
-							<div><?php echo esc_html( __( 'Language:', 'cielo-license-server' ) . ' ' . $e['locale'] . ( $e['multisite'] ? ' · ' . __( 'multisite', 'cielo-license-server' ) : '' ) ); ?></div>
-							<div><?php echo esc_html( __( 'Theme:', 'cielo-license-server' ) . ' ' . trim( $e['theme']['name'] . ' ' . $e['theme']['version'] ) . ( '' !== $e['parent_theme']['name'] ? ' (' . sprintf( /* translators: %s: theme */ __( 'child of %s', 'cielo-license-server' ), trim( $e['parent_theme']['name'] . ' ' . $e['parent_theme']['version'] ) ) . ')' : '' ) ); ?></div>
-							<div><?php echo esc_html( sprintf( /* translators: %d: count */ __( 'Active plugins (%d):', 'cielo-license-server' ), count( $e['plugins'] ) ) ); ?></div>
-							<ul style="margin:0 0 0 1.5em;list-style:disc">
-							<?php foreach ( $e['plugins'] as $file => $v ) : ?>
-								<li><code><?php echo esc_html( $file ); ?></code> <?php echo esc_html( $v ); ?></li>
-							<?php endforeach; ?>
-							</ul>
-						</details>
-					<?php endif; ?>
-					</td>
-				</tr>
-			<?php endforeach; ?>
-			</tbody>
-		</table>
 		<?php
 	}
 
@@ -1078,6 +1032,26 @@ class CLS_Admin {
 						} );
 					} );
 				} );
+				// License type fills in the fields under it; changing one of them makes it Custom.
+				document.querySelectorAll( '[data-cls-type]' ).forEach( function ( type ) {
+					var presets = JSON.parse( type.getAttribute( 'data-cls-presets' ) );
+					function field( name ) {
+						return document.getElementById( type.getAttribute( 'data-cls-type' ) + name );
+					}
+					type.closest( '.cls-license-type' ).hidden = false;
+					type.addEventListener( 'change', function () {
+						Object.keys( presets[ type.value ] || {} ).forEach( function ( name ) {
+							field( name ).value = presets[ type.value ][ name ];
+						} );
+					} );
+					Object.keys( presets.optional ).forEach( function ( name ) {
+						field( name ).addEventListener( 'change', function () {
+							if ( 'trial' !== type.value || 'trial_days' !== name || ! ( field( name ).value > 0 ) ) {
+								type.value = 'custom';
+							}
+						} );
+					} );
+				} );
 				document.addEventListener( 'invalid', function ( e ) {
 					var card = e.target.closest && e.target.closest( 'details' );
 					if ( card ) {
@@ -1115,6 +1089,7 @@ class CLS_Admin {
 		$signed       = cls_signed_choices();
 		$multisite    = cls_multisite_choices();
 		$local_mode   = cls_local_mode_choices();
+		$ended        = CLS_Product_Terms::ended_choices();
 		return array(
 			'basics'     => array(
 				__( 'Basics', 'cielo-license-server' ),
@@ -1125,6 +1100,7 @@ class CLS_Admin {
 					'name'    => array( __( 'Name', 'cielo-license-server' ), 'text', __( 'What customers see in emails, on the sign-up form and on My licenses.', 'cielo-license-server' ), 'Acme Widgets' ),
 					'repo'    => array( __( 'GitHub repo', 'cielo-license-server' ), 'text', __( 'owner/name of the GitHub repo whose releases sites update to (not the full link).', 'cielo-license-server' ), 'acme/widgets' ),
 					'buy_url' => array( __( 'Buy page', 'cielo-license-server' ), 'url', __( 'Where customers buy a license. The sign-up page links here once free licenses close, the plugin\'s Buy button opens it and renewal reminders point to it.', 'cielo-license-server' ), 'https://example.com/product/acme-widgets/' ),
+					'addon_of' => array( __( 'Add-on of', 'cielo-license-server' ), 'text', __( 'For a paid add-on plugin with a license of its own: the Product ID (slug) of the plugin it adds to. That plugin\'s License box then lists this add-on with its price and Buy page. The other plugin stays as it is whatever happens to this license.', 'cielo-license-server' ), 'acme-widgets' ),
 				),
 			),
 			'free'       => array(
@@ -1189,6 +1165,15 @@ class CLS_Admin {
 						'full'     => array( $features['full'], __( 'the default. Every feature works.', 'cielo-license-server' ) ),
 						'licensed' => array( $features['licensed'], __( 'the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working.', 'cielo-license-server' ) ),
 					) ),
+					'free_features' => array( __( 'Premium features that stay free', 'cielo-license-server' ), 'text', __( 'With Need a license: the feature keys (see Premium features below) that work without one all the same, separated by commas. Empty: every premium feature needs a license.', 'cielo-license-server' ), 'export-pdf' ),
+					'trial_days'    => array( __( 'Free trial (days)', 'cielo-license-server' ), 'number', __( 'With Need a license: a new site uses everything for this many days, counted from its first check-in. Reinstalling the plugin does not start it again. 0: no trial.', 'cielo-license-server' ), '0' ),
+					'grace_days'    => array( __( 'Grace days after a license ends', 'cielo-license-server' ), 'number', __( 'With Need a license: the premium features keep working for this many days after a license ends, so a late renewal breaks nothing. 0: none.', 'cielo-license-server' ), '0' ),
+					'ended'         => array( __( 'After a license or trial ends', 'cielo-license-server' ), 'select', __( 'With Need a license. When features work fully without a license, they do after one ends too.', 'cielo-license-server' ), array(
+						'same' => array( $ended['same'], __( 'the default. The premium features turn off; the plugin keeps working.', 'cielo-license-server' ) ),
+						'full' => array( $ended['full'], __( 'everything keeps working. Updates follow Updates without a license.', 'cielo-license-server' ) ),
+						'stop' => array( $ended['stop'], __( 'the whole plugin stops. Only plugins that say what stopping means for them can (see Premium features below); the others turn their premium features off.', 'cielo-license-server' ) ),
+					) ),
+					'usage_terms'   => array( __( 'Usage terms shown in the plugin', 'cielo-license-server' ), 'textarea', __( 'A few plain sentences for the site\'s administrator, shown in the License box, such as how many sites one license covers. Up to 1000 characters. Empty: nothing is shown.', 'cielo-license-server' ), '' ),
 				),
 			),
 			'premium'    => array(
@@ -1198,6 +1183,7 @@ class CLS_Admin {
 				array(
 					'premium_features' => array( __( 'Feature keys', 'cielo-license-server' ), 'text', __( 'The features the plugin asks about with cielo_license_allowed(), separated by commas. Lower case letters, digits and -. Never change what a key means once released.', 'cielo-license-server' ), 'export-pdf, templates' ),
 					'premium_off'      => array( __( 'What "off" means', 'cielo-license-server' ), 'text', __( 'One sentence for the site\'s administrator, shown in the License box while the premium features are off.', 'cielo-license-server' ), __( 'PDF export is hidden; files already made stay available.', 'cielo-license-server' ) ),
+					'closed_off'       => array( __( 'What "stopped" means', 'cielo-license-server' ), 'text', __( 'Only for a plugin that has no free use and can stop completely (it asks cielo_license_stopped()). One sentence for the site\'s administrator. Leave empty for every other plugin.', 'cielo-license-server' ), '' ),
 					'local_mode'       => array( __( 'Local sites that never reached this store', 'cielo-license-server' ), 'select', '', array(
 						'full' => array( $local_mode['full'], __( 'the default. Everything works while developing on a local site.', 'cielo-license-server' ) ),
 						'free' => array( $local_mode['free'], __( 'the plugin behaves as without a license there.', 'cielo-license-server' ) ),
@@ -1239,6 +1225,9 @@ class CLS_Admin {
 					<li><strong><?php echo esc_html( $choice_def[0] ); ?></strong>: <?php echo esc_html( $choice_def[1] ); ?></li>
 				<?php endforeach; ?>
 				</ul>
+			<?php elseif ( 'textarea' === $type ) : ?>
+				<textarea name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $id ); ?>" rows="3" maxlength="1000"><?php echo esc_textarea( $value ); ?></textarea>
+				<p class="description"><?php echo esc_html( $desc ); ?></p>
 			<?php else : ?>
 				<input type="<?php echo esc_attr( $type ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" id="<?php echo esc_attr( $id ); ?>"<?php echo 'number' === $type ? ' min="0" step="1"' : ''; ?><?php echo '' !== (string) $extra ? ' placeholder="' . esc_attr( $extra ) . '"' : ''; ?>>
 				<p class="description"><?php echo esc_html( $desc ); ?></p>
@@ -1283,17 +1272,92 @@ class CLS_Admin {
 						<p class="cls-group-intro"><?php echo esc_html( $group[2] ); ?></p>
 					<?php endif; ?>
 					<div class="cls-fields">
+					<?php if ( 'unlicensed' === $group_key ) : ?>
+						<?php self::license_type_field( $i, $product ); ?>
+					<?php endif; ?>
 					<?php foreach ( $group[3] as $field => $def ) : ?>
-						<?php self::field( 'products[' . $i . '][' . $field . ']', 'cls-p' . $i . '-' . $field, $def, $value( $field ), 'updates_end' === $field ); ?>
+						<?php self::field( 'products[' . $i . '][' . $field . ']', 'cls-p' . $i . '-' . $field, $def, $value( $field ), in_array( $field, array( 'updates_end', 'usage_terms' ), true ) ); ?>
 					<?php endforeach; ?>
 					<?php if ( 'free' === $group_key && ! $new ) : ?>
 						<?php self::signup_field( $i, $slug ); ?>
+					<?php endif; ?>
+					<?php if ( 'unlicensed' === $group_key && ! $new ) : ?>
+						<?php self::applies_field( $i, $slug ); ?>
 					<?php endif; ?>
 					</div>
 				</fieldset>
 			<?php endforeach; ?>
 			</div>
 		</details>
+		<?php
+	}
+
+	/**
+	 * On a product card: the license types, a shortcut that fills in the fields
+	 * under it. Only the fields are saved, so it is shown when scripts run.
+	 */
+	private static function license_type_field( $i, $product ) {
+		$current = CLS_Product_Terms::preset_of( $product );
+		$presets = CLS_Product_Terms::presets();
+		?>
+		<div class="cls-field cls-field-wide cls-license-type" hidden>
+			<label class="cls-label" for="cls-p<?php echo esc_attr( $i ); ?>-type"><?php esc_html_e( 'License type', 'cielo-license-server' ); ?></label>
+			<select id="cls-p<?php echo esc_attr( $i ); ?>-type" data-cls-type="cls-p<?php echo esc_attr( $i ); ?>-" data-cls-presets="<?php echo esc_attr( (string) wp_json_encode( wp_list_pluck( $presets, 2 ) ) ); ?>">
+			<?php foreach ( $presets as $key => $preset ) : ?>
+				<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $current, $key ); ?>><?php echo esc_html( $preset[0] ); ?></option>
+			<?php endforeach; ?>
+				<option value="custom" <?php selected( $current, 'custom' ); ?>><?php esc_html_e( 'Custom', 'cielo-license-server' ); ?></option>
+			</select>
+			<p class="description"><?php esc_html_e( 'A shortcut: picking one fills in the fields below. Changing a field makes it Custom.', 'cielo-license-server' ); ?></p>
+			<ul class="cls-choices">
+			<?php foreach ( $presets as $preset ) : ?>
+				<li><strong><?php echo esc_html( $preset[0] ); ?></strong>: <?php echo esc_html( $preset[1] ); ?></li>
+			<?php endforeach; ?>
+			</ul>
+		</div>
+		<?php
+	}
+
+	/** On a product card: which sites a change to these terms reaches, and the terms in force for others. */
+	private static function applies_field( $i, $slug ) {
+		$versions = CLS_Product_Terms::versions( $slug );
+		$last     = end( $versions ); // The same choice as last time, so an edit does not end the earlier terms by surprise.
+		$now      = time();
+		?>
+		<div class="cls-field cls-field-wide">
+			<label class="cls-label" for="cls-p<?php echo esc_attr( $i ); ?>-applies"><?php esc_html_e( 'A change to this group applies to', 'cielo-license-server' ); ?></label>
+			<select name="products[<?php echo esc_attr( $i ); ?>][applies]" id="cls-p<?php echo esc_attr( $i ); ?>-applies">
+				<option value="all"><?php esc_html_e( 'Every site', 'cielo-license-server' ); ?></option>
+				<option value="new" <?php selected( $last && 'new' === $last['scope'] ); ?>><?php esc_html_e( 'New installs only', 'cielo-license-server' ); ?></option>
+			</select>
+			<label for="cls-p<?php echo esc_attr( $i ); ?>-applies-from"><?php esc_html_e( 'from', 'cielo-license-server' ); ?></label>
+			<input type="date" name="products[<?php echo esc_attr( $i ); ?>][applies_from]" id="cls-p<?php echo esc_attr( $i ); ?>-applies-from" value="" min="<?php echo esc_attr( gmdate( 'Y-m-d' ) ); ?>">
+			<p class="description"><?php esc_html_e( 'New installs only: sites already using the plugin, and licenses already made, keep the terms they have. Without a date it starts when you save; a date starts at midnight UTC. Sites follow at their next check-in, within about 12 hours.', 'cielo-license-server' ); ?></p>
+			<?php if ( $versions ) : ?>
+				<p><strong><?php esc_html_e( 'Different sites have different terms now:', 'cielo-license-server' ); ?></strong></p>
+				<ul class="cls-choices">
+				<?php foreach ( $versions as $version ) : ?>
+					<?php
+					$day = gmdate( 'Y-m-d', $version['from'] );
+					if ( ! $version['from'] ) {
+						$who = __( 'Earlier terms', 'cielo-license-server' );
+					} elseif ( 'new' === $version['scope'] ) {
+						/* translators: %s: date */
+						$who = sprintf( __( 'Sites installed from %s', 'cielo-license-server' ), $day );
+					} elseif ( $version['from'] > $now ) {
+						/* translators: %s: date */
+						$who = sprintf( __( 'Every site, starting %s', 'cielo-license-server' ), $day );
+					} else {
+						/* translators: %s: date */
+						$who = sprintf( __( 'Every site since %s', 'cielo-license-server' ), $day );
+					}
+					?>
+					<li><strong><?php echo esc_html( $who ); ?></strong>: <?php echo esc_html( CLS_Product_Terms::describe( $version ) ); ?></li>
+				<?php endforeach; ?>
+				</ul>
+				<p><label><input type="checkbox" name="products[<?php echo esc_attr( $i ); ?>][applies_same]" value="1"> <?php esc_html_e( 'Give every site the terms on this form now, and forget the earlier ones', 'cielo-license-server' ); ?></label></p>
+			<?php endif; ?>
+		</div>
 		<?php
 	}
 
@@ -1417,6 +1481,10 @@ class CLS_Admin {
 		$updates_from = cls_updates_from_choices();
 		$chips[]      = sprintf( /* translators: %s: where updates come from */ __( 'Updates: %s', 'cielo-license-server' ), $updates_from[ cls_clean_updates_from( isset( $product['updates_from'] ) ? $product['updates_from'] : '' ) ] );
 		$unlicensed   = cls_unlicensed_choices();
+		$type         = CLS_Product_Terms::preset_of( $product );
+		if ( 'custom' !== $type ) {
+			$chips[] = CLS_Product_Terms::presets()[ $type ][0];
+		}
 		$chips[]      = sprintf( /* translators: %s: what sites without a license get */ __( 'Without a license: %s', 'cielo-license-server' ), $unlicensed[ cls_clean_unlicensed( isset( $product['unlicensed'] ) ? $product['unlicensed'] : '' ) ] );
 		if ( ! empty( $product['updates_end'] ) ) {
 			/* translators: %s: date */
@@ -1588,6 +1656,7 @@ class CLS_Admin {
 		$old_plans = (array) get_option( 'cls_plans', array() );
 		$too_soon  = array();
 		$bad_price = array();
+		$same      = array(); // Products whose earlier terms are forgotten.
 		// A price that isn't a number keeps the saved one and is named in a notice.
 		$price = function ( $row, $saved, $label ) use ( &$bad_price ) {
 			$clean = cls_clean_price( isset( $row['price'] ) ? $row['price'] : '' );
@@ -1629,13 +1698,26 @@ class CLS_Admin {
 				'updates_url'    => isset( $row['updates_url'] ) && 0 === strpos( trim( (string) $row['updates_url'] ), 'https://' ) ? esc_url_raw( trim( (string) $row['updates_url'] ), array( 'https' ) ) : '',
 				'unlicensed'     => cls_clean_unlicensed( isset( $row['unlicensed'] ) ? sanitize_key( $row['unlicensed'] ) : '' ),
 				'betas'          => cls_clean_betas( isset( $row['betas'] ) ? sanitize_key( $row['betas'] ) : '' ),
+				'addon_of'       => isset( $row['addon_of'] ) && sanitize_key( $row['addon_of'] ) !== $slug ? sanitize_key( $row['addon_of'] ) : '',
 				'features'       => cls_clean_features( isset( $row['features'] ) ? sanitize_key( $row['features'] ) : '' ),
+				'free_features'  => implode( ', ', cls_clean_feature_keys( isset( $row['free_features'] ) && is_string( $row['free_features'] ) ? $row['free_features'] : '' ) ),
+				'trial_days'     => CLS_Product_Terms::clean_days( isset( $row['trial_days'] ) ? $row['trial_days'] : 0 ),
+				'grace_days'     => CLS_Product_Terms::clean_days( isset( $row['grace_days'] ) ? $row['grace_days'] : 0 ),
+				'ended'          => CLS_Product_Terms::clean_ended( isset( $row['ended'] ) ? $row['ended'] : '' ),
+				'usage_terms'    => CLS_Product_Terms::clean_text( isset( $row['usage_terms'] ) ? $row['usage_terms'] : '' ),
+				'closed_off'     => isset( $row['closed_off'] ) && is_string( $row['closed_off'] ) ? sanitize_text_field( $row['closed_off'] ) : '',
 				'signed'         => cls_clean_signed( isset( $row['signed'] ) ? sanitize_key( $row['signed'] ) : '' ),
 				'multisite'      => cls_clean_multisite( isset( $row['multisite'] ) ? sanitize_key( $row['multisite'] ) : '' ),
 				'premium_features' => implode( ', ', cls_clean_feature_keys( isset( $row['premium_features'] ) && is_string( $row['premium_features'] ) ? $row['premium_features'] : '' ) ),
 				'premium_off'    => isset( $row['premium_off'] ) && is_string( $row['premium_off'] ) ? sanitize_text_field( $row['premium_off'] ) : '',
 				'local_mode'     => cls_clean_local_mode( isset( $row['local_mode'] ) ? sanitize_key( $row['local_mode'] ) : '' ),
 			);
+			if ( ! empty( $row['applies_same'] ) ) {
+				$same[] = $slug;
+			} else {
+				$start = $date( isset( $row['applies_from'] ) ? $row['applies_from'] : '' );
+				CLS_Product_Terms::plan( $slug, isset( $row['applies'] ) && 'new' === $row['applies'] ? 'new' : 'all', '' === $start ? 0 : (int) strtotime( $start . ' 00:00:00 UTC' ) );
+			}
 			// Support can only end with at least a year's notice: a new or earlier date
 			// must be CLS_END_NOTICE_DAYS away. A later date, or clearing it, is fine.
 			$old_end = isset( $old[ $slug ]['updates_end'] ) ? (string) $old[ $slug ]['updates_end'] : '';
@@ -1651,6 +1733,9 @@ class CLS_Admin {
 			}
 		}
 		update_option( 'cls_products', $products );
+		foreach ( $same as $slug ) {
+			CLS_Product_Terms::same_for_all( $slug );
+		}
 		$plans     = array();
 		$plan_rows = isset( $_POST['plans'] ) && is_array( $_POST['plans'] ) ? wp_unslash( $_POST['plans'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is cleaned below.
 		foreach ( $plan_rows as $row ) {

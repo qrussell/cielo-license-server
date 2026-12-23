@@ -50,6 +50,7 @@ activate_plugin( 'acme-widgets/acme-widgets.php' );
 require_once WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php';
 $c = $GLOBALS['acme_license'];
 function ok( $n, $c, $i = '' ) { echo ( $c ? 'PASS ' : 'FAIL ' ) . $n . ( $c ? '' : ' ' . print_r( $i, true ) ) . "\n"; }
+function new_zip( $name, $text ) { $f = tempnam( sys_get_temp_dir(), 'zip' ); if ( class_exists( 'ZipArchive' ) ) { $z = new ZipArchive(); $z->open( $f, ZipArchive::OVERWRITE ); $z->addFromString( $name, $text ); $z->close(); } else { require_once ABSPATH . 'wp-admin/includes/class-pclzip.php'; unlink( $f ); $z = new PclZip( $f ); $z->create( array( array( PCLZIP_ATT_FILE_NAME => $name, PCLZIP_ATT_FILE_CONTENT => $text ) ) ); } $b = file_get_contents( $f ); unlink( $f ); return $b; }
 function fresh( $id ) { wp_cache_flush(); return cls_license( $id ); }
 // A release as GitHub would give it, so no network is needed.
 $zip_sha = hash( 'sha256', 'zip-bytes' );
@@ -292,6 +293,214 @@ switch ( getenv( 'STEP' ) ) {
 		remove_filter( 'notebook_license_servers', $dead );
 		update_option( 'notebook_license', $saved, false ); $saved_offers ? update_option( 'notebook_license_offers', $saved_offers, false ) : delete_option( 'notebook_license_offers' ); delete_option( 'notebook_license_reach' ); $no_cache();
 		break;
+	case 'terms':
+		// The product's terms (third signature): trial, after the end, usage terms; and a site that never reached the store.
+		$saved_products = get_option( 'cls_products' );
+		$kept_options   = array();
+		foreach ( array( '', '_offers', '_terms', '_moves', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
+		$no_cache();
+		$dead = function () { return array( 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/' ); };
+		$wait = function () { return (int) get_option( '_transient_timeout_cls_client_anon_' . md5( 'notebook_license' ) ) - time(); };
+		$first_try = function ( $ago ) { update_option( 'notebook_license_reach', array( 'heard' => 0, 'failed' => time() - $ago ) ); };
+		add_filter( 'notebook_license_servers', $dead );
+		ok( 'terms: a new install works fully before any answer', 'new' === $c->state() && $c->features_unlocked() );
+		$c->check( true ); $a = $wait();
+		$first_try( HOUR_IN_SECONDS + 60 ); $c->check( true ); $b = $wait();
+		$first_try( 7 * HOUR_IN_SECONDS ); $c->check( true ); $d = $wait();
+		ok( 'terms: a site that never reached the store asks again after 1 hour, at 6 hours, then every 12', abs( $a - HOUR_IN_SECONDS ) < 5 && abs( $b - 5 * HOUR_IN_SECONDS + 60 ) < 5 && abs( $d - 12 * HOUR_IN_SECONDS ) < 5, array( $a, $b, $d ) );
+		$strict = new Acme_License_Client( array( 'servers' => array(), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'features' => 'licensed' ) );
+		$first_try( 6 * DAY_IN_SECONDS );
+		ok( 'terms: fully for its first 7 days', $c->features_unlocked() && $strict->features_unlocked() );
+		$first_try( 8 * DAY_IN_SECONDS );
+		ok( 'terms: after them as the plugin\'s file says: full by default, or as without a license', 'unreached' === $strict->state() && $c->features_unlocked() && ! $strict->features_unlocked(), $strict->state() );
+		remove_filter( 'notebook_license_servers', $dead );
+		$set_product( array( 'features' => 'licensed', 'trial_days' => 10, 'ended' => 'same', 'free_features' => 'export-pdf', 'usage_terms' => "One license, <i>one</i> site.\nSecond line." ) );
+		$c->check( true );
+		ok( 'terms: the first answer brings the trial, and everything works', 'trial' === $c->state() && $strict->features_unlocked() && abs( $c->trial_ends() - time() - 10 * DAY_IN_SECONDS ) < 60, get_option( 'notebook_license_terms' ) );
+		wp_set_current_user( 1 ); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'terms: the box shows the days left and the usage terms', false !== strpos( $box, 'Free trial: 10 days left' ) && false !== strpos( $box, "One license, one site.<br />\nSecond line." ), $box );
+		$r = $c->request( 'update', array( 'key' => '', 'email' => '' ) );
+		ok( 'terms: changed terms fail the third signature, not the second', $c->signed( 'update', $r, 3 ) && ! $c->signed( 'update', array_merge( $r, array( 'terms' => '{"features":"full"}' ) ), 3 ) && $c->signed( 'update', array_merge( $r, array( 'terms' => '{"features":"full"}' ) ), 2 ) );
+		$kept = get_option( 'notebook_license_terms' );
+		$c->take_update( array_merge( $r, array( 'terms' => '{"features":"licensed","ended":"full"}' ) ) );
+		ok( 'terms: and are not kept', get_option( 'notebook_license_terms' ) === $kept, get_option( 'notebook_license_terms' ) );
+		sleep( 1 );
+		$over = array( 'trial_ends' => time() - 5 ) + $kept; update_option( 'notebook_license_terms', $over );
+		ok( 'terms: the trial ends on this site by itself, without an answer', 'trial_ended' === $c->state() && ! $c->features_unlocked() && @$c->allowed( 'export-pdf' ) && false !== strpos( $c->status_text( '' ), 'free trial has ended' ), array( $c->state(), $c->status_text( '' ) ) );
+		update_option( 'notebook_license_terms', array( 'ts' => time() + 60 ) + $over );
+		$c->check( true );
+		ok( 'terms: an answer signed before the terms kept does not replace them', 'trial_ended' === $c->state(), get_option( 'notebook_license_terms' ) );
+		// Grace days after a license ended.
+		$was  = get_option( 'notebook_license' );
+		$late = function ( $days, $grace ) use ( $was, $over, $c ) {
+			update_option( 'notebook_license', array( 'key' => 'CIELO-OLD', 'status' => 'expired', 'expires' => gmdate( 'Y-m-d', time() - $days * DAY_IN_SECONDS ), 'site' => $c->site(), 'includes' => array( 'updates' ) ) + (array) $was );
+			update_option( 'notebook_license_terms', array( 'trial_ends' => 0, 'grace' => $grace, 'ended' => 'stop' ) + $over );
+		};
+		$late( 5, 14 );
+		ok( 'grace: premium features keep working after a license ends, and the box says until when', 'grace' === $c->state() && $c->features_unlocked() && ! $c->stopped() && ! $c->features_unlocked( 'addons' ) && false !== strpos( $c->status_text( 'expired' ), 'through ' . gmdate( 'Y-m-d', time() + 9 * DAY_IN_SECONDS ) ), array( $c->state(), $c->status_text( 'expired' ) ) );
+		$late( 15, 14 ); $past = $c->state();
+		$late( 5, 0 );
+		ok( 'grace: not longer, and not without such days', 'ended' === $past && 'ended' === $c->state() && ! $c->features_unlocked(), array( $past, $c->state() ) );
+		update_option( 'notebook_license', $was );
+		update_option( 'notebook_license_terms', array( 'ended' => 'stop' ) + $over );
+		$closed = new Acme_License_Client( array( 'servers' => array(), 'public_keys' => array( 'x' => 'y' ), 'product' => 'notebook', 'file' => WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php', 'closed_off' => 'The shop page is closed.' ) );
+		ob_start(); $closed->stopped_notice(); $c->stopped_notice(); $note = ob_get_clean();
+		ok( 'terms: "Stop working" stops only a plugin that says what that means; others turn premium features off', $closed->stopped() && ! $c->stopped() && ! $c->features_unlocked() && 1 === substr_count( $note, 'has stopped on this site' ) && false !== strpos( $note, 'The shop page is closed.' ), $note );
+		$c->deactivate();
+		ok( 'terms: deactivating a license keeps them', is_array( get_option( 'notebook_license_terms' ) ) && 'new' !== $c->state(), $c->state() );
+		// The store closes, and moves.
+		$close = function ( $at, $state ) use ( $over ) { update_option( 'notebook_license_terms', array( 'trial_ends' => 0, 'closing' => array( 'at' => $at, 'state' => $state, 'text' => 'Thank you all.' ) ) + $over ); };
+		$box = function () use ( $c ) { ob_start(); $c->render_box(); return ob_get_clean(); };
+		$close( time() + 20 * DAY_IN_SECONDS, 'unusable' );
+		$b = $box();
+		ok( 'closing: the box says when, what happens and the store\'s message', false !== strpos( $b, 'closes for Acme Widgets on ' . wp_date( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) ) && false !== strpos( $b, 'without its premium features' ) && false !== strpos( $b, 'Thank you all.' ), $b );
+		// Plans on sale, and the account page.
+		$plans = array( array( 'id' => 'yearly', 'name' => 'Yearly', 'price' => '$20.00 for 1 year', 'sites' => 1, 'includes' => array( 'updates' ) ), array( 'id' => 'big', 'name' => '<b>Big</b>', 'price' => '$99.00 once', 'sites' => 0, 'includes' => array() ), array( 'id' => array() ) );
+		$sell  = function ( $t ) use ( $plans ) { return array( 'plans' => $plans, 'account' => 'https://shop.example.com/my-licenses/' ) + $t; };
+		$woo   = function ( $o ) { $o['offers'] = 'buy'; return $o; };
+		add_filter( 'cls_signed_terms', $sell ); add_filter( 'cls_product_offers', $woo );
+		$r = rest_do_request( ( function () use ( $domain ) { $q = new WP_REST_Request( 'POST', '/cielo-licenses/v1/update' ); $q->set_header( 'Content-Type', 'application/json' ); $q->set_body( wp_json_encode( array( 'plugin' => 'notebook', 'domain' => $domain ) ) ); return $q; } )() )->get_data();
+		remove_filter( 'cls_signed_terms', $sell ); remove_filter( 'cls_product_offers', $woo );
+		update_option( 'notebook_license_terms', array( 'ts' => 1 ) + $kept );
+		$c->take_update( $r ); $b = $box();
+		ok( 'plans: the box lists what is on sale with its price and a Buy button each', 2 === count( $c->plans() ) && false !== strpos( $b, '$20.00 for 1 year' ) && false !== strpos( $b, 'name="plan" value="big"' ) && false === strpos( $b, '<b>Big</b>' ) && false !== strpos( $b, 'No limit' ) && false === strpos( $b, 'Manage my subscription' ), $b );
+		$was = $c->get(); update_option( 'notebook_license', array( 'key' => 'K', 'email' => 'a@example.com', 'status' => 'valid', 'plan' => 'yearly', 'expires' => 'lifetime', 'site' => $domain, 'ok' => time() ) + $was );
+		$b = $box();
+		ok( 'plans: a paid license links to the account page and offers no Buy', false !== strpos( $b, 'href="https://shop.example.com/my-licenses/"' ) && false !== strpos( $b, 'Manage my subscription' ) && false === strpos( $b, 'name="plan"' ), $b );
+		update_option( 'notebook_license', $was );
+		$close( time() - 5, 'usable' );
+		$b = $box(); $o = $c->offers();
+		ok( 'closing: once closed, the box offers nothing but Check now', 'closed' === $c->state() && $c->features_unlocked( 'addons' ) && false !== strpos( $b, 'No license is needed' ) && false !== strpos( $b, 'value="check"' ) && false === strpos( $b, 'license_key' ) && ! $o['free'] && ! $o['buy'] && '' === $o['buy_url'], $b );
+		add_filter( 'notebook_license_servers', $dead ); $no_cache(); $c->check( true );
+		ok( 'closing: a closed store is asked again once a week, and no update is offered', abs( $wait() - WEEK_IN_SECONDS ) < 5 && null === $c->latest(), $wait() );
+		remove_filter( 'notebook_license_servers', $dead );
+		$close( time() - 5, 'unusable' );
+		ok( 'closing: unusable stops a plugin that can stop, and turns premium features off elsewhere, free ones too', $closed->stopped() && ! $c->stopped() && ! $c->features_unlocked() && ! @$c->allowed( 'export-pdf' ) );
+		$c->check( true );
+		ok( 'closing: a new answer from the store opens it again', 'closed' !== $c->state() && null === $c->closing(), $c->state() );
+		// Announced by the real server, and followed.
+		update_option( 'cls_closing', array( 'closings' => array( '*' => array( 'at' => time() + 40 * DAY_IN_SECONDS, 'state' => 'usable', 'text' => '' ) ), 'move' => array( 'url' => 'https://new.example.com/wp-json/cielo-licenses/v1/', 'at' => time() + 40 * DAY_IN_SECONDS, 'keys' => array() ) ) );
+		$c->check( true ); $b = $box();
+		ok( 'move: announced in the box, not used yet', false !== strpos( $b, 'moves to new.example.com' ) && 'https://new.example.com/wp-json/cielo-licenses/v1/' !== $c->server_list()[0] && 'usable' === $c->closing()['state'], $c->server_list() );
+		$m = get_option( 'notebook_license_moves' ); $m[0]['at'] = time() - 5; update_option( 'notebook_license_moves', $m );
+		ok( 'move: from that day the new address comes first, the old one after it', 'https://new.example.com/wp-json/cielo-licenses/v1/' === $c->server_list()[0] && count( $c->server_list() ) > 1, $c->server_list() );
+		update_option( 'cls_closing', array( 'closings' => array(), 'move' => null ) );
+		sleep( 1 ); $c->check( true );
+		ok( 'move: an answer that no longer names it does not undo a finished move', 1 === count( get_option( 'notebook_license_moves' ) ) && null === $c->closing(), get_option( 'notebook_license_moves' ) );
+		delete_option( 'cls_closing' );
+		// A backup server, named in the signed terms.
+		$spare = 'https://spare.example.com/wp-json/cielo-licenses/v1/';
+		update_option( 'cls_nodes', array( 'spare' => array( 'name' => 'Spare', 'role' => 'backup', 'status' => 'active', 'listed' => true, 'url' => $spare ) ) );
+		$GLOBALS['wpdb']->insert( CLS_Nodes::table(), array( 'node' => 'spare', 'request' => 'first-copy', 'action' => 'copy', 'at' => time(), 'result' => 'ok' ) );
+		update_option( 'notebook_license_moves', array() );
+		sleep( 1 ); $c->check( true );
+		ok( 'backup: the signed address comes first, the plugin\'s own stay, no plain http', array( $spare, 'http://127.0.0.1:9/wp-json/cielo-licenses/v1/', 'http://localhost:8098/wp-json/cielo-licenses/v1/' ) === $c->server_list(), $c->server_list() );
+		delete_option( 'cls_nodes' ); sleep( 1 ); $c->check( true );
+		ok( 'backup: no longer named, back to the plugin\'s own', ! in_array( 'https://spare.example.com/wp-json/cielo-licenses/v1/', $c->server_list(), true ), $c->server_list() );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
+		$no_cache();
+		break;
+	case 'rehearsal':
+		// The guide's "Rehearse selling a free plugin", played by three sites: here before, here before with a license, and new.
+		$saved_products = get_option( 'cls_products' );
+		$options = array( '', '_offers', '_terms', '_moves', '_reach' );
+		$home    = function () { return $GLOBALS['cls_site']; };
+		add_filter( 'home_url', $home, 20 );
+		$sites   = array();
+		$as      = function ( $site ) use ( &$sites, $options, $no_cache ) { // This plugin's options become that site's.
+			if ( isset( $GLOBALS['cls_site'] ) ) { foreach ( $options as $o ) { $sites[ $GLOBALS['cls_site'] ][ $o ] = get_option( 'notebook_license' . $o ); } }
+			$GLOBALS['cls_site'] = 'https://' . $site;
+			foreach ( $options as $o ) { $v = isset( $sites[ $GLOBALS['cls_site'] ][ $o ] ) ? $sites[ $GLOBALS['cls_site'] ][ $o ] : false; false === $v ? delete_option( 'notebook_license' . $o ) : update_option( 'notebook_license' . $o, $v, false ); }
+			$no_cache();
+		};
+		$box     = function () use ( $c ) { ob_start(); $c->render_box(); return ob_get_clean(); };
+		wp_set_current_user( 1 );
+		$before  = array(); foreach ( $options as $o ) { $before[ $o ] = get_option( 'notebook_license' . $o ); }
+		$set_product( array( 'features' => 'full', 'unlicensed' => 'update' ) );
+		$as( 'a.example.net' ); $c->check( true );
+		$as( 'b.example.net' );
+		$free = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'b@example.com', 'kind' => 'free', 'max_domains' => 1, 'expires' => gmdate( 'Y-m-d', time() + 90 * DAY_IN_SECONDS ) ) );
+		$c->activate( 'b@example.com', cls_license( $free )['key'] );
+		sleep( 2 );
+		CLS_Product_Terms::plan( 'notebook', 'new' ); $set_product( array( 'features' => 'licensed', 'unlicensed' => 'nothing' ) );
+		sleep( 1 );
+		$as( 'a.example.net' ); $c->check( true );
+		ok( 'rehearsal: a site from before keeps every feature and its updates', $c->features_unlocked() && ! $c->is_active() && 'update' === $c->offers()['unlicensed'], array( $c->state(), $c->offers() ) );
+		$as( 'b.example.net' ); $c->check( true );
+		ok( 'rehearsal: a free license from before still counts', $c->is_active() && $c->features_unlocked() );
+		update_post_meta( $free, '_license_expires', gmdate( 'Y-m-d', time() - 2 * DAY_IN_SECONDS ) ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: and when it has ended, that site keeps its features', ! $c->is_active() && $c->features_unlocked(), array( $c->state(), get_option( 'notebook_license_terms' ) ) );
+		$as( 'c.example.net' ); $c->check( true );
+		ok( 'rehearsal: a new site has premium features off, and is not stopped', ! $c->features_unlocked() && ! $c->stopped() && 'nothing' === $c->offers()['unlicensed'], array( $c->state(), $c->offers() ) );
+		$paid = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'c@example.com', 'kind' => 'paid', 'max_domains' => 1 ) );
+		$c->activate( 'c@example.com', cls_license( $paid )['key'] );
+		ok( 'rehearsal: with a paid license they are on', $c->is_active() && $c->features_unlocked() );
+		update_post_meta( $paid, '_license_status', 'revoked' ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: refunded, they are off again', ! $c->features_unlocked(), $c->state() );
+		$set_product( array( 'features' => 'full', 'unlicensed' => 'update' ) ); sleep( 1 ); $c->check( true );
+		ok( 'rehearsal: undone for every site, the new one has everything', $c->features_unlocked(), get_option( 'notebook_license_terms' ) );
+		$as( 'a.example.net' );
+		remove_filter( 'home_url', $home, 20 );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $before as $o => $value ) { false === $value ? delete_option( 'notebook_license' . $o ) : update_option( 'notebook_license' . $o, $value, false ); }
+		$no_cache();
+		break;
+	case 'library':
+		// The store's library: the signed list, installing, updates, and after the license.
+		$saved_products = get_option( 'cls_products' );
+		$kept_options   = array();
+		foreach ( array( '', '_offers', '_terms', '_moves', '_reach' ) as $o ) { $kept_options[ 'notebook_license' . $o ] = get_option( 'notebook_license' . $o ); delete_option( 'notebook_license' . $o ); }
+		$no_cache(); wp_set_current_user( 1 );
+		$file = tempnam( sys_get_temp_dir(), 'lib' );
+		$put  = function ( $slug, $version, $kind, $text, $needs = '' ) use ( $file ) { file_put_contents( $file, $text ); return CLS_Library::add( array( 'plugin' => 'notebook', 'kind' => $kind, 'slug' => $slug, 'version' => $version, 'title' => ucfirst( $slug ), 'needs' => $needs ), $file ); };
+		$ids  = array( $put( 'pack', '1.0', 'template', '{"pages":["one"]}' ), $put( 'later', '1.0', 'content', '{"a":1}', '9.0' ) );
+		$zip  = new_zip( 'acme-extra/acme-extra.php', "<?php\n/**\n * Plugin Name: Acme Extra\n * Version: 1.0\n */\n" );
+		$ids[] = $put( 'extra', '1.0', 'addon', $zip );
+		$id  = cls_create_license( array( 'plugin' => 'notebook', 'email' => 'lib@example.com' ) );
+		update_post_meta( $id, '_license_includes', array( 'updates', 'templates', 'addons' ) );
+		$c->check( true ); $c->checkin();
+		ok( 'library: nothing without a license', array() === $c->catalog(), $c->catalog() );
+		$r = $c->activate( 'lib@example.com', cls_license( $id )['key'] ); $c->checkin();
+		$list = $c->catalog();
+		ok( 'library: the regular check brings the list of what the plan includes', ! is_wp_error( $r ) && array( 'extra', 'later', 'pack' ) === array_keys( $list ) && 'template' === $list['pack']['kind'] && ! $list['later']['fits'] && $list['pack']['fits'], $list );
+		$calls = 0; $count = function ( $pre, $args, $url ) use ( &$calls ) { $calls += false !== strpos( $url, '/catalog' ) ? 1 : 0; return $pre; };
+		add_filter( 'pre_http_request', $count, 10, 3 ); $c->checkin();
+		ok( 'library: and asks again only when something changed', 0 === $calls, $calls );
+		$r = $c->install_item( 'pack' );
+		ok( 'library: a template is kept as data', ! is_wp_error( $r ) && array( 'pages' => array( 'one' ) ) === $c->item_data( 'pack' ) && '1.0' === $c->catalog()['pack']['installed'], $r );
+		$r = $c->install_item( 'later' );
+		ok( 'library: an item for a newer plugin version is refused', is_wp_error( $r ) && false !== strpos( $r->get_error_message(), '9.0' ), $r );
+		$r = $c->install_item( 'extra' );
+		ok( 'library: an add-on is installed as a plugin, not turned on', ! is_wp_error( $r ) && 'acme-extra/acme-extra.php' === $r['plugin'] && file_exists( WP_PLUGIN_DIR . '/acme-extra/acme-extra.php' ) && ! is_plugin_active( 'acme-extra/acme-extra.php' ), $r );
+		ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'library: the box lists them', false !== strpos( $box, 'Included with your license' ) && false !== strpos( $box, 'turn it on under Plugins' ) && false !== strpos( $box, 'Needs Acme Widgets 9.0' ), $box );
+		$ids[] = $put( 'pack', '1.1', 'template', '{"pages":["one","two"]}' );
+		$no_cache(); $c->check( true ); $c->checkin();
+		ok( 'library: a new version is offered', $c->catalog()['pack']['update'] && 2 === $calls, array( $calls, $c->catalog() ) );
+		$swap = function ( $pre, $args, $url ) { if ( false === strpos( $url, '/item' ) || empty( $args['filename'] ) ) { return $pre; } file_put_contents( $args['filename'], '{"pages":["evil"]}' ); return array( 'response' => array( 'code' => 200 ), 'headers' => array(), 'body' => '', 'cookies' => array(), 'filename' => $args['filename'] ); };
+		add_filter( 'pre_http_request', $swap, 10, 3 ); $r = $c->install_item( 'pack' ); remove_filter( 'pre_http_request', $swap, 10 );
+		ok( 'library: a file that is not the one announced is refused', is_wp_error( $r ) && 'license_item_mismatch' === $r->get_error_code() && array( 'one' ) === $c->item_data( 'pack' )['pages'], $r );
+		$lie = function ( $answer, $args, $url ) { if ( false === strpos( $url, '/catalog' ) ) { return $answer; } $b = json_decode( $answer['body'], true ); $b['items'] = str_replace( '1.1', '6.6', (string) ( isset( $b['items'] ) ? $b['items'] : '' ) ); $answer['body'] = wp_json_encode( $b ); return $answer; };
+		add_filter( 'http_response', $lie, 10, 3 ); $l = $c->catalog( true ); remove_filter( 'http_response', $lie, 10 );
+		ok( 'library: a changed list is not used', '1.1' === $l['pack']['version'], $l );
+		$r = $c->install_item( 'pack' );
+		ok( 'library: the new version replaces the old one', ! is_wp_error( $r ) && array( 'one', 'two' ) === $c->item_data( 'pack' )['pages'] && ! $c->catalog()['pack']['update'], $r );
+		update_post_meta( $id, '_license_expires', gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+		$no_cache(); $c->check( true ); $c->checkin(); $r = $c->install_item( 'pack' );
+		ok( 'library: after the license ends nothing new comes, and what is here stays', array() === $c->catalog() && is_wp_error( $r ) && array( 'one', 'two' ) === $c->item_data( 'pack' )['pages'], array( $c->catalog(), $r ) );
+		ok( 'library: a template can be removed here', $c->remove_item( 'pack' ) && null === $c->item_data( 'pack' ) && ! $c->remove_item( 'extra' ), $c->installed_items() );
+		remove_filter( 'pre_http_request', $count, 10 );
+		foreach ( $ids as $i ) { CLS_Library::delete( $i ); }
+		$s = get_option( 'cls_products' ); $s['extra-pro'] = array( 'name' => 'Extra Pro', 'repo' => '', 'addon_of' => 'notebook', 'buy_url' => 'https://shop.example.com/extra-pro/' ); update_option( 'cls_products', $s );
+		$no_cache(); $c->check( true ); $c->checkin(); ob_start(); $c->render_box(); $box = ob_get_clean();
+		ok( 'library: add-on products of their own are listed with their Buy page', 1 === count( $c->addons() ) && false !== strpos( $box, 'href="https://shop.example.com/extra-pro/"' ) && false === get_option( 'notebook_license_items' ), $c->addons() );
+		delete_plugins( array( 'acme-extra/acme-extra.php' ) ); wp_delete_post( $id, true ); wp_delete_file( $file );
+		update_option( 'cls_products', $saved_products );
+		foreach ( $kept_options as $o => $value ) { false === $value ? delete_option( $o ) : update_option( $o, $value, false ); }
+		foreach ( array( '_items', '_library' ) as $o ) { delete_option( 'notebook_license' . $o ); }
+		$no_cache();
+		break;
 	case 'report':
 		delete_option( 'cielo_license_report' ); $no_cache();
 		$r = $c->report();
@@ -440,6 +649,36 @@ switch ( getenv( 'STEP' ) ) {
 		delete_option( 'clt_release_keys' ); delete_option( 'clt_release_secret' );
 		$no_cache();
 		break;
+	case 'turned-off':
+		$told = array();
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$told ) {
+			if ( '/event' !== substr( $url, -6 ) ) { return $pre; }
+			$told[] = $args; return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() );
+		}, 10, 3 );
+		$state = function () use ( $domain ) { global $wpdb; return $wpdb->get_var( $wpdb->prepare( 'SELECT state FROM ' . CLS_Product_Terms::table() . " WHERE plugin = 'notebook' AND domain = %s", $domain ) ); };
+		$c->check( true );
+		deactivate_plugins( 'acme-widgets/acme-widgets.php', true );
+		ok( 'client: a silent deactivation, as during an update, tells nothing', ! $told, $told );
+		activate_plugin( 'acme-widgets/acme-widgets.php' );
+		deactivate_plugins( 'acme-widgets/acme-widgets.php' );
+		$body = $told ? json_decode( $told[0]['body'], true ) : array();
+		ok( 'client: turning the plugin off tells the store once, without waiting', 1 === count( $told ) && false === $told[0]['blocking'] && 'deactivated' === $body['event'] && $domain === $body['domain'], $told );
+		ok( 'client: and sends no key or email', array( 'domain', 'event', 'plugin', 'version' ) === ( ksort( $body ) ? array_keys( $body ) : 0 ), $body );
+		wp_remote_post( 'http://localhost:8098/wp-json/cielo-licenses/v1/event/', array( 'headers' => array( 'Content-Type' => 'application/json' ), 'body' => $told[0]['body'] ) );
+		ok( 'client: the store notes it', 'deactivated' === $state(), $state() );
+		activate_plugin( 'acme-widgets/acme-widgets.php' );
+		$c->check();
+		ok( 'client: turned on again, the next check asks the store at once', '' === (string) $state(), $state() );
+		CLS_Sites::block( $domain );
+		$r = $c->activate( 'pat@example.com', $key );
+		ok( 'client: a blocked site is told to contact the store', is_wp_error( $r ) && 'site_blocked' === $c->get()['status'] && false !== strpos( $r->get_error_message(), 'contact the store' ), $r );
+		CLS_Sites::unblock( $domain );
+		$c->deactivate();
+		$told = array();
+		delete_option( 'notebook_license_terms' ); delete_option( 'notebook_license_reach' );
+		$c->tell( 'removed' );
+		ok( 'client: a site the store never answered tells nothing', ! $told, $told );
+		break;
 	case 'revoked':
 		update_post_meta( $id, '_license_status', 'revoked' );
 		$c->activate( 'pat@example.com', $key );
@@ -470,11 +709,15 @@ OUT=$( {
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode
+  run DOM=terms.example.net STEP=terms
+  run DOM=rehearsal.example.net STEP=rehearsal
+  run DOM=library.example.net STEP=library
   run DOM=report.example.net STEP=report
   run DOM=shop.example.net STEP=grace
   run DOM=copy.example.org STEP=copy
   run DOM=shop.example.net STEP=revoked
   run DOM=claim.example.net STEP=get-license
+  run DOM=off.example.net STEP=turned-off
 } 2>&1 )
 echo "$OUT"
 echo "$(grep -c '^PASS' <<< "$OUT") passed, $(grep -c '^FAIL' <<< "$OUT") failed"

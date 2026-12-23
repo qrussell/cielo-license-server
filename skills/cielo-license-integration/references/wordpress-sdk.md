@@ -1,6 +1,6 @@
 # WordPress plugins: the Cielo License SDK
 
-Applies to WordPress plugins using SDK 1.2.4 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+Applies to WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
 
 ## What the plugin ships
 
@@ -34,6 +34,7 @@ The plugin reads only:
 | `client.get_url`, `client.free_button`, `client.buy_button`, `client.buy_plan` | Used only until the plugin hears from the store; then the store's signed offers decide. |
 | `client.premium_features` | Keys of the features the plugin gates, such as `["export-pdf", "templates"]` (lower case, digits, `-`). Set on the store's product card. |
 | `client.premium_off` | One sentence, shown in the License box while they are off. |
+| `client.closed_off` | Only for a plugin with no free use: one sentence, what "the plugin has stopped" means. Such a plugin must ask `cielo_license_stopped()`. |
 | `client.local_mode` | `full` (default) or `free`: local sites that never reached the store. |
 | `client.license_page` | `false` when the plugin shows the License box on its own settings page. |
 
@@ -72,6 +73,7 @@ The version is in `cielo-license/cielo-license.php`. A store setting that needs 
 | 1.2.2 | Sends the network's main site, for the store's *Multisite networks* setting |
 | 1.2.3 | **Check for updates** link on the Plugins page |
 | 1.2.4 | `cielo_license_allowed()`, `client.premium_features` and `client.premium_off`; checks run in the background and no page waits for the store |
+| 1.2.5 | Signed product terms (trials, after a license ends, grace days, closing, moving, several server addresses), plans with prices, paid add-ons, the library, **Manage my subscription**; an `event` call when the plugin is turned off or deleted |
 
 ## Registering
 
@@ -117,6 +119,11 @@ Get it with `cielo_license( 'acme-widgets' )` from `plugins_loaded` priority 2 o
 | `includes( $type )` | Valid here and the plan includes `updates`, `templates`, `addons` or `support`. |
 | `features_unlocked( $type = '' )` | True unless the store's product says *Features without a license: Need a license*; then needs a valid license (and, with `$type`, a plan that includes it). Never-heard-from-the-store copies always get `true`. |
 | `render_box()` | The License box, for your own settings page (with `license_page => false`). Admins only. |
+| `cielo_license_stopped( 'acme-widgets' )` | True when a plugin that declares `client.closed_off` must stop: its license or trial ended and the store's terms say so, or the store closed that way. Always false otherwise. |
+| `terms()`, `trial_ends()`, `closing()` | The product's signed terms, when this site's trial ends, and an announced closing. The License box shows all of it already. |
+| `grace_ends()` | Until when an ended license's premium features stay on (Unix time), or 0. `state()` is `grace` until then; `cielo_license_allowed()` already follows it. |
+| `catalog()`, `install_item( $id )`, `item_data( $id )`, `installed_items()`, `remove_item( $id )` | The store's library: what this site may have, installing on a click, an installed template's JSON as an array. The License box already lists and installs items. |
+| `addons()` | Add-on products the store sells for this plugin (name, price, url). The License box lists them. |
 | `offers()` | What the box offers now (`free`, `buy`, `buy_url`, `unlicensed`, `features`). Rarely needed in product code. |
 
 ### Gating premium features
@@ -150,8 +157,16 @@ Rules:
 - Gate both where a feature is shown (menu, button, block) and where it runs (REST, AJAX, cron, CLI).
 - Core features are never gated. Data made with a premium feature stays readable, exportable and deletable when it is off; only creating more may stop.
 - Prefer a free, license-optional core plugin plus a paid add-on plugin: when the add-on's license ends, only the add-on changes.
-- Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`.
-- Newer SDKs may add a per-feature call (for example `cielo_license_allowed( $slug, $feature )`); if the SDK's README documents it, prefer it.
+- Templates or add-ons a plan unlocks: `includes( 'templates' )` / `includes( 'addons' )`. Material that should not ship in the plugin goes in the store's library: read it with `item_data( 'meeting-pack' )` and escape it like any input. `catalog()` makes no request; call `install_item()` only on a click, after a capability and nonce check.
+- Trials, features that stay free, what happens after a license ends, a closing and a move to another server all come from the store: the same call covers them, and the plugin adds nothing.
+
+Only for a plugin with no free use at all:
+
+```php
+if ( cielo_license_stopped( 'acme-widgets' ) ) {
+	return; // Its work stops; the settings page, data export and delete stay.
+}
+```
 
 ## The License box
 
@@ -185,7 +200,7 @@ It frees this site's license on the store (using the settings saved the last tim
 
 Paste the text from Licenses > Integrate and keep it current. It must say:
 
-- the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, on delete, and about twice a day with WordPress's update check;
+- the store's license server is contacted on Get license, Buy a license, Activate, Check now, Deactivate, when the plugin is turned off or deleted, and about twice a day with WordPress's update check;
 - what it receives: license key and email once saved, the site's domain, on a network-activated multisite the network's main domain, the plugin slug and installed version; with the update check a system report (whether the plugin is active and licensed, WordPress and PHP versions, and unless the admin ticks *Send only the minimum* in the License box, web server, database, memory limits, language, theme, parent theme and other active plugins with versions); nothing about users or content;
 - update downloads come from GitHub (`api.github.com`, `github.com`) or the named host, which receives an ordinary download request; answers are signed and zips checksum-checked;
 - links to the store's terms and privacy policy.
@@ -216,7 +231,7 @@ Build script sketch: copy the plugin, `rm -rf cielo-license cielo-license.json`,
 
 ## Upgrading the SDK
 
-Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json` (and its `release_keys`). Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired.
+Replace the `cielo-license/` folder with a fresh download from Licenses > Integrate; keep `cielo-license.json` (and its `release_keys`). Do it within one release of a new SDK. If the store's address or key changes, download the JSON again and release before the old key is retired. Sites on SDK 1.2.5 follow an announced move to another server by themselves; the new JSON is for new installs.
 
 ## Migrating a plugin that ships its own renamed client
 

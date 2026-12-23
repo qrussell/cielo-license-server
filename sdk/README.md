@@ -73,14 +73,15 @@ The filter `<product>_license_servers` (with `-` as `_`, such as `acme_widgets_l
 ## How it works
 
 - Every plugin that ships this folder registers its copy when it loads. On `plugins_loaded` (priority 1) the **newest** copy's code is loaded, once, and starts a client for every registered plugin. So two plugins can ship different SDK versions without clashing, and nothing needs renaming.
-- `cielo-license.json` is read for `slug`, `name` and the `client` object only. Its other fields are the store's (Licenses > Settings > Set up a product from GitHub reads the same file), and the plugin ignores them: **the store decides** sites, terms, betas and where updates come from, and sends it in signed answers.
+- `cielo-license.json` is read for `slug`, `name`, the `client` object, and `features` for a public site that has not reached the store in its first 7 days. Its other fields are the store's (Licenses > Settings > Set up a product from GitHub reads the same file), and the plugin ignores them: **the store decides** sites, terms, betas and where updates come from, and sends it in signed answers.
 - The client accepts only answers signed by the public key written into `cielo-license.json`, for this site, made within a day. It keeps the last good answer if the store can't be reached and shows a notice after 30 days. A copy of the site on another domain is unlicensed until activated there.
 - No page waits for the store: checks run in WP-Cron (or after the page has been sent, where WP-Cron does not run) with a 5-second timeout, and pages use the last answer known. Only clicks such as Activate, Check now or an update wait.
 - When two or more plugins on a site use the SDK, their update checks go to the store in one call.
 - **View details** shows the release notes from the store, and WordPress holds back an update whose *Requires PHP* or *Requires at least* the site doesn't meet.
+- The plans on sale, with the store's prices and a **Buy** button each, and **Manage my subscription** for a paid license, when the store has set them up.
 - A copy of the site offers **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
 - **Local mode:** on a local site (such as `localhost` or `*.test` on a private or loopback address) that has never reached the store, the plugin works as `local_mode` in `cielo-license.json` says: `full` (the default) or `free` (licensed features off, as without a license), with no warnings in the License box. The first signed answer from the store ends local mode for good.
-- It sends the license key and email (once saved), this site's domain, the plugin slug and version. With the update check it adds a **system report**: always whether the plugin is active and licensed and the WordPress and PHP versions; unless the site's administrator ticks **Send only the minimum** in the License box (one choice for every plugin on the site), also the web server, database, memory limits, language, multisite, theme and parent theme, the SDK version each plugin ships, and the other active plugins with their versions. No names, emails, users or content. The store shows the last report per site under Licenses > Installations > Sites.
+- It sends the license key and email (once saved), this site's domain, the plugin slug and version. With the update check it adds a **system report**: always whether the plugin is active and licensed and the WordPress and PHP versions; unless the site's administrator ticks **Send only the minimum** in the License box (one choice for every plugin on the site), also the web server, database, memory limits, language, multisite, theme and parent theme, the SDK version each plugin ships, and the other active plugins with their versions. No names, emails, users or content. The store shows the last report per site under Licenses > Sites. When the plugin is turned off or deleted it says so (domain, slug, version; no key), so the store stops counting it.
 
 ## Premium features
 
@@ -97,6 +98,8 @@ if ( cielo_license_allowed( 'acme-widgets', 'export-pdf' ) ) { … }
 ```
 
 It answers yes until the store says the product's features need a license, then only with a valid license on this site (the keys `templates` and `addons` also need a plan that includes them). It reads the last signed answer and makes no request, so don't keep the result.
+
+The store can also give new sites a free trial, leave single features free, and say what happens once a license or trial ends; `cielo_license_allowed()` follows all of it. A plugin with no free use can say what stopping means for it in `"closed_off"`, and asks `cielo_license_stopped( 'acme-widgets' )` once `plugins_loaded` has run; for any other plugin that is always false. `cielo_license( 'acme-widgets' )->state()` gives `licensed`, `trial`, `trial_ended`, `ended`, `unlicensed`, `new`, `unreached` or `local`.
 
 Before each release, run the [conformance test kit](https://github.com/qrussell/cielo-license-server/tree/main/test-kit) against the plugin.
 

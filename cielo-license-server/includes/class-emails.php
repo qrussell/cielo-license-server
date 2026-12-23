@@ -35,6 +35,10 @@ class CLS_Emails {
 				'label'        => __( 'License key', 'cielo-license-server' ),
 				'placeholders' => array( 'key', 'email', 'product', 'store', 'expires', 'account_url', 'terms' ),
 			),
+			'node_keys'   => array(
+				'label'        => __( 'License keys that came after the order (a shop selling for another license server)', 'cielo-license-server' ),
+				'placeholders' => array( 'order', 'keys', 'email', 'store', 'terms' ),
+			),
 			'reminder'    => array(
 				'label'        => __( 'Renewal reminder', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'expires', 'days', 'renew_url', 'key_end', 'account_url' ),
@@ -42,6 +46,14 @@ class CLS_Emails {
 			'verify'      => array(
 				'label'        => __( 'Confirm a free license (Get license button)', 'cielo-license-server' ),
 				'placeholders' => array( 'product', 'store', 'site', 'link', 'terms' ),
+			),
+			'signin'      => array(
+				'label'        => __( 'Sign-in link for My licenses', 'cielo-license-server' ),
+				'placeholders' => array( 'store', 'link' ),
+			),
+			'refund'      => array(
+				'label'        => __( 'Refund asked for (to the store)', 'cielo-license-server' ),
+				'placeholders' => array( 'product', 'store', 'email', 'orders' ),
 			),
 			'end_notice'  => array(
 				'label'        => __( 'End of updates notice', 'cielo-license-server' ),

@@ -27,14 +27,15 @@ Product code calls only these. Nothing else talks to the server or reads the sto
 3. **Packages.** Install only from the signed `package`: a link (match `package_sha256` when given), `github:owner/name[#betas]` (first asset of newest non-draft release, pre-releases only with `#betas`, match GitHub's `digest`), or `url:…/latest.json[#betas]` (match `sha256`). When the answer has `package_sha256` and the release found is its `new_version`, the zip must match that hash. Refuse a zip with no checksum at all. Pointers can also end in `#signed`: then check the release signature too (api.md). Ask `update` again right before every download. Never choose a source the store didn't name.
 4. **Offline grace.** Unreachable: keep the last good signed answer (licensed stays licensed; signed end dates still apply on their day). After 30 days unreachable, show a notice with a **Check now** action. Never switch features off because of an outage. No new update is offered while unreachable.
 5. **Copies.** A copy on another domain/machine identity is unlicensed (it asks only keyless) until activated there. Offer "move the license here" (`mode: move`) and "this is a staging copy" (`mode: staging`).
-6. **Offers and features.** A copy that never had a signed answer works fully. After one, follow the last `signature2`-verified `features` (`licensed` = premium features need a valid license) and show Get license / Buy / buy link and no-license wording from `offers`, `unlicensed`, `buy_url`.
+6. **Offers and features.** A copy that never had a signed answer works fully. After one, follow the last `signature2`-verified `features` (`licensed` = premium features need a valid license) and show Get license / Buy / buy link and no-license wording from `offers`, `unlicensed`, `buy_url`. When `signature3` verifies, follow its `terms` instead (free trial, what happens after the end, free features, usage terms): api.md, "Terms".
 7. **Plans.** Offer updates only when `includes` has `updates`; unlock templates/add-ons only from a signed answer that includes them.
 8. **Without a key** send only a keyless `update` (domain, product, version), at most every 12 hours, and follow its answer. Nothing is stored server-side beyond domain, product, version, address and time.
-9. **Uninstall** frees the license (`deactivate`), then deletes the stored state.
+9. **Uninstall** tells the store (`event` with `removed`) and frees the license (`deactivate`), then deletes the stored state.
 10. **Notices.** Show `notice` (end of support) to the admin. No nagging: one line in the license screen, at most one dismissible notice per state change.
 11. **Disclosure.** Document the license server, what is sent and when, the update host, and link the store's terms and privacy policy.
 12. **Get license** (`claim`, `claim/status`) answers are unsigned: only activate the handed-over key through signed `activate`. Open checkout links only on a click.
 13. **Never on the hot path.** No user-facing request, page load or app start waits for the server. Run checks in the background (scheduler, worker, after start-up).
+14. **Closing and moving.** Follow a signed `closing` and `successor` (api.md, "Terms"): a closed product keeps its announced final state without the store, and a moved store is asked at its new address first. Ask the addresses in the signed `servers` first, then the built-in ones.
 
 ## What "domain" means outside WordPress
 
@@ -51,7 +52,7 @@ Machine-style ids are real domains to the store and use a site slot, so a plan's
 
 ## Storage
 
-Persist: `email`, `key`, `site` (domain it was activated for), last signed answer fields (`status`, `expires`, `plan`, `includes`, `new_version`, `notice`, `updates_end`), `checked` (last attempt), `ok` (last verified answer), and the verified offers (`offers`, `unlicensed`, `buy_url`, `features`). Store the key like a credential (OS keychain / encrypted config where available). On start-up, if stored `site` ≠ current domain, treat as unlicensed copy.
+Persist: `email`, `key`, `site` (domain it was activated for), last signed answer fields (`status`, `expires`, `plan`, `includes`, `new_version`, `notice`, `updates_end`), `checked` (last attempt), `ok` (last verified answer), and the verified offers (`offers`, `unlicensed`, `buy_url`, `features`), the verified `terms` with their `ts`, and the store's moves. Store the key like a credential (OS keychain / encrypted config where available). On start-up, if stored `site` ≠ current domain, treat as unlicensed copy.
 
 ## Updating outside WordPress
 

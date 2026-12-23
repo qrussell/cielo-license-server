@@ -655,10 +655,12 @@ check('reports: an older client without a report is still answered and keeps no 
 code, r = api('update-many', domain='many-report.com', items=[{'plugin': 'notebook', 'version': '2.0.0', 'licensed': True}], report=dict(FULL, licensed=False))
 rep = report_of('many-report.com')
 check('reports: update-many keeps one report for the site, with each item\'s licensed state', code == 200 and rep and rep['env']['server'] == 'nginx/1.25' and rep['products']['notebook']['licensed'] is True and rep['products']['notebook']['version'] == '2.0.0', rep)
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-sites').text
+check('reports: Licenses > Sites lists sites with their setup', 'many-report.com' in p and 'Child Theme' in p and 'report-site.com' in p, '')
+p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-sites&site=report-site.com').text
+check('reports: a site\'s page says when it sent only the minimum', 'report-site.com' in p and 'Minimum only' in p and 'many-report.com' not in p, '')
 p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs').text
-check('reports: Installations lists sites with their report, and says when a site sent only the minimum', 'id="cls-sites"' in p and 'many-report.com' in p and 'Child Theme' in p and 'Minimum only' in p, '')
-p = admin.get(SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-installs&site=report-site.com').text
-check('reports: Find shows one site', 'report-site.com' in p.split('id="cls-sites"')[1] and 'many-report.com' not in p.split('id="cls-sites"')[1], '')
+check('reports: Installations links to the sites', 'page=cls-sites&#038;product=notebook' in p, '')
 
 log = ROOT + '/site/wp-content/debug.log'
 errs = [l for l in (open(log).read().splitlines() if os.path.exists(log) else []) if 'cielo-license-server' in l and re.search(r'PHP (Fatal|Parse|Warning|Notice|Deprecated)', l)]

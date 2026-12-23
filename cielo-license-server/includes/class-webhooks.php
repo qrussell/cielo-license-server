@@ -154,6 +154,9 @@ KEY created (created)
 
 	/** Notes an event for the addresses that listen to it. */
 	public static function raise( $event, $license_id, $extra = array() ) {
+		if ( CLS_Backup::on() ) {
+			return; // The master tells them.
+		}
 		foreach ( self::hooks() as $hook_id => $hook ) {
 			if ( ! empty( $hook['active'] ) && in_array( $event, (array) $hook['events'], true ) ) {
 				$key = $hook_id . '|' . $event . '|' . $license_id;

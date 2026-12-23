@@ -19,7 +19,7 @@ if ( ! get_option( 'cls_remove_data', false ) ) {
 
 global $wpdb;
 
-foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate' ) as $cls_hook ) {
+foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate', 'cls_node_hourly', 'cls_node_work', 'cls_backup_copy' ) as $cls_hook ) {
 	wp_clear_scheduled_hook( $cls_hook );
 }
 
@@ -31,12 +31,21 @@ do {
 	}
 } while ( $cls_ids );
 
+// The library's files.
+$cls_library = defined( 'CLS_LIBRARY_DIR' ) && CLS_LIBRARY_DIR ? untrailingslashit( CLS_LIBRARY_DIR ) : wp_upload_dir( null, false )['basedir'] . '/cls-library';
+foreach ( is_dir( $cls_library ) ? array_merge( glob( $cls_library . '/*.bin' ), array( $cls_library . '/.htaccess', $cls_library . '/web.config', $cls_library . '/index.php', $cls_library . '/probe.txt' ) ) : array() as $cls_file ) {
+	wp_delete_file( $cls_file );
+}
+if ( is_dir( $cls_library ) ) {
+	@rmdir( $cls_library ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Stays when something else is in it.
+}
+
 // The plugin's own tables.
-foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_licenses', 'cls_activations', 'cls_old_keys' ) as $cls_table ) {
+foreach ( array( 'cls_sites', 'cls_reports', 'cls_audit', 'cls_webhooks', 'cls_trends', 'cls_site_days', 'cls_installs', 'cls_licenses', 'cls_activations', 'cls_old_keys', 'cls_items', 'cls_item_downloads', 'cls_node_log', 'cls_node_queue' ) as $cls_table ) {
 	$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( $wpdb->prefix . $cls_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Uninstall; a fixed table name.
 }
 
 // Settings, keys, logs and transients (cls_*), and the consent kept on accounts.
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'cls_' ) . '%', $wpdb->esc_like( '_transient_cls_' ) . '%', $wpdb->esc_like( '_transient_timeout_cls_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
-$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", 'cls_news_consent' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN ( %s, %s, %s, %s )", 'cls_news_consent', 'cls_credit', 'cls_credit_log', 'cls_credit_order' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Uninstall.
 wp_cache_flush();
