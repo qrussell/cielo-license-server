@@ -62,7 +62,9 @@ lint-php84:
   <<: *lint
   image: php:8.4-cli
 
-test:
+# The tests run in three jobs beside each other, each on a site of its own. Within a
+# job they share the site, so the order matters: client_test.sh needs api_test.py.
+.test: &test
   stage: test
   image: php:8.3-cli
   timeout: 2h
@@ -72,9 +74,18 @@ test:
     - apt-get update -qq && apt-get install -y -qq git unzip curl python3 python3-requests python3-cryptography > /dev/null
     - curl -sSfL -o /tmp/woocommerce.zip "https://github.com/woocommerce/woocommerce/releases/download/${WC_VERSION}/woocommerce.zip"
     - curl -sSfL -o /tmp/wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
-  script:
     - tests/php-cache.sh
-    - WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
+    - test -n "${NO_SITE:-}" || WC_ZIP=/tmp/woocommerce.zip tests/setup-site.sh
+  after_script:
+    - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
+  artifacts:
+    when: always
+    paths: [test-logs/]
+    expire_in: 2 weeks
+
+test-api:
+  <<: *test
+  script:
     - python3 tests/api_test.py
     - python3 tests/woo_test.py
     - python3 tests/price_test.py
@@ -86,6 +97,10 @@ test:
     - python3 tests/allow_test.py
     - python3 tests/staging_test.py
     - python3 tests/multisite_test.py
+
+test-store:
+  <<: *test
+  script:
     - python3 tests/trends_test.py
     - python3 tests/security_test.py
     - python3 tests/restore_test.py
@@ -97,6 +112,10 @@ test:
     - python3 tests/switch_test.py
     - python3 tests/library_test.py
     - python3 tests/nodes_test.py
+
+test-admin:
+  <<: *test
+  script:
     - python3 tests/audit_test.py
     - python3 tests/find_test.py
     - python3 tests/bulk_test.py
@@ -111,12 +130,26 @@ test:
     - python3 tests/hooks_test.py
     # Last: its final part deletes the plugin's data, as Plugins > Delete would.
     - python3 tests/health_test.py
-  after_script:
-    - mkdir -p test-logs && cp /tmp/cls-site/site/wp-content/debug.log /tmp/cls-site/server.log test-logs/ 2>/dev/null || true
-  artifacts:
-    when: always
-    paths: [test-logs/]
-    expire_in: 2 weeks
+
+# Updating from the last release and going back, on MariaDB as live sites use (the
+# other tests run on SQLite). Set PREVIOUS to the newest release after each one.
+upgrade:
+  <<: *test
+  services:
+    - name: mariadb:10.11
+      alias: db
+  variables:
+    WC_VERSION: "10.4.2"
+    NO_SITE: "1"
+    PREVIOUS: v1.4.6
+    MARIADB_DATABASE: wp
+    MARIADB_USER: wp
+    MARIADB_PASSWORD: throwaway
+    MARIADB_RANDOM_ROOT_PASSWORD: "1"
+  script:
+    - docker-php-ext-install mysqli > /dev/null
+    - git fetch -q --depth 1 origin "refs/tags/${PREVIOUS}:refs/tags/${PREVIOUS}"
+    - CLS_TEST_DB=db:wp:wp:throwaway WC_ZIP=/tmp/woocommerce.zip python3 tests/upgrade_test.py
 
 plugin-check:
   stage: test

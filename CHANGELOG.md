@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.4.7 (unreleased)
+## 1.4.7 (2026-12-23)
 
-The shared integration standard is built: every plugin asks about its features the same way, never holds up a page, and can be tested against a pretend store.
+License terms and trials per product, a list of every site, plan changes and refunds on My licenses, a library of templates and add-ons, several stores for one license server, and a backup server. Nothing changes for existing products and licenses until you set it.
 
 ### New
 - **License types and terms per product** (Settings > Products > Sites without a license): a *License type* shortcut, a **free trial** in days, premium features that stay free, what happens **after a license or trial ends** (the same as without a license, keep working fully, or stop), and usage terms shown in the License box. Nothing changes for existing products: features stay on without a license unless you say otherwise.
@@ -41,8 +41,11 @@ The shared integration standard is built: every plugin asks about its features t
 - *Move the license here* from outside a multisite network whose sites share one license slot frees the whole network. Before, the subsites kept the slot and the move was refused.
 
 ### Upgrading
+- **Back up the database and the plugin's folder first**, and update at a quiet moment. The update adds five tables and changes no license.
+- **Going back to 1.4.6** needs no database change: put the 1.4.6 plugin folder back. Licenses made with 1.4.7 stay. What 1.4.6 doesn't know (terms, blocked sites, the library, other stores) does nothing until you update again.
 - The library adds two tables, `cls_items` and `cls_item_downloads`, and the folder `cls-library` in uploads. The External services text names it: paste the new text with SDK 1.2.5.
-- The database gets one more table, `cls_installs`: when each site was first and last seen with a product, its version and license. It is filled from the checks already on record. A site not heard from for 400 days is forgotten.
+- Several stores and the backup add `cls_node_log` and `cls_node_queue`.
+- The database also gets the table `cls_installs`: when each site was first and last seen with a product, its version and license. It is filled from the checks already on record. A site not heard from for 400 days is forgotten.
 - Plugins get this by shipping the new SDK folder. `features_unlocked()` and `includes()` work as before.
 
 ## 1.4.6 (2026-12-22)
