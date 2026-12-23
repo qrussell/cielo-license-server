@@ -143,7 +143,10 @@ form = s.get(go[(Y, 'yearly')]).text
 nonce = re.search(r'name="woocommerce-process-checkout-nonce" value="([^"]+)"', form)
 check('the classic checkout names the credit', 'License credit' in form and nonce, form[:300])
 r = s.post(SITE + '/?wc-ajax=checkout', data={'woocommerce-process-checkout-nonce': nonce.group(1) if nonce else '', 'billing_first_name': 'Sam', 'billing_last_name': 'Switcher', 'billing_address_1': '1 Example St', 'billing_city': 'Springfield', 'billing_state': 'IL', 'billing_postcode': '62701', 'billing_country': 'US', 'billing_phone': '555 0100', 'billing_email': 'switch@example.test', 'payment_method': 'cheque', 'terms': '1'})
-o5 = r.json().get('order_id') if r.text.startswith('{') else None
+# Early in the UTC day no day has been used yet, so the credit covers all of it:
+# WooCommerce then answers without order_id, only with the order's address.
+o5 = re.search(r'order-received\\?/(\d+)', r.text)
+o5 = o5 and int(o5.group(1))
 if o5: pay(o5)
 l = lic(Y)
 check('and changes the plan like the other', o5 and l['plan'] == 'yearly' and l['max_domains'] == 1, r.text[:300])
