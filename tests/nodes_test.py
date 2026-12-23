@@ -58,7 +58,8 @@ for site in ('shop', 'backup'):
     for f in ('router.php', 'site/wp-config.php'):
         p = DIRS[site] + '/' + f; t = open(p).read().replace(ROOT + '/site', DIRS[site] + '/site').replace('localhost:8098', 'localhost:%d' % PORTS[site]); open(p, 'w').write(t)
     if os.path.exists(DIRS[site] + '/site/wp-content/mail.log'): os.remove(DIRS[site] + '/site/wp-content/mail.log')
-    php(site, "foreach (get_posts(array('post_type' => 'cielo_license', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids')) as $i) { wp_delete_post($i, true); }" + ("delete_option('cls_signing_secret');" if site == 'shop' else ''))
+    # Every license, also those that earlier tests left in the Trash.
+    php(site, "global $wpdb; foreach ($wpdb->get_col(\"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'cielo_license'\") as $i) { wp_delete_post($i, true); }" + ("delete_option('cls_signing_secret');" if site == 'shop' else ''))
     start(site)
 
 js('master', """$s = get_option('cls_products'); $s['atlas'] = array('name' => 'Acme Atlas', 'repo' => 'acme/notebook', 'updates_from' => 'server', 'max_domains' => 1); $s['globe'] = array('name' => 'Acme Globe', 'max_domains' => 1); update_option('cls_products', $s);
@@ -116,7 +117,7 @@ try:
     o1 = buy('yearly', 'buyer@shop.example')
     L = lic(o1['keys'][0]['key']) if o1['keys'] else None
     check('a paid order gets a license from the master', L and L['plugin'] == 'atlas' and L['plan'] == 'yearly' and L['email'] == 'buyer@shop.example' and L['expires'] == php('master', "echo cls_expiry_from_rule('+1 year');") and L['node'] == NODE, (o1, L))
-    check('the shop itself keeps no license', php('shop', "echo array_sum((array) wp_count_posts('cielo_license'));") == '0')
+    check('the shop itself keeps no license', php('shop', "$n = (array) wp_count_posts('cielo_license'); unset($n['auto-draft']); echo array_sum($n);") == '0')
     m = [x for x in mails('shop', 'buyer@shop.example') if o1['keys'][0]['key'] in x['message']]
     check('the key is in the order email', bool(m), mails('shop', 'buyer@shop.example'))
     php('shop', "wc_get_order(%d)->update_status('completed');" % o1['id'])
@@ -224,9 +225,10 @@ try:
     r = post('backup', 'cls_node_connect', {'url': URL['master'], 'code': bcode})
     check('a backup without the store\'s key is told to get it', 'needs the license server\'s own signing key' in r and php('backup', 'echo CLS_Node::role();') == '', notes(r))
     php('backup', "update_option('cls_signing_secret', get_option('nt_keep'));")
+    php('backup', "wp_insert_post(array('post_type' => 'cielo_license', 'post_status' => 'auto-draft', 'post_title' => 'Auto Draft'));")  # An opened Add license screen is no license.
     r = post('backup', 'cls_node_connect', {'url': URL['master'], 'code': bcode})
-    n = php('master', "echo array_sum((array) wp_count_posts('cielo_license'));")
-    check('a backup joins and copies every license', 'The first copy is here' in r and php('backup', "echo array_sum((array) wp_count_posts('cielo_license'));") == n and int(n) > 3, (n, notes(r)))
+    n = php('master', "$n = (array) wp_count_posts('cielo_license'); unset($n['auto-draft']); echo array_sum($n);")
+    check('a backup joins and copies every license', 'The first copy is here' in r and php('backup', "$n = (array) wp_count_posts('cielo_license'); unset($n['auto-draft']); echo array_sum($n);") == n and int(n) > 3, (n, notes(r)))
     x, y = lic(first['key']), lic(first['key'], 'backup')
     check('a copied license is the same', all(x[k] == y[k] for k in ('plugin', 'plan', 'email', 'expires', 'status', 'domains', 'max_domains')), (x, y))
     v = {s: requests.post(API[s] + 'verify', json=call).json() for s in ('master', 'backup')}
@@ -248,7 +250,7 @@ try:
     check('the next copy brings changes and deletions', y['max_domains'] == 7 and y['email'] == 'raw@shop.example' and lic(own[1], 'backup') is None, y)
     before = php('master', "echo CLS_Nodes::last('%s', 'copy');" % BK)
     check('nothing changed: nothing is copied', js('backup', "$m = CLS_Node::master(); $o = CLS_Node::ask('copy', array('have' => $m['hash'])); CLS_Backup::refresh(); $m = CLS_Node::master(); $o = CLS_Node::ask('copy', array('have' => $m['hash'])); return isset($o['copy']);") is False)
-    php('backup', "$i = array(); for ($n = 0; $n < 40; $n++) { $p = wp_insert_post(array('post_type' => 'cielo_license', 'post_status' => 'publish', 'post_title' => 'ghost')); update_post_meta($p, '_license_key', 'GHOST-' . $n); update_post_meta($p, '_cls_copy_of', 900000 + $n); }")
+    php('backup', "$all = array_sum((array) wp_count_posts('cielo_license')) + 40; for ($n = 0; $n < $all; $n++) { $p = wp_insert_post(array('post_type' => 'cielo_license', 'post_status' => 'publish', 'post_title' => 'ghost')); update_post_meta($p, '_license_key', 'GHOST-' . $n); update_post_meta($p, '_cls_copy_of', 900000 + $n); }")
     php('master', "update_post_meta(cls_find_license('%s'), '_license_max_domains', 8);" % first['key'])
     r = post('backup', 'cls_node_here', {'what': 'copy'}, 'value="copy"')
     check('a copy that lost most licenses is not taken', 'so this backup keeps what it has' in r and lic('GHOST-1', 'backup'), notes(r))

@@ -65,9 +65,10 @@ class CLS_Backup {
 		if ( CLS_Signing::key_id() !== $kid ) {
 			return new WP_Error( 'cls_backup_key', __( 'A backup needs the license server\'s own signing key. On that server, download it under Licenses > Setup, and put its CLS_SIGNING_SECRET line in this site\'s wp-config.php. Then connect again.', 'cielo-license-server' ) );
 		}
-		$counts = array_sum( array_map( 'intval', (array) wp_count_posts( 'cielo_license' ) ) );
-		if ( $counts > 0 ) {
-			return new WP_Error( 'cls_backup_full', __( 'This site already has licenses of its own. A backup must start empty: use another site.', 'cielo-license-server' ) );
+		$counts = array_map( 'intval', (array) wp_count_posts( 'cielo_license' ) );
+		unset( $counts['auto-draft'] ); // An opened "Add license" screen is not a license.
+		if ( array_sum( $counts ) > 0 ) {
+			return new WP_Error( 'cls_backup_full', __( 'This site already has licenses of its own. A backup must start empty, also its Trash: use another site.', 'cielo-license-server' ) );
 		}
 		return true;
 	}
