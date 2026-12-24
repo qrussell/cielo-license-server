@@ -15,6 +15,8 @@
  *               none after the product's announced updates_end). Without a key:
  *               status no_license, and new_version / package as the product's
  *               "Sites without a license" setting allows.
+ *   update answers that name no version, or one that may be old, say why in the
+ *               unsigned update_note (see update_note())
  *   valid answers carry updates_end + notice once an end has been announced
  *   every answer for a known product carries its offers (see cls_product_offers():
  *               offers, unlicensed, buy_url), covered by the second signature
@@ -95,6 +97,9 @@ class CLS_API {
 	 * hammer GitHub or the release host.
 	 */
 	private static $fresh = false;
+
+	/** Why the last release lookup found nothing: no_source, no_release or host_down, or ''. */
+	private static $lookup = '';
 
 	/** Whether to look a release up again now (see $fresh). */
 	private static function refetch( $cache_key ) {
@@ -458,7 +463,8 @@ class CLS_API {
 	}
 
 	public static function update( WP_REST_Request $request ) {
-		$p = self::params( $request );
+		$p            = self::params( $request );
+		self::$lookup = '';
 		if ( '' === $p['key'] ) {
 			return self::unlicensed( $p );
 		}
@@ -472,6 +478,7 @@ class CLS_API {
 		if ( $refusal ) {
 			$data                = $refusal->get_data();
 			$data['new_version'] = $version;
+			$data                = self::update_note( $data, $product, $release, $p['domain'] );
 			$data['package']     = '';
 			if ( 'rate_limited' !== $data['status'] ) {
 				// Known on Licenses > Sites with its ended, revoked or blocked license; a wrong key counts as none.
@@ -482,12 +489,13 @@ class CLS_API {
 		}
 		if ( ! cls_license_has_site( $license, $p['domain'] ) ) {
 			CLS_Product_Terms::saw( $p['plugin'], $p['domain'], $license['id'] );
-			return self::answer( self::as_unlicensed( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ), $release, $p, $product ) );
+			return self::answer( self::as_unlicensed( self::update_note( array( 'status' => 'site_inactive', 'new_version' => $version, 'package' => '' ), $product, $release, $p['domain'] ), $release, $p, $product ) );
 		}
 		cls_mark_seen( $license['id'], $p['domain'] );
 		$out                = self::for_site( self::valid( $license, $p['plugin'] ), $license, $p['domain'] );
 		$out['new_version'] = $version;
 		$out['package']     = '';
+		$out                = self::update_note( $out, $product, $release, $p['domain'] );
 		if ( in_array( 'updates', cls_license_includes( $license ), true ) ) {
 			$out = self::add_package( $out, $release, $license['id'], $p, $product );
 		} else {
@@ -641,11 +649,16 @@ class CLS_API {
 			'new_version' => '',
 			'package'     => '',
 		);
-		if ( ! $product || '' === $p['domain'] || 'nothing' === $product['unlicensed'] || CLS_Sites::blocked( $p['domain'] ) ) {
+		if ( ! $product || '' === $p['domain'] || CLS_Sites::blocked( $p['domain'] ) ) {
+			return self::answer( self::update_note( $out, $product, null, $p['domain'] ) );
+		}
+		if ( 'nothing' === $product['unlicensed'] ) {
+			$out['update_note'] = 'not_offered';
 			return self::answer( $out );
 		}
 		$release            = self::release_for( $product );
 		$out['new_version'] = $release ? $release['version'] : '';
+		$out                = self::update_note( $out, $product, $release, $p['domain'] );
 		if ( 'update' === $product['unlicensed'] ) {
 			$out = self::add_package( $out, $release, 0, $p, $product );
 		}
@@ -776,8 +789,46 @@ class CLS_API {
 		return '' === $body || strlen( $body ) >= self::HASH_MAX ? '' : hash( 'sha256', $body ); // Cut off at the limit: not the file's hash.
 	}
 
+	/**
+	 * Why an update answer names no version, or one that may be old, so the plugin
+	 * doesn't tell its administrator that it is up to date. Not signed: only for
+	 * the message.
+	 * - unknown_product: this store has no product with that ID
+	 * - site_blocked:    this store does not serve that site
+	 * - not_offered:     only sites with a license hear about new versions
+	 * - no_source:       the product has no GitHub repo or latest.json address
+	 * - no_release:      nothing is published there, or it can't be seen (a private
+	 *                    repo without a GitHub token, a wrong name); new_version is
+	 *                    then the last release seen, if any
+	 * - host_down:       GitHub or the other host gave no answer, and no release has
+	 *                    been seen before
+	 * - stale:           the same, but new_version is the last release seen
+	 *
+	 * @param array      $out     The answer so far.
+	 * @param array|null $product The product for this site.
+	 * @param array|null $release From release_for(), called just before.
+	 * @param string     $domain  The site.
+	 */
+	private static function update_note( $out, $product, $release, $domain ) {
+		$note = '';
+		if ( ! $product ) {
+			$note = 'unknown_product';
+		} elseif ( CLS_Sites::blocked( $domain ) ) {
+			$note = 'site_blocked';
+		} elseif ( $release ) {
+			$note = empty( $release['stale'] ) ? '' : ( 'no_release' === $release['stale'] ? 'no_release' : 'stale' );
+		} else {
+			$note = self::$lookup;
+		}
+		if ( '' !== $note ) {
+			$out['update_note'] = $note;
+		}
+		return $out;
+	}
+
 	/** A product's latest release, from where its updates come from. */
 	public static function release_for( $product ) {
+		self::$lookup = '';
 		if ( 'url' === $product['updates_from'] ) {
 			return self::host_release( $product['updates_url'] );
 		}
@@ -868,6 +919,7 @@ class CLS_API {
 	 */
 	public static function latest_release( $repo ) {
 		if ( ! preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', (string) $repo ) ) {
+			self::$lookup = 'no_source';
 			return null;
 		}
 		$cache_key = 'cls_release_' . md5( $repo );
@@ -894,7 +946,9 @@ class CLS_API {
 		);
 		$data = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
 		if ( empty( $data['tag_name'] ) ) {
+			self::$lookup = 404 === (int) wp_remote_retrieve_response_code( $response ) ? 'no_release' : 'host_down';
 			if ( $last ) {
+				$last['stale'] = self::$lookup; // Not looked up now: a newer one may be out (see update_note()).
 				set_transient( $cache_key, $last, 5 * MINUTE_IN_SECONDS );
 			}
 			return $last;
@@ -987,6 +1041,7 @@ class CLS_API {
 	 */
 	public static function host_release( $url ) {
 		if ( 0 !== strpos( (string) $url, 'https://' ) ) {
+			self::$lookup = 'no_source';
 			return null;
 		}
 		$cache_key = 'cls_release_' . md5( 'url:' . $url );
@@ -1011,7 +1066,9 @@ class CLS_API {
 		$zip     = is_array( $data ) ? ( isset( $data['package'] ) ? $data['package'] : ( isset( $data['download_url'] ) ? $data['download_url'] : '' ) ) : '';
 		$zip     = is_string( $zip ) && 0 === strpos( $zip, 'https://' ) ? esc_url_raw( $zip, array( 'https' ) ) : '';
 		if ( '' === $version ) {
+			self::$lookup = 404 === (int) wp_remote_retrieve_response_code( $response ) ? 'no_release' : 'host_down';
 			if ( $last ) {
+				$last['stale'] = self::$lookup; // Not looked up now: a newer one may be out (see update_note()).
 				set_transient( $cache_key, $last, 5 * MINUTE_IN_SECONDS );
 			}
 			return $last;

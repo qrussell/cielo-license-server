@@ -200,6 +200,59 @@ switch ( getenv( 'STEP' ) ) {
 		delete_transient( 'cls_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
 		delete_option( 'cls_last_release_' . md5( 'url:https://dl.example.com/notebook/latest.json' ) );
 		break;
+	case 'up-to-date':
+		// Check for updates says "up to date" only when the newest version is known.
+		wp_set_current_user( 1 );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'notebook_license_updates' );
+		add_filter( 'wp_redirect', function ( $to ) { throw new Exception( $to ); } );
+		add_filter( 'allowed_redirect_hosts', function ( $h ) { $h[] = 'localhost'; return $h; } ); // The home address is pretended here.
+		$github = true; $older = false; // Whether GitHub answers this site; whether the store is one before 1.4.11.
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$github ) {
+			$is = 'https://api.github.com/repos/acme/notebook/releases?per_page=30' === $url && ! $github;
+			return $is ? array( 'headers' => array(), 'body' => '{"message":"API rate limit exceeded"}', 'response' => array( 'code' => 403, 'message' => '' ), 'cookies' => array(), 'filename' => null ) : $pre;
+		}, 20, 3 );
+		add_filter( 'http_response', function ( $r, $a, $url ) use ( &$older ) { if ( $older && false !== strpos( $url, '/cielo-licenses/v1/update' ) ) { $r['body'] = wp_json_encode( array_diff_key( json_decode( $r['body'], true ), array( 'update_note' => 1 ) ) ); } return $r; }, 10, 3 );
+		$forget = function () use ( $no_cache ) { global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%' OR option_name LIKE '%cls_release_%' OR option_name LIKE 'cls_last_release_%'" ); $no_cache(); };
+		$click  = function () use ( $c ) {
+			try { $c->check_updates(); } catch ( Exception $e ) { parse_str( (string) wp_parse_url( $e->getMessage(), PHP_URL_QUERY ), $_GET ); }
+			ob_start(); $c->updates_notice();
+			return html_entity_decode( ob_get_clean(), ENT_QUOTES );
+		};
+		$says  = function ( $n, $words, $r ) { ok( 'check for updates: ' . $n, false !== strpos( $r, $words ) && false !== strpos( $r, 'notice-warning' ) && false === strpos( $r, 'up to date' ), $r ); };
+		$saved = get_option( 'cls_products' );
+		$file  = WP_PLUGIN_DIR . '/acme-widgets/acme-widgets.php'; $code = file_get_contents( $file );
+		$have  = function ( $v ) use ( $file, $code ) { file_put_contents( $file, str_replace( 'Version: 1.0.0', 'Version: ' . $v, $code ) ); };
+		$set_product( array( 'updates_from' => 'github', 'repo' => 'acme/notebook', 'betas' => 'off', 'signed' => 'off', 'unlicensed' => 'update' ) );
+
+		$have( '2.0.0' ); $forget();
+		$r = $click(); ok( 'check for updates: up to date when the newest version is installed', false !== strpos( $r, 'is up to date (version 2.0.0)' ) && false !== strpos( $r, 'notice-success' ), $r );
+		$github = false; $forget();
+		$r = $click(); ok( 'check for updates: also when only the store could ask GitHub', false !== strpos( $r, 'is up to date' ), $r );
+		update_option( 'cls_test_github_down', 1 ); $no_cache(); delete_transient( 'cls_release_' . md5( 'acme/notebook' ) );
+		$says( 'GitHub down, only an earlier release known', 'gave no answer just now', $click() );
+		$says( 'and again while the store keeps that earlier release', 'gave no answer just now', $click() );
+		$forget();
+		$says( 'GitHub down, no release ever seen', 'gave no answer just now', $click() );
+		delete_option( 'cls_test_github_down' );
+		$have( '1.0.0' ); $forget();
+		$says( 'a new version this site could not fetch is not blamed on a missing license', '2.0.0 is out, but this site could not find it', $click() );
+		$github = true;
+		$set_product( array( 'repo' => 'acme/empty' ) ); $forget();
+		$says( 'nothing published where updates come from', 'found no release', $click() );
+		$set_product( array( 'repo' => '' ) ); $forget();
+		$says( 'no repo filled in', 'has not set where', $click() );
+		$set_product( array( 'repo' => 'acme/notebook', 'unlicensed' => 'nothing' ) ); $forget();
+		$says( 'only sites with a license hear about new versions', 'only to sites with a license', $click() );
+		$older = true; $forget();
+		$says( 'a store before 1.4.11 that names no version', 'did not name any version', $click() );
+		$older = false;
+		$p = get_option( 'cls_products' ); unset( $p['notebook'] ); update_option( 'cls_products', $p ); $forget();
+		$says( 'the store does not have the product', 'has no product with the ID "notebook"', $click() );
+		update_option( 'cls_products', $saved ); $forget();
+		add_filter( 'http_response', function ( $r, $a, $url ) use ( $domain ) { if ( false !== strpos( $url, '/cielo-licenses/v1/update' ) ) { $r['body'] = wp_json_encode( CLS_Signing::sign( array( 'status' => 'rate_limited' ), 'update', $domain, 'notebook' ) ); } return $r; }, 20, 3 );
+		$says( 'a busy store', 'license server is busy', $click() );
+		file_put_contents( $file, $code ); $forget();
+		break;
 	case 'unlicensed':
 		$saved = get_option( 'notebook_license' );
 		delete_option( 'cls_test_bad_sha' );
@@ -788,6 +841,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=signed-setup
   run DOM=shop.example.net STEP=signed
   run DOM=shop.example.net STEP=outage
+  run DOM=uptodate.example.org STEP=up-to-date
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode

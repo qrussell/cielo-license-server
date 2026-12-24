@@ -57,6 +57,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | Server down after a valid answer | Last answer kept; notice after 30 days; nothing switched off |
 | Server down when an update starts (SDK 1.2.6) | It installs by the last signed answer (GitHub or another host); refused after a refusal or an end date |
 | Release zip replaced under the same version (`held`) | No download; the user is told the store holds the version back |
+| No `new_version`, or `update_note: stale` | The user is told that it could not be checked, and why; never "up to date" |
 | `features: licensed` in `signature2` | Gated features need a valid license; core still works |
 | `terms` with a trial running / over, `ended` `same` / `full` / `stop`, `free` features | On during the trial; after it as `ended` says; free features stay on |
 | `terms.closing` announced / in effect, then an answer without it | Notice; the final state on the day, also with the server down; back to normal |

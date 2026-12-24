@@ -187,6 +187,7 @@ The SDK does all of this; a product **must not** work around it.
 | Unreachable for more than 30 days | Same, plus a notice in the License box with **Check now**; features never switch off for this reason | **Now** |
 | Updates while unreachable | What the last signed answer allowed stays offered and installs, for up to 30 days, when it comes from GitHub or another host: the same checksum and release signature checks apply. A signed refusal, an end date that has passed, or an answer for another site allows nothing. Zips from the store itself wait for the store. | **Now** (SDK 1.2.6; before it, no update installs) |
 | The store holds a release back (its zip was replaced under the same version) | No download; the SDK tells the administrator why | **Now** (SDK 1.2.6) |
+| *Check for updates* when the newest version is not known (no such product on the store, no release found, GitHub without an answer, a store that names no version) | Never "up to date": the SDK says that it could not tell, and why | **Now** (SDK 1.2.7, server 1.4.11) |
 | Never reached, first 7 days | Full; retries at 1 hour, 6 hours, then every 12 hours | **Now** (SDK 1.2.5) |
 | Never reached, after 7 days, public site | As `features` in `cielo-license.json` says (full by default); applies the store's answer as soon as one arrives | **Now** (SDK 1.2.5) |
 | Never reached, local mode | `client.local_mode`; no notices | **Now** (SDK 1.1.2) |
