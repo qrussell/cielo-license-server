@@ -2444,6 +2444,12 @@ msgstr ""
 msgid "A subdomain such as licenses.example.com: DNS, the web host and HTTPS."
 msgstr ""
 
+msgid "Work with an AI assistant"
+msgstr ""
+
+msgid "A skill for Claude that sets up products, builds plugins and adds licensing."
+msgstr ""
+
 msgid "Retire a product, stop the server, or move it to another address."
 msgstr ""
 
@@ -2469,12 +2475,6 @@ msgid "Add licensing to your plugin"
 msgstr ""
 
 msgid "The SDK in two lines, or the drop-in client step by step."
-msgstr ""
-
-msgid "Work with an AI assistant"
-msgstr ""
-
-msgid "A skill for Claude that sets up products, builds plugins and adds licensing."
 msgstr ""
 
 msgid "Ask before a feature that can need a license."
