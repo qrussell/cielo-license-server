@@ -1,6 +1,6 @@
 # License API (wire protocol)
 
-For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.9; fields added later than 1.4.0 say so.
+For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.10; fields added later than 1.4.0 say so.
 
 ## Basics
 

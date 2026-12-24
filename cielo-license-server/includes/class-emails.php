@@ -174,18 +174,35 @@ class CLS_Emails {
 		return $n;
 	}
 
-	/** Licenses > Settings > Emails: the templates and the latest sends. */
+	/** Licenses > Settings > Emails: renewal reminders, the templates and the latest sends. */
 	public static function section() {
 		$saved = self::saved();
 		?>
-		<h2 id="cls-emails"><?php esc_html_e( 'Emails', 'cielo-license-server' ); ?></h2>
-		<p><?php esc_html_e( 'Change the subject and text of the store\'s emails. Leave a field empty to send the built-in text (in the site\'s language). Placeholders in curly brackets are filled in for each email.', 'cielo-license-server' ); ?></p>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<?php
+		if ( isset( $_GET['cls_emails_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
+			echo '<div class="notice notice-success inline"><p>' . esc_html__( 'Emails saved.', 'cielo-license-server' ) . '</p></div>';
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-cls-watch>
 			<input type="hidden" name="action" value="cls_emails">
 			<?php wp_nonce_field( 'cls_emails', 'cls_nonce' ); ?>
+			<div class="cls-section">
+			<h2 id="cls-reminders-section"><?php esc_html_e( 'Reminders', 'cielo-license-server' ); ?></h2>
+			<table class="form-table" role="presentation">
+				<tr><th><label for="cls-reminders"><?php esc_html_e( 'Renewal reminders', 'cielo-license-server' ); ?></label></th>
+					<td><select id="cls-reminders" name="reminders">
+						<?php foreach ( CLS_Reminders::choices() as $value => $label ) : ?>
+							<option value="<?php echo esc_attr( $value ); ?>" <?php selected( CLS_Reminders::setting(), $value ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'Emails the owner 30 days and 7 days before a license\'s updates end, with a link to the product\'s Buy page (else My licenses). Lifetime licenses never get one.', 'cielo-license-server' ); ?></p></td></tr>
+			</table>
+			</div>
+		<h2 id="cls-emails"><?php esc_html_e( 'Text of the emails', 'cielo-license-server' ); ?></h2>
+		<p><?php esc_html_e( 'Change the subject and text of the store\'s emails. Leave a field empty to send the built-in text (in the site\'s language). Placeholders in curly brackets are filled in for each email.', 'cielo-license-server' ); ?></p>
 			<?php foreach ( self::templates() as $id => $template ) : ?>
 				<?php $custom = isset( $saved[ $id ] ) ? $saved[ $id ] : array(); ?>
-				<details class="cls-card"<?php echo ! empty( $custom['subject'] ) || ! empty( $custom['body'] ) ? ' open' : ''; ?>>
+				<details class="cls-card cls-cards"<?php echo ! empty( $custom['subject'] ) || ! empty( $custom['body'] ) ? ' open' : ''; ?>>
 					<summary><strong><?php echo esc_html( $template['label'] ); ?></strong> <?php echo ! empty( $custom['subject'] ) || ! empty( $custom['body'] ) ? esc_html__( '(changed)', 'cielo-license-server' ) : esc_html__( '(built-in)', 'cielo-license-server' ); ?></summary>
 					<p><label><?php esc_html_e( 'Subject', 'cielo-license-server' ); ?><br>
 						<input type="text" name="cls_emails[<?php echo esc_attr( $id ); ?>][subject]" value="<?php echo esc_attr( isset( $custom['subject'] ) ? $custom['subject'] : '' ); ?>" class="large-text"></label></p>
@@ -199,9 +216,9 @@ class CLS_Emails {
 					</p>
 				</details>
 			<?php endforeach; ?>
-			<?php submit_button( __( 'Save emails', 'cielo-license-server' ) ); ?>
+			<div class="cls-savebar"><?php submit_button( __( 'Save emails', 'cielo-license-server' ), 'primary', 'submit', false ); ?> <span class="cls-unsaved" role="status"></span></div>
 		</form>
-		<h3><?php esc_html_e( 'Emails sent', 'cielo-license-server' ); ?></h3>
+		<h2 id="cls-emails-sent"><?php esc_html_e( 'Emails sent', 'cielo-license-server' ); ?></h2>
 		<p class="description">
 		<?php
 		/* translators: %d: days */
@@ -245,7 +262,11 @@ class CLS_Emails {
 			}
 		}
 		update_option( 'cls_emails', $out, false );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&cls_emails_saved=1#cls-emails' ) );
+		if ( isset( $_POST['reminders'] ) ) {
+			$reminders = sanitize_key( wp_unslash( $_POST['reminders'] ) );
+			update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
+		}
+		wp_safe_redirect( add_query_arg( 'cls_emails_saved', 1, CLS_Tabs::url( 'cls-settings', 'emails' ) ) );
 		exit;
 	}
 }

@@ -4,16 +4,18 @@ For the store owner (or an agent helping them) on a WordPress site running Cielo
 
 ## Go-live basics (Licenses > Setup)
 
+From server 1.4.10, Settings has the tabs Products, Plans, Store, Emails, Site rules, Client plugins, Webhooks and Advanced, and Setup has Checklist, Signing key, Backup and restore, and Close or move. On 1.4.9 and older the same sections are on one long page. *Find a setting* at the top of Settings finds any of them.
+
 The Setup page lists the go-live steps with their status. The ones that matter to integrations:
 
 - **License API address**: give the API its own subdomain (e.g. `licenses.example.com`) pointing at the store, so the store's main site can move without breaking installed copies. Products list it first and the store's own address as fallback.
 - **Signing key**: shown with its key id and a Copy button. Back up the secret (the setup page can download it as a `wp-config.php` constant line). Losing it means every product needs a release with a new public key. Never commit the secret anywhere.
-- **Behind Cloudflare or another proxy**: Licenses > Settings > *Visitor address from* (CF-Connecting-IP is trusted only from Cloudflare's addresses), so rate limits apply per visitor.
+- **Behind Cloudflare or another proxy**: Licenses > Settings > Advanced > *Visitor address from* (CF-Connecting-IP is trusted only from Cloudflare's addresses), so rate limits apply per visitor.
 - **GitHub token** (optional): raises GitHub's API limit for release lookups; needed with read access for private repos.
 
 ## One product row per product (Licenses > Settings > Products)
 
-Add it by hand, or paste the product repo's GitHub link into **Set up a product from GitHub > Fill in from GitHub** (reads the repo's `cielo-license.json`, fills the row and its plans without saving; check, then Save).
+Quickest: paste the repo's address, `https://github.com/[owner-username]/[repo-name]`, into **Set up a product from GitHub** and click *Fill in from GitHub*. It fills in the product and its plans from the repo's `cielo-license.json` without saving; from server 1.4.10 a repo without that file gets its Product ID, name and repo filled in from the repo's name. Check, then Save; from 1.4.10 the SDK and `cielo-license.json` downloads show right after saving. Or add it by hand.
 
 | Field | Notes |
 | --- | --- |
@@ -44,7 +46,7 @@ Changes reach every installed copy at its next check (about 12 hours) without a 
 
 - **The limit** is set per plan (*Sites*), or on the product for its built-in free and paid plans. Change one license on its own screen (*Sites at a time*). Licenses made by hand get the number typed there. Existing licenses keep theirs when a plan changes.
 - **At the limit** the next site gets `domain_limit`. The customer frees one in the plugin (**Deactivate on this site**) or on My licenses (**Free this site**), or uses **Move the license here**, which frees all the license's counted sites when it is full.
-- **Free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and Licenses > Settings > **Test and staging sites**, one pattern per line (`*.host.com`, `name.*` or an exact address; default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`). A staging copy at any other address is free for 14 days, up to 3 at a time. Public IP addresses count.
+- **Free:** `localhost`, `*.localhost`, `*.local`, `*.test`, `*.example`, private and loopback IP addresses, and Licenses > Settings > Site rules > **Test and staging sites**, one pattern per line (`*.host.com`, `name.*` or an exact address; default `*.wpengine.com`, `*.kinsta.cloud`, `*.pantheonsite.io`, `*.instawp.xyz`, `staging.*`, `dev.*`). A staging copy at any other address is free for 14 days, up to 3 at a time. Public IP addresses count.
 - **Multisite networks**, per product:
 
 | Choice | Counts | Suits |
@@ -106,7 +108,7 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 - **Full access** (allow list): sites that get a product in full without a license (`partner.example.com`, `staging.example.com acme-widgets`, `*.agency.example`).
 - **Renewal reminders**: emails 30 and 7 days before a dated license's updates end.
 - **Sites**: every site using your products, with filters, CSV, and a page per site: licenses, setup (**Copy setup**), **Block this site**.
-- **My licenses** (customer page): free a site, email the key, see notices. Customers sign in with an emailed link or a password. Set its https address in Settings, so paid licenses show **Manage my subscription** in the License box.
+- **My licenses** (customer page): free a site, email the key, see notices. Customers sign in with an emailed link or a password. Set its https address in Settings > Store, so paid licenses show **Manage my subscription** in the License box.
 - **Changing plans** (My licenses, needs WooCommerce; server 1.4.7): the customer keeps the key; unused days count toward the new plan, the rest stays as account credit (on the user's profile) and pays renewals. Plugins need no code: the next check brings the new plan.
 - **Library** (Licenses > Library, server 1.4.7): templates and content (JSON, never PHP) and add-ons (plugin zips) for licenses whose plan includes them. Same ID with a higher version = an update. Files are private in `uploads/cls-library`; on nginx deny that folder or set `CLS_LIBRARY_DIR`.
 - **Several stores** (Licenses > Nodes, server 1.4.7): other WooCommerce sites can sell this server's licenses, and a second site can be its backup. The plugin needs nothing for it: keys work the same wherever they were sold, and SDK 1.2.5 learns the backup's address from signed answers. Never add a shop's address or key to the plugin by hand.
@@ -129,5 +131,5 @@ Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put sup
 | An app's computer has no internet | License screen: *Make an offline key when I save*, with the computer ID and, if it must end, a last day (server 1.4.8). It can't be revoked. |
 | Extend by hand | Change *Updates through* (blank = lifetime). |
 | Chargeback / abuse | Status *Revoked*: the product keeps working, no updates. |
-| Retiring a product, closing the store or moving it to another server | Licenses > Setup > *Close or move the store*, at least 30 days ahead. |
+| Retiring a product, closing the store or moving it to another server | Licenses > Setup > Close or move > *Close or move the store*, at least 30 days ahead. |
 | Ending support | Set *Support ends* (≥ 365 days ahead). |

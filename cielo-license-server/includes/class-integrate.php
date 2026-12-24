@@ -254,6 +254,19 @@ class CLS_Integrate {
 		return null === $config ? '' : wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n";
 	}
 
+	/** The two downloads for a product: the SDK and its cielo-license.json. */
+	public static function buttons( $slug ) {
+		$sdk = self::sdk_files();
+		?>
+				<?php if ( $sdk ) : ?>
+					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=sdk&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'The SDK (cielo-license folder, zip)', 'cielo-license-server' ); ?></a>
+				<?php else : ?>
+					<span class="description"><?php esc_html_e( 'The SDK files are missing from this copy of the server plugin.', 'cielo-license-server' ); ?></span>
+				<?php endif; ?>
+				<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=config&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'cielo-license.json', 'cielo-license-server' ); ?></a>
+		<?php
+	}
+
 	/** Licenses > Integrate. */
 	public static function page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -265,12 +278,12 @@ class CLS_Integrate {
 		if ( ! isset( $products[ $slug ] ) ) {
 			$slug = (string) key( $products );
 		}
-		$sdk = self::sdk_files();
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Add licensing to a plugin', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '6-add-licensing-to-your-plugin', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
 			<?php if ( ! $products ) : ?>
-				<p><?php echo wp_kses_post( sprintf( /* translators: %s: link to Settings */ __( 'Add a product first under <a href="%s">Licenses &gt; Settings</a>.', 'cielo-license-server' ), esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings#cls-products' ) ) ) ); ?></p>
+				<p><?php esc_html_e( 'No products yet. Add the plugin first; its files are ready to download as soon as you save it.', 'cielo-license-server' ); ?></p>
+				<p><a class="button button-primary" href="<?php echo esc_url( CLS_Tabs::url( 'cls-settings', 'products', 'cls-from-github' ) ); ?>"><?php esc_html_e( 'Set up a product from GitHub', 'cielo-license-server' ); ?></a></p>
 			</div>
 				<?php
 				return;
@@ -286,6 +299,7 @@ class CLS_Integrate {
 						<?php endforeach; ?>
 					</select></label>
 					<noscript><?php submit_button( __( 'Show', 'cielo-license-server' ), 'secondary', '', false ); ?></noscript>
+					<?php esc_html_e( 'Not in the list?', 'cielo-license-server' ); ?> <a href="<?php echo esc_url( CLS_Tabs::url( 'cls-settings', 'products', 'cls-from-github' ) ); ?>"><?php esc_html_e( 'Set up a product from GitHub', 'cielo-license-server' ); ?></a>
 				</p>
 			</form>
 			<?php if ( '' === CLS_Signing::public_key() ) : ?>
@@ -294,14 +308,9 @@ class CLS_Integrate {
 
 			<h2><?php esc_html_e( '1. Download two things', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'quick-start-the-sdk-two-lines' ); ?></h2>
 			<p>
-				<?php if ( $sdk ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=sdk&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'The SDK (cielo-license folder, zip)', 'cielo-license-server' ); ?></a>
-				<?php else : ?>
-					<span class="description"><?php esc_html_e( 'The SDK files are missing from this copy of the server plugin.', 'cielo-license-server' ); ?></span>
-				<?php endif; ?>
-				<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=config&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'cielo-license.json', 'cielo-license-server' ); ?></a>
+				<?php self::buttons( $slug ); ?>
 			</p>
-			<p><?php esc_html_e( 'Unzip the SDK into your plugin\'s folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store\'s License API address, its fallback, the public key and the product\'s settings; the "client" part is what the plugin reads, the rest lets Settings > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key.', 'cielo-license-server' ); ?></p>
+			<p><?php esc_html_e( 'Unzip the SDK into your plugin\'s folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store\'s License API address, its fallback, the public key and the product\'s settings; the "client" part is what the plugin reads, the rest lets Settings > Products > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key.', 'cielo-license-server' ); ?></p>
 			<details><summary><?php esc_html_e( 'See cielo-license.json', 'cielo-license-server' ); ?></summary>
 				<textarea class="large-text code" rows="16" readonly onclick="this.select()"><?php echo esc_textarea( self::config_json( $slug ) ); ?></textarea>
 			</details>

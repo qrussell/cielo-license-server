@@ -49,3 +49,48 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 .cls-card-tools { margin: 0 0 10px; }
 .cls-signup-code input.code { width: calc(100% - 90px); font-family: Consolas, Monaco, monospace; }
 .cls-signup-code .button { margin-left: 6px; }
+
+/* Tabs on Settings and Setup (CLS_Tabs, assets/admin.js). */
+.cls-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 8px; }
+.cls-tabs { margin-bottom: 0; }
+.cls-panel[hidden], .cls-group[hidden] { display: none; }
+.cls-panel [id] { scroll-margin-top: 46px; }
+.cls-tab-intro p { margin: 14px 0; color: #50575e; font-size: 14px; }
+.cls-section { max-width: 1060px; margin: 0 0 16px; padding: 4px 20px 16px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; }
+.cls-section > h2 { margin: 14px 0 8px; }
+.cls-section .form-table { margin-top: 0; }
+.cls-section .cls-howto { border-width: 0 0 0 4px; }
+.cls-how { max-width: 900px; margin: 0 0 14px; }
+.cls-how > summary { cursor: pointer; color: #2271b1; }
+.cls-savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; max-width: 1100px; box-sizing: border-box; margin: 16px 0 0; padding: 10px 16px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px 4px 0 0; box-shadow: 0 -2px 6px rgba(0, 0, 0, .06); }
+.cls-savebar[hidden] { display: none; }
+.cls-savebar .cls-unsaved { color: #92400e; font-weight: 600; }
+
+/* The sections of a product card. */
+.cls-group-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; padding-bottom: 12px; border-bottom: 1px solid #dcdcde; }
+.cls-group-tabs button { padding: 6px 12px; border: 1px solid #c3c4c7; border-radius: 16px; background: #fff; color: #2c3338; font-size: 13px; cursor: pointer; }
+.cls-group-tabs button:hover { border-color: #2271b1; color: #2271b1; }
+.cls-group-tabs button[aria-pressed="true"] { border-color: #2271b1; background: #2271b1; color: #fff; }
+
+/* "Find a setting". */
+.cls-find { position: relative; flex: 0 1 340px; }
+.cls-find input { width: 100%; }
+.cls-find-results { position: absolute; z-index: 20; top: 100%; right: 0; left: 0; margin-top: 4px; max-height: 420px; overflow-y: auto; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .16); }
+.cls-find-results a, .cls-find-results button { display: block; width: 100%; padding: 8px 12px; border: 0; border-bottom: 1px solid #f0f0f1; background: none; color: #2c3338; text-align: left; text-decoration: none; cursor: pointer; }
+.cls-find-results a:hover, .cls-find-results button:hover, .cls-find-results a:focus, .cls-find-results button:focus { background: #f0f6fc; }
+.cls-find-results span { display: block; color: #50575e; font-size: 12px; }
+.cls-find-results p { margin: 0; padding: 8px 12px; color: #50575e; }
+.cls-found { animation: cls-found 2.5s ease-out; }
+@keyframes cls-found { from { background-color: #fff3bf; } to { background-color: transparent; } }
+@media ( prefers-reduced-motion: reduce ) { .cls-found { animation: none; outline: 2px solid #dba617; } }
+@media ( max-width: 782px ) {
+	.cls-find { flex-basis: 100%; }
+	.cls-savebar .description { display: none; }
+	.cls-tabs .nav-tab { margin-left: 0; margin-right: 4px; }
+}
+
+/* Set up a product from GitHub. */
+.cls-steps-row { margin: 12px 0 16px 20px; }
+.cls-inline { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; }
+.cls-field .cls-inline input[type="text"] { flex: 1 1 320px; width: auto; }
+#cls-from-github .cls-how { margin-top: 14px; }

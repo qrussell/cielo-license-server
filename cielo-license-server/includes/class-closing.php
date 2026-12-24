@@ -229,7 +229,7 @@ class CLS_Closing {
 			is_wp_error( $result ) ? array( 'error', $result->get_error_message() ) : array( 'success', $done ),
 			5 * MINUTE_IN_SECONDS
 		);
-		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) . '#cls-closing' );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup&tab=closing' ) . '#cls-closing' );
 		exit;
 	}
 
@@ -284,7 +284,7 @@ class CLS_Closing {
 			/* translators: 1: address, 2: date */
 			$lines[] = sprintf( __( 'Sites move to %1$s on %2$s.', 'cielo-license-server' ), $all['move']['url'], gmdate( 'Y-m-d', $all['move']['at'] ) );
 		}
-		echo '<div class="notice notice-warning"><p>' . esc_html( implode( ' ', $lines ) ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) . '#cls-closing' ) . '">' . esc_html__( 'Change or cancel', 'cielo-license-server' ) . '</a></p></div>';
+		echo '<div class="notice notice-warning"><p>' . esc_html( implode( ' ', $lines ) ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup&tab=closing' ) . '#cls-closing' ) . '">' . esc_html__( 'Change or cancel', 'cielo-license-server' ) . '</a></p></div>';
 	}
 
 	private static function describe( $slug, array $closing ) {

@@ -55,6 +55,11 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 		);
 		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
 	}
+	// A repo with no cielo-license.json yet, and one that doesn't exist.
+	if ( preg_match( '#^https://api\.github\.com/repos/acme/(Recipe-Box|nope|private-widgets)(/contents/cielo-license\.json)?$#i', $url, $m ) ) {
+		$found = 'recipe-box' === strtolower( $m[1] ) && empty( $m[2] );
+		return array( 'headers' => array(), 'body' => wp_json_encode( $found ? array( 'full_name' => 'acme/Recipe-Box' ) : array( 'message' => 'Not Found' ) ), 'response' => array( 'code' => $found ? 200 : 404, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	}
 	// Another update host's latest.json.
 	if ( 'https://dl.example.com/notebook/latest.json' === $url ) {
 		$body = array(

@@ -118,6 +118,7 @@ test-store:
 test-admin:
   <<: *test
   script:
+    - python3 tests/tabs_test.py
     - python3 tests/audit_test.py
     - python3 tests/find_test.py
     - python3 tests/bulk_test.py
@@ -144,7 +145,7 @@ upgrade:
   variables:
     WC_VERSION: "10.4.2"
     NO_SITE: "1"
-    PREVIOUS: v1.4.8
+    PREVIOUS: v1.4.9
     MARIADB_DATABASE: wp
     MARIADB_USER: wp
     MARIADB_PASSWORD: throwaway

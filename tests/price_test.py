@@ -31,7 +31,7 @@ SETTINGS = SITE + '/wp-admin/edit.php?post_type=cielo_license&page=cls-settings'
 def form():
     """The settings form's fields as WordPress would post them (text inputs, selects, checked boxes)."""
     page = s.get(SETTINGS).text
-    m = re.search(r'<form method="post" action="[^"]*admin-post\.php">\s*<input type="hidden" name="action" value="cls_settings">(.*?)</form>', page, re.S)
+    m = re.search(r'<form method="post" action="[^"]*admin-post\.php"[^>]*>\s*<input type="hidden" name="action" value="cls_settings">(.*?)</form>', page, re.S)
     body = m.group(1) if m else ''
     data = [('action', 'cls_settings')]
     for tag in re.finditer(r'<input([^>]*)>', body):

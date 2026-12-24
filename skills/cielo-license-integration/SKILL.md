@@ -22,8 +22,8 @@ Example names used throughout: product **Acme Widgets** (slug `acme-widgets`), s
 | Need | Where it comes from |
 | --- | --- |
 | Product slug | Store: Licenses > Settings > Products (lower case, digits, `-`; never changes after release; should equal the plugin folder) |
-| License API address + fallbacks | Store: Licenses > Settings (a dedicated subdomain first, the store's own address as fallback) |
-| Public key and key id | Store: Licenses > Setup / Settings > Signing key, or `GET <api>/public-key`. Build it in; **never fetch it at run time** |
+| License API address + fallbacks | Store: Licenses > Settings > Client plugins (a dedicated subdomain first, the store's own address as fallback) |
+| Public key and key id | Store: Licenses > Setup > Signing key, or `GET <api>/public-key`. Build it in; **never fetch it at run time** |
 | `cielo-license.json` and the SDK zip | Store: Licenses > Integrate (WordPress plugins). Already holds address, fallback, key and slug |
 | Plans and `includes` | Which plan unlocks what: `updates`, `templates`, `addons`, `support` |
 | Premium features | Which features (if any) should need a license once the store says so |

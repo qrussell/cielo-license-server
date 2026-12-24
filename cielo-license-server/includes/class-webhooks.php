@@ -387,12 +387,12 @@ KEY created (created)
 		// phpcs:enable
 		?>
 		<p><?php esc_html_e( 'Tell your other systems (a CRM, help desk or spreadsheet) when licenses change. Each address gets a JSON POST, signed with its own secret in the X-Cielo-Signature header (see docs/API.md), and is retried for about 15 hours if it does not answer with 2xx. License keys are left out unless you tick Include license keys.', 'cielo-license-server' ); ?></p>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-cls-watch>
 			<input type="hidden" name="action" value="cls_webhooks">
 			<?php wp_nonce_field( 'cls_webhooks', 'cls_nonce' ); ?>
 			<?php foreach ( $rows as $hook_id => $hook ) : ?>
 				<?php $name = '' === $hook_id ? 'new' : $hook_id; ?>
-				<details class="cls-card"<?php echo '' !== $hook_id ? ' open' : ''; ?>>
+				<details class="cls-card cls-cards"<?php echo '' !== $hook_id ? ' open' : ''; ?>>
 					<summary><strong><?php echo '' === $hook_id ? esc_html__( 'Add an address', 'cielo-license-server' ) : esc_html( $hook['url'] ); ?></strong>
 					<?php echo '' !== $hook_id && empty( $hook['active'] ) ? esc_html__( '(off)', 'cielo-license-server' ) : ''; ?></summary>
 					<p><label><?php esc_html_e( 'Address (https)', 'cielo-license-server' ); ?><br>
@@ -413,7 +413,7 @@ KEY created (created)
 					<?php endif; ?>
 				</details>
 			<?php endforeach; ?>
-			<?php submit_button( __( 'Save webhooks', 'cielo-license-server' ) ); ?>
+			<div class="cls-savebar"><?php submit_button( __( 'Save webhooks', 'cielo-license-server' ), 'primary', 'submit', false ); ?> <span class="cls-unsaved" role="status"></span></div>
 		</form>
 		<?php foreach ( $hooks as $hook_id => $hook ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:1em">
@@ -423,7 +423,7 @@ KEY created (created)
 				<?php /* translators: %s: webhook address */ submit_button( sprintf( __( 'Send a test to %s', 'cielo-license-server' ), wp_parse_url( $hook['url'], PHP_URL_HOST ) ), 'secondary', 'submit', false ); ?>
 			</form>
 		<?php endforeach; ?>
-		<h3><?php esc_html_e( 'Deliveries', 'cielo-license-server' ); ?></h3>
+		<h2><?php esc_html_e( 'Deliveries', 'cielo-license-server' ); ?></h2>
 		<p class="description">
 		<?php
 		/* translators: %d: days */
@@ -493,7 +493,7 @@ KEY created (created)
 			);
 		}
 		update_option( 'cls_webhooks', $out, false );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&cls_webhooks_saved=' . ( $bad ? 'bad' : '1' ) . '#cls-webhooks' ) );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&tab=webhooks&cls_webhooks_saved=' . ( $bad ? 'bad' : '1' ) . '#cls-webhooks' ) );
 		exit;
 	}
 
@@ -530,7 +530,7 @@ KEY created (created)
 				$wpdb->update( self::table(), array( 'status' => 'failed' ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The plugin's own table.
 			}
 		}
-		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&cls_webhook_test=' . ( $ok ? '1' : '0' ) . '#cls-webhooks' ) );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&tab=webhooks&cls_webhook_test=' . ( $ok ? '1' : '0' ) . '#cls-webhooks' ) );
 		exit;
 	}
 }
