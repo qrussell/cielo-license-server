@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.10 (unreleased)
+## 1.4.10 (2026-12-24)
 
 Settings and Setup are in tabs, with a box that finds any setting. Only the store's own admin screens change: nothing in the License API or the SDK, so plugins need no new release.
 
