@@ -354,7 +354,7 @@ class CLS_Restore {
 	}
 
 	private static function back( $args ) {
-		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) ) . '#cls-restore' );
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-setup&tab=backups' ) ) . '#cls-restore' );
 		exit;
 	}
 

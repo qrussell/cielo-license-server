@@ -1,6 +1,6 @@
 # Client API
 
-Base: the store's **License API address** (Licenses > Settings), such as `https://licenses.example.com/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
+Base: the store's **License API address** (Licenses > Settings > Client plugins), such as `https://licenses.example.com/wp-json/cielo-licenses/v1/`; without one, `https://<store>/wp-json/cielo-licenses/v1/`. Client sites `POST` JSON:
 
 ```json
 { "license_key": "CIELO-…", "email": "owner@example.com", "domain": "example.com", "plugin": "acme-widgets", "version": "1.0.0" }
@@ -40,7 +40,7 @@ Once the store has announced the end of support for a product (at least a year a
 
 An end date counts through that day (UTC). After it the client plugin keeps working; only downloads stop.
 
-**Older clients** (1.0.x) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Product for older clients (set when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
+**Older clients** (1.0.x) call `verify` with `license_key` and `domain` only. Without `email` the server keeps the old behaviour: the domain is added if the license has room. A call without `plugin` counts as the product in Settings > Client plugins > Product for older clients (set when upgrading a store that has 1.0.2 licenses), so keys for other products get `wrong_plugin`. Licenses made before 1.1.0 have no site limit; new licenses have the product's limit (1 by default).
 
 Each check-in records, per active site, the time, the `plugin` and `version` sent and the server address called (for Licenses > Sites and Installations). No IP addresses are kept.
 

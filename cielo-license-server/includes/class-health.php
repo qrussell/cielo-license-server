@@ -110,7 +110,7 @@ class CLS_Health {
 			return self::result( 'cls_woo', 'good', __( 'WooCommerce is ready for the plans that need it', 'cielo-license-server' ), $sold ? __( 'Plans with a price or a WooCommerce product can be sold.', 'cielo-license-server' ) : __( 'No plan has a price or a WooCommerce product.', 'cielo-license-server' ) );
 		}
 		/* translators: %s: plans */
-		return self::result( 'cls_woo', 'recommended', __( 'Some plans need WooCommerce, which is not active', 'cielo-license-server' ), sprintf( __( 'These plans have a price or a WooCommerce product, but WooCommerce is not active, so they cannot be sold and paid licenses are not made: %s.', 'cielo-license-server' ), implode( ', ', $sold ) ), 'edit.php?post_type=cielo_license&page=cls-settings' );
+		return self::result( 'cls_woo', 'recommended', __( 'Some plans need WooCommerce, which is not active', 'cielo-license-server' ), sprintf( __( 'These plans have a price or a WooCommerce product, but WooCommerce is not active, so they cannot be sold and paid licenses are not made: %s.', 'cielo-license-server' ), implode( ', ', $sold ) ), 'edit.php?post_type=cielo_license&page=cls-settings&tab=plans' );
 	}
 
 	/** The last email went out, and a test email was sent once. */
@@ -118,7 +118,7 @@ class CLS_Health {
 		$log  = CLS_Emails::entries();
 		$last = $log ? end( $log ) : null;
 		if ( $last && empty( $last['ok'] ) ) {
-			return self::result( 'cls_email', 'critical', __( 'The license server\'s last email was not sent', 'cielo-license-server' ), __( 'The mail server refused the last email (see Licenses > Settings > Emails sent). Customers may not get their keys. Check the site\'s email setup (an SMTP plugin helps), then send a test email from Licenses > Setup.', 'cielo-license-server' ), 'edit.php?post_type=cielo_license&page=cls-setup' );
+			return self::result( 'cls_email', 'critical', __( 'The license server\'s last email was not sent', 'cielo-license-server' ), __( 'The mail server refused the last email (see Licenses > Settings > Emails). Customers may not get their keys. Check the site\'s email setup (an SMTP plugin helps), then send a test email from Licenses > Setup.', 'cielo-license-server' ), 'edit.php?post_type=cielo_license&page=cls-setup' );
 		}
 		if ( ! get_option( 'cls_test_email_at', 0 ) && ! $last ) {
 			return self::result( 'cls_email', 'recommended', __( 'The license server\'s email has not been tested', 'cielo-license-server' ), __( 'License keys are sent by email. Send a test email from Licenses > Setup and check that it arrives.', 'cielo-license-server' ), 'edit.php?post_type=cielo_license&page=cls-setup' );

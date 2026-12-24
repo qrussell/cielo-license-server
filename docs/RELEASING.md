@@ -26,7 +26,7 @@ Wrong notes: fix CHANGELOG.md via MR, then run **Sync release notes** on GitHub 
 
 1. Create the empty GitHub repo `qrussell/cielo-license-server` (public, so sites can download release assets without a token). Actions on.
 2. GitLab > Settings > Repository > Mirroring repositories: `https://github.com/qrussell/cielo-license-server.git`, Push, password = a fine-grained GitHub token with **Contents** and **Workflows** read and write on that repo, **Mirror only protected branches** on. Then **Update now**.
-3. On cielocloud.org: Licenses > Settings > Set up a product from GitHub, `qrussell/cielo-license-server`, check the row (Sites without a license: *Can update*), Save.
+3. On cielocloud.org: Licenses > Settings > Products > Set up a product from GitHub, `qrussell/cielo-license-server`, check the row (Sites without a license: *Can update*), Save.
 
 ### Release signatures (from 1.4.3)
 

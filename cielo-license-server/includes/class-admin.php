@@ -392,11 +392,11 @@ class CLS_Admin {
 		}
 	}
 
-	/** After install: how to add a Cloudflare rate limiting rule in front of the API. */
+	/** Settings > Advanced: how to add a Cloudflare rate limiting rule in front of the API. */
 	private static function cloudflare_help() {
 		$path = wp_parse_url( rest_url( CLS_API::NS . '/' ), PHP_URL_PATH );
 		?>
-		<h2 id="cls-cloudflare"><?php esc_html_e( 'After install: a Cloudflare rate limiting rule (optional)', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
+		<h3 id="cls-cloudflare"><?php esc_html_e( 'A Cloudflare rate limiting rule (optional)', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h3>
 		<p><?php esc_html_e( 'If this site is behind Cloudflare, a rule there stops floods before they reach WordPress. It is a coarse outer guard; the plugin\'s own limits per address, site and key stay the main protection.', 'cielo-license-server' ); ?></p>
 		<ol>
 			<li><?php esc_html_e( 'Choose CF-Connecting-IP above under Visitor address from, and save.', 'cielo-license-server' ); ?></li>
@@ -846,6 +846,8 @@ class CLS_Admin {
 			$products[ $filled ]  = array_merge( $import['product'], array( 'updates_end' => $keep ) );
 		}
 		$products[] = array(); // An empty card to add a product.
+		$tabs       = CLS_Tabs::settings();
+		$tab        = CLS_Tabs::current( $tabs );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
 		$saved = ! empty( $_GET['saved'] );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice after a redirect.
@@ -854,10 +856,15 @@ class CLS_Admin {
 		$bad_price = isset( $_GET['bad_price'] ) ? sanitize_text_field( wp_unslash( $_GET['bad_price'] ) ) : '';
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'License settings', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '4-add-a-product-for-each-plugin', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
+			<div class="cls-head">
+				<h1><?php esc_html_e( 'License settings', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '4-add-a-product-for-each-plugin', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
+				<?php CLS_Tabs::finder(); ?>
+			</div>
+			<hr class="wp-header-end">
 			<?php if ( $saved ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Settings saved.', 'cielo-license-server' ); ?></p></div>
 			<?php endif; ?>
+			<?php self::next_step(); ?>
 			<?php if ( $too_soon ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( sprintf( /* translators: 1: product slugs, 2: days */ __( 'Not saved for %1$s: support can end no sooner than %2$d days from today. The earlier date was kept.', 'cielo-license-server' ), $too_soon, CLS_END_NOTICE_DAYS ) ); ?></p></div>
 			<?php endif; ?>
@@ -868,36 +875,69 @@ class CLS_Admin {
 			<?php if ( $import && ! empty( $import['error'] ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( $import['error'] ); ?></p></div>
 			<?php elseif ( '' !== $filled ) : ?>
-				<div class="notice notice-warning"><p><?php echo esc_html( sprintf( /* translators: 1: product slug, 2: file name, 3: owner/name */ __( 'Filled in "%1$s" and its plans from %2$s in github.com/%3$s (highlighted). Nothing is saved yet: check the rows, then click Save Changes.', 'cielo-license-server' ), $filled, CLS_Import::FILE, $import['repo'] ) ); ?></p></div>
+				<div class="notice notice-warning"><p><?php echo esc_html( ! empty( $import['basics'] ) ? sprintf( /* translators: 1: product slug, 2: owner/name, 3: file name */ __( 'Filled in "%1$s" from the name of github.com/%2$s, which has no %3$s yet. Nothing is saved yet: check the highlighted card, choose its free or paid licenses, then click Save Changes. The file is ready to download after that.', 'cielo-license-server' ), $filled, $import['repo'], CLS_Import::FILE ) : sprintf( /* translators: 1: product slug, 2: file name, 3: owner/name */ __( 'Filled in "%1$s" and its plans from %2$s in github.com/%3$s (highlighted). Nothing is saved yet: check the highlighted cards here and on the Plans tab, then click Save Changes.', 'cielo-license-server' ), $filled, CLS_Import::FILE, $import['repo'] ) ); ?></p></div>
 			<?php endif; ?>
-			<h2 id="cls-from-github"><?php esc_html_e( 'Set up a product from GitHub', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'set-up-a-product-from-github' ); ?></h2>
+			<?php CLS_Tabs::nav( 'cls-settings', $tabs, $tab ); ?>
+			<?php CLS_Tabs::open( 'products', $tab ); ?>
+			<details class="cls-card cls-cards" id="cls-from-github"<?php echo ( $import && ! empty( $import['error'] ) ) || ! cls_products() ? ' open' : ''; ?>>
+			<summary><span class="cls-card-title"><?php esc_html_e( 'Set up a product from GitHub', 'cielo-license-server' ); ?></span>
+				<span class="description"><?php esc_html_e( 'Fill in a product and its plans from the plugin\'s repo.', 'cielo-license-server' ); ?></span>
+				<?php CLS_Help::the_link( 'set-up-a-product-from-github' ); ?></summary>
+			<div class="cls-card-body">
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cls_import_product">
 				<?php wp_nonce_field( 'cls_import_product', 'cls_import_nonce' ); ?>
+				<ol class="cls-steps-row">
+					<li><?php esc_html_e( 'Paste the repo\'s address and click Fill in from GitHub.', 'cielo-license-server' ); ?></li>
+					<li><?php esc_html_e( 'Check the highlighted card, and its plans on the Plans tab. Nothing is saved yet.', 'cielo-license-server' ); ?></li>
+					<li><?php esc_html_e( 'Click Save Changes.', 'cielo-license-server' ); ?></li>
+					<li><?php echo esc_html( sprintf( /* translators: %s: file name */ __( 'Download the SDK and %s for the plugin. The buttons show as soon as you save.', 'cielo-license-server' ), CLS_Import::FILE ) ); ?></li>
+				</ol>
+				<div class="cls-field">
+					<label class="cls-label" for="cls-github-link"><?php esc_html_e( 'GitHub repo address', 'cielo-license-server' ); ?></label>
+					<div class="cls-inline">
+						<input type="text" id="cls-github-link" name="github_link" required placeholder="https://github.com/acme/acme-widgets" aria-describedby="cls-github-help">
+						<?php submit_button( __( 'Fill in from GitHub', 'cielo-license-server' ), 'primary', 'cls_import', false ); ?>
+					</div>
+					<div id="cls-github-help">
+						<p><code>https://github.com/[owner-username]/[repo-name]</code></p>
+						<ul class="cls-choices">
+							<li><strong>[owner-username]</strong>: <?php esc_html_e( 'the GitHub account the project is under.', 'cielo-license-server' ); ?></li>
+							<li><strong>[repo-name]</strong>: <?php esc_html_e( 'the project\'s name.', 'cielo-license-server' ); ?></li>
+							<li><?php esc_html_e( 'Open the project on GitHub and copy the address from the browser\'s address bar: it has both. For example: https://github.com/acme/acme-widgets', 'cielo-license-server' ); ?></li>
+						</ul>
+					</div>
+				</div>
+				<details class="cls-how"><summary><?php esc_html_e( 'Branches, private repos and what is read', 'cielo-license-server' ); ?></summary>
 				<ul class="cls-howto">
-					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php echo esc_html( sprintf( /* translators: %s: file name */ __( 'reads %s from the root of the plugin\'s GitHub repo and fills in a product card and its plans below, highlighted.', 'cielo-license-server' ), CLS_Import::FILE ) ); ?></li>
-					<li><strong><?php esc_html_e( 'Link:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'https://github.com/owner/plugin or owner/plugin. A link ending in /tree/<branch> reads that branch.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'Nothing is saved yet:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'check the highlighted cards, change anything, then click Save Changes. Running it again for the same slug fills that product in again and replaces its plans on the form.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'Private repos', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'need the GitHub token under Client plugins, with read access to the repo\'s contents.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'Support ends', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'is never read from the file.', 'cielo-license-server' ); ?></li>
+					<li><?php echo esc_html( sprintf( /* translators: %s: file name */ __( 'If the repo has a %s, the card and its plans are filled in from it. If it has none yet, the ID, name and repo are filled in from the repo\'s name, and you choose the rest.', 'cielo-license-server' ), CLS_Import::FILE ) ); ?></li>
+					<li><?php esc_html_e( 'An address ending in /tree/<branch> reads that branch. owner/repo alone works too.', 'cielo-license-server' ); ?></li>
+					<li><?php esc_html_e( 'Private repos need the GitHub token on the Client plugins tab, with read access to the repo\'s contents.', 'cielo-license-server' ); ?></li>
+					<li><?php esc_html_e( 'Running it again for a product fills it in again and replaces its plans on the form.', 'cielo-license-server' ); ?></li>
+					<li><?php esc_html_e( '"Support ends" is never read from the file.', 'cielo-license-server' ); ?></li>
 				</ul>
-				<p>
-					<input type="text" name="github_link" class="regular-text" placeholder="https://github.com/owner/plugin" aria-label="<?php esc_attr_e( 'GitHub repo link', 'cielo-license-server' ); ?>">
-					<?php submit_button( __( 'Fill in from GitHub', 'cielo-license-server' ), 'secondary', 'cls_import', false ); ?>
-				</p>
+				</details>
 			</form>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			</div>
+			</details>
+			</div>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-cls-watch>
 				<input type="hidden" name="action" value="cls_settings">
+				<input type="hidden" name="cls_tab" value="<?php echo esc_attr( $tab ); ?>">
+				<input type="hidden" name="cls_filled" value="<?php echo esc_attr( $filled ); ?>">
 				<?php wp_nonce_field( 'cls_settings', 'cls_nonce' ); ?>
+				<?php CLS_Tabs::open( 'products', $tab ); ?>
 				<h2 id="cls-products"><?php esc_html_e( 'Products', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '4-add-a-product-for-each-plugin', __( 'Help: Products', 'cielo-license-server' ) ); ?></h2>
+				<details class="cls-how"><summary><?php esc_html_e( 'How this works', 'cielo-license-server' ); ?></summary>
 				<ul class="cls-howto">
 					<li><strong><?php esc_html_e( 'One card per plugin.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Click a card to open it. The line on the card sums up its settings.', 'cielo-license-server' ); ?></li>
 					<li><strong><?php esc_html_e( 'Add a plugin:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'open "Add a product" at the end of the list and fill it in, or let "Set up a product from GitHub" above fill it in for you.', 'cielo-license-server' ); ?></li>
 					<li><strong><?php esc_html_e( 'Remove a plugin:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'clear its Slug and save. Its licenses stay, but stop working with it.', 'cielo-license-server' ); ?></li>
 					<li><strong><?php esc_html_e( 'Dates', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'are days in UTC. "Updates end" and plan terms also take a length of time such as +1 year or +1 month, or nothing for lifetime.', 'cielo-license-server' ); ?></li>
 					<li><strong><?php esc_html_e( 'The server decides,', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'never the plugin: every plugin asks this server and follows its signed answer, so a change here reaches every site at its next check (about twice a day) without a plugin release.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'Nothing is saved', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'until you click Save Changes at the bottom of the page.', 'cielo-license-server' ); ?></li>
+					<li><strong><?php esc_html_e( 'Nothing is saved', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'until you click Save Changes. It saves what you changed on every tab with that button.', 'cielo-license-server' ); ?></li>
 				</ul>
+				</details>
 				<?php self::card_tools( 'cls-product-cards' ); ?>
 				<div class="cls-cards" id="cls-product-cards">
 				<?php
@@ -908,28 +948,13 @@ class CLS_Admin {
 				}
 				?>
 				</div>
+				</div>
+				<?php CLS_Tabs::open( 'plans', $tab ); ?>
 				<?php self::plans_section( $products, $import, $filled ); ?>
-				<h2 id="cls-allow"><?php esc_html_e( 'Full access (allow list)', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'full-access-allow-list' ); ?></h2>
-				<ul class="cls-howto">
-					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'sites listed here get a product in full without any license. It works fully and can update, whatever the product\'s settings say.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>partner.example.com</code></strong>: <?php esc_html_e( 'a domain alone covers every product.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>staging.example.com acme-widgets</code></strong>: <?php esc_html_e( 'a domain and a product slug covers only that product.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>*.agency.example</code></strong>: <?php esc_html_e( 'covers agency.example and every name under it.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Lines starting with # are notes.', 'cielo-license-server' ); ?></li>
-				</ul>
-				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com acme-widgets\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
-				<h2 id="cls-test-domains"><?php esc_html_e( 'Test and staging sites', 'cielo-license-server' ); ?></h2>
-				<ul class="cls-howto">
-					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'sites whose address matches a line here can be activated without using up one of the license\'s sites. localhost, *.local, *.test, *.example and private IP addresses always count as test sites.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>*.wpengine.com</code></strong>: <?php esc_html_e( 'wpengine.com and every name under it.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>staging.*</code></strong>: <?php esc_html_e( 'any address starting with staging.', 'cielo-license-server' ); ?></li>
-					<li><strong><code>shop-copy.example.com</code></strong>: <?php esc_html_e( 'that address only.', 'cielo-license-server' ); ?></li>
-					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Empty the box to have none; Reset brings back the built-in list. Changes apply to new activations; sites already active stay as they are.', 'cielo-license-server' ); ?></li>
-				</ul>
-				<textarea id="cls-test-domains-box" name="test_domains" rows="6" class="large-text code"><?php echo esc_textarea( implode( "\n", cls_test_domains() ) ); ?></textarea>
-				<p><label><input type="checkbox" name="test_domains_reset" value="1"> <?php esc_html_e( 'Reset to the built-in list', 'cielo-license-server' ); ?></label>
-				<span class="description"><?php echo esc_html( implode( ', ', cls_default_test_domains() ) ); ?></span></p>
-				<h2 id="cls-store"><?php esc_html_e( 'Store', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
+				</div>
+				<?php CLS_Tabs::open( 'store', $tab ); ?>
+				<div class="cls-section">
+				<h2 id="cls-store-pages"><?php esc_html_e( 'Name and pages', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-store"><?php esc_html_e( 'Store name in emails', 'cielo-license-server' ); ?></label></th>
 						<td><input type="text" id="cls-store" name="store_name" class="regular-text" value="<?php echo esc_attr( get_option( 'cls_store_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"></td></tr>
@@ -954,6 +979,11 @@ class CLS_Admin {
 							<li><strong><?php esc_html_e( 'One page per product:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'copy the shortcode from a product\'s card (Free licenses), such as [cielo_license_signup product="acme-widgets"], into its own page.', 'cielo-license-server' ); ?></li>
 						</ul>
 						<?php CLS_Help::the_link( 'free-sign-up', __( 'Help: sign-up pages', 'cielo-license-server' ) ); ?></td></tr>
+				</table>
+				</div>
+				<div class="cls-section">
+				<h2 id="cls-texts"><?php esc_html_e( 'Terms and sign-up text', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-news"><?php esc_html_e( 'News box text', 'cielo-license-server' ); ?></label></th>
 						<td><input type="text" id="cls-news" name="news_text" class="large-text" value="<?php echo esc_attr( get_option( 'cls_news_text', '' ) ); ?>">
 						<p class="description"><?php esc_html_e( 'The unticked box on the sign-up form. The text someone agreed to is saved with their consent.', 'cielo-license-server' ); ?></p></td></tr>
@@ -961,16 +991,41 @@ class CLS_Admin {
 						<td><textarea id="cls-terms" name="terms_text" class="large-text" rows="3" placeholder="<?php echo esc_attr( cls_terms_text() ); ?>"><?php echo esc_textarea( get_option( 'cls_terms_text', '' ) ); ?></textarea>
 						<p class="description"><?php esc_html_e( 'Shown on the sign-up form, product pages, receipts, license emails and My licenses. Leave empty for the text shown.', 'cielo-license-server' ); ?></p>
 						<?php self::terms_versions_list(); ?></td></tr>
-					<tr><th><label for="cls-reminders"><?php esc_html_e( 'Renewal reminders', 'cielo-license-server' ); ?></label></th>
-						<td><select id="cls-reminders" name="reminders">
-							<?php foreach ( CLS_Reminders::choices() as $value => $label ) : ?>
-								<option value="<?php echo esc_attr( $value ); ?>" <?php selected( CLS_Reminders::setting(), $value ); ?>><?php echo esc_html( $label ); ?></option>
-							<?php endforeach; ?>
-						</select>
-						<p class="description"><?php esc_html_e( 'Emails the owner 30 days and 7 days before a license\'s updates end, with a link to the product\'s Buy page (else My licenses). Lifetime licenses never get one.', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
+				</div>
+				<div class="cls-section">
 				<?php self::look_section(); ?>
-				<h2 id="cls-client-plugins"><?php esc_html_e( 'Client plugins', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
+				</div>
+				</div>
+				<?php CLS_Tabs::open( 'rules', $tab ); ?>
+				<div class="cls-section">
+				<h2 id="cls-allow"><?php esc_html_e( 'Full access (allow list)', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'full-access-allow-list' ); ?></h2>
+				<ul class="cls-howto">
+					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'sites listed here get a product in full without any license. It works fully and can update, whatever the product\'s settings say.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>partner.example.com</code></strong>: <?php esc_html_e( 'a domain alone covers every product.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>staging.example.com acme-widgets</code></strong>: <?php esc_html_e( 'a domain and a product slug covers only that product.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>*.agency.example</code></strong>: <?php esc_html_e( 'covers agency.example and every name under it.', 'cielo-license-server' ); ?></li>
+					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Lines starting with # are notes.', 'cielo-license-server' ); ?></li>
+				</ul>
+				<textarea id="cls-allow-list" name="allow_list" rows="5" class="large-text code" placeholder="<?php echo esc_attr( "partner.example.com\nstaging.example.com acme-widgets\n*.agency.example" ); ?>"><?php echo esc_textarea( cls_allow_list_text() ); ?></textarea>
+				</div>
+				<div class="cls-section">
+				<h2 id="cls-test-domains"><?php esc_html_e( 'Test and staging sites', 'cielo-license-server' ); ?></h2>
+				<ul class="cls-howto">
+					<li><strong><?php esc_html_e( 'What it does:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'sites whose address matches a line here can be activated without using up one of the license\'s sites. localhost, *.local, *.test, *.example and private IP addresses always count as test sites.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>*.wpengine.com</code></strong>: <?php esc_html_e( 'wpengine.com and every name under it.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>staging.*</code></strong>: <?php esc_html_e( 'any address starting with staging.', 'cielo-license-server' ); ?></li>
+					<li><strong><code>shop-copy.example.com</code></strong>: <?php esc_html_e( 'that address only.', 'cielo-license-server' ); ?></li>
+					<li><strong><?php esc_html_e( 'One per line.', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'Empty the box to have none; Reset brings back the built-in list. Changes apply to new activations; sites already active stay as they are.', 'cielo-license-server' ); ?></li>
+				</ul>
+				<textarea id="cls-test-domains-box" name="test_domains" rows="6" class="large-text code"><?php echo esc_textarea( implode( "\n", cls_test_domains() ) ); ?></textarea>
+				<p><label><input type="checkbox" name="test_domains_reset" value="1"> <?php esc_html_e( 'Reset to the built-in list', 'cielo-license-server' ); ?></label>
+				<span class="description"><?php echo esc_html( implode( ', ', cls_default_test_domains() ) ); ?></span></p>
+				</div>
+				</div>
+				<?php CLS_Tabs::open( 'plugins', $tab ); ?>
+				<div class="cls-section">
+				<h2 id="cls-client-plugins"><?php esc_html_e( 'Address and signing key', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-api-url"><?php esc_html_e( 'License API address', 'cielo-license-server' ); ?></label></th>
 						<td><input type="url" id="cls-api-url" name="api_url" class="large-text code" value="<?php echo esc_attr( get_option( 'cls_api_url', '' ) ); ?>" placeholder="<?php echo esc_attr( rest_url( CLS_API::NS . '/' ) ); ?>">
@@ -990,6 +1045,20 @@ class CLS_Admin {
 							</p>
 						<?php endif; ?>
 						</td></tr>
+				</table>
+				</div>
+				<div class="cls-section">
+				<h2 id="cls-github"><?php esc_html_e( 'GitHub', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr><th><label for="cls-token"><?php esc_html_e( 'GitHub token', 'cielo-license-server' ); ?></label></th>
+						<td><input type="password" id="cls-token" name="github_token" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( get_option( 'cls_github_token', '' ) ? __( 'Saved (leave empty to keep)', 'cielo-license-server' ) : '' ); ?>">
+						<label><input type="checkbox" name="github_token_clear" value="1"> <?php esc_html_e( 'Remove', 'cielo-license-server' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Optional. A read-only token raises GitHub\'s limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets "Fill in from GitHub" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos).', 'cielo-license-server' ); ?></p></td></tr>
+				</table>
+				</div>
+				<div class="cls-section">
+				<h2 id="cls-older"><?php esc_html_e( 'Older plugins', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-legacy"><?php esc_html_e( 'Product for older clients', 'cielo-license-server' ); ?></label></th>
 						<td><select id="cls-legacy" name="legacy_product">
 							<option value=""><?php esc_html_e( 'Any product (not recommended)', 'cielo-license-server' ); ?></option>
@@ -998,6 +1067,13 @@ class CLS_Admin {
 							<?php endforeach; ?>
 						</select>
 						<p class="description"><?php esc_html_e( 'Plugins built for version 1.0 send no product. Their calls count as this product, so keys for other products are refused.', 'cielo-license-server' ); ?></p></td></tr>
+				</table>
+				</div>
+				</div>
+				<?php CLS_Tabs::open( 'advanced', $tab ); ?>
+				<div class="cls-section">
+				<h2 id="cls-proxy"><?php esc_html_e( 'Cloudflare and other proxies', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
 					<tr><th><label for="cls-ip"><?php esc_html_e( 'Visitor address from', 'cielo-license-server' ); ?></label></th>
 						<td><select id="cls-ip" name="ip_header">
 							<option value=""><?php esc_html_e( 'The connection (no proxy in front of this site)', 'cielo-license-server' ); ?></option>
@@ -1009,22 +1085,33 @@ class CLS_Admin {
 					<tr><th><label for="cls-proxies"><?php esc_html_e( 'Trusted proxy addresses', 'cielo-license-server' ); ?></label></th>
 						<td><textarea id="cls-proxies" name="trusted_proxies" class="large-text code" rows="2"><?php echo esc_textarea( get_option( 'cls_trusted_proxies', '' ) ); ?></textarea>
 						<p class="description"><?php esc_html_e( 'For X-Real-IP and X-Forwarded-For only: addresses or ranges (such as 10.0.0.0/8) of your own proxy, one per line. The header is ignored on requests from anywhere else. Not needed for Cloudflare.', 'cielo-license-server' ); ?></p></td></tr>
-					<tr><th><label for="cls-token"><?php esc_html_e( 'GitHub token', 'cielo-license-server' ); ?></label></th>
-						<td><input type="password" id="cls-token" name="github_token" class="regular-text" autocomplete="off" value="" placeholder="<?php echo esc_attr( get_option( 'cls_github_token', '' ) ? __( 'Saved (leave empty to keep)', 'cielo-license-server' ) : '' ); ?>">
-						<label><input type="checkbox" name="github_token_clear" value="1"> <?php esc_html_e( 'Remove', 'cielo-license-server' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Optional. A read-only token raises GitHub\'s limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets "Fill in from GitHub" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos).', 'cielo-license-server' ); ?></p></td></tr>
+				</table>
+				<?php self::cloudflare_help(); ?>
+				</div>
+				<div class="cls-section">
+				<h2 id="cls-delete"><?php esc_html_e( 'Deleting the plugin', 'cielo-license-server' ); ?></h2>
+				<table class="form-table" role="presentation">
 					<tr><th><?php esc_html_e( 'When the plugin is deleted', 'cielo-license-server' ); ?></th>
 						<td><label><input type="checkbox" name="remove_data" value="1" <?php checked( (bool) get_option( 'cls_remove_data', false ) ); ?>> <?php esc_html_e( 'Remove all license data when the plugin is deleted', 'cielo-license-server' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Off by default: deleting the plugin keeps every license, setting and log, so installing it again brings them back. When ticked, deleting the plugin (Plugins > Delete, not Deactivate) removes all licenses, sites, reports, the audit and email logs, these settings and the signing key kept in the database, at once and without asking again. Download the signing key backup and a backup of all licenses (Licenses > Setup) first: client plugins cannot trust a new key.', 'cielo-license-server' ); ?></p></td></tr>
+						<p class="description"><?php esc_html_e( 'Off by default: deleting the plugin keeps every license, setting and log, so installing it again brings them back. When ticked, deleting the plugin (Plugins > Delete, not Deactivate) removes all licenses, sites, reports, the audit and email logs, these settings and the signing key kept in the database, at once and without asking again. Download the signing key backup and a backup of all licenses (both under Licenses > Setup) first: client plugins cannot trust a new key.', 'cielo-license-server' ); ?></p></td></tr>
 				</table>
-				<?php submit_button(); ?>
+				</div>
+				</div>
+				<?php CLS_Tabs::open( 'products plans store rules plugins advanced', $tab, 'cls-savebar' ); ?>
+					<?php submit_button( '', 'primary', 'submit', false ); ?>
+					<span class="cls-unsaved" role="status"></span>
+					<span class="description"><?php esc_html_e( 'Saves Products, Plans, Store, Site rules, Client plugins and Advanced together. Emails and Webhooks have their own button.', 'cielo-license-server' ); ?></span>
+				</div>
 			</form>
-			<?php CLS_Emails::section(); ?>
-			<?php CLS_Webhooks::section(); ?>
-			<?php self::cloudflare_help(); ?>
+			<?php CLS_Tabs::open( 'emails', $tab ); ?>
+				<?php CLS_Emails::section(); ?>
+			</div>
+			<?php CLS_Tabs::open( 'webhooks', $tab ); ?>
+				<?php CLS_Webhooks::section(); ?>
+			</div>
 			<script>
 			( function () {
-				// Open all / Close all, and open a closed card when one of its fields needs fixing before saving.
+				// Open all / Close all.
 				document.querySelectorAll( '[data-cls-cards]' ).forEach( function ( button ) {
 					button.addEventListener( 'click', function () {
 						document.querySelectorAll( '#' + button.getAttribute( 'data-cls-cards' ) + ' > details' ).forEach( function ( card ) {
@@ -1061,16 +1148,24 @@ class CLS_Admin {
 						} );
 					} );
 				} );
-				document.addEventListener( 'invalid', function ( e ) {
-					var card = e.target.closest && e.target.closest( 'details' );
-					if ( card ) {
-						card.open = true;
-					}
-				}, true );
 			}() );
 			</script>
 		</div>
 		<?php
+	}
+
+	/** After a product is added or filled in from GitHub and saved: its downloads, right there. */
+	private static function next_step() {
+		$ready    = isset( $_GET['ready'] ) ? array_map( 'sanitize_key', explode( ',', sanitize_text_field( wp_unslash( $_GET['ready'] ) ) ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows links after a redirect.
+		$products = cls_products();
+		foreach ( array_unique( $ready ) as $slug ) {
+			if ( ! isset( $products[ $slug ] ) ) {
+				continue;
+			}
+			echo '<div class="notice notice-info cls-next"><p><strong>' . esc_html( sprintf( /* translators: %s: product name */ __( '%s is ready. Next: put these in the plugin.', 'cielo-license-server' ), $products[ $slug ]['name'] ) ) . '</strong></p><p>';
+			CLS_Integrate::buttons( $slug );
+			echo ' <a href="' . esc_url( add_query_arg( 'product', $slug, CLS_Tabs::url( 'cls-integrate' ) ) ) . '">' . esc_html__( 'All the steps', 'cielo-license-server' ) . '</a></p></div>';
+		}
 	}
 
 	/* ---------- Settings: Products and Plans cards ---------- */
@@ -1125,9 +1220,9 @@ class CLS_Admin {
 			'paid'       => array(
 				__( 'Paid licenses and sites', 'cielo-license-server' ),
 				'paid-licenses',
-				__( 'Keys sold through WooCommerce, and how many sites a new license covers. Plans below can sell more than one kind.', 'cielo-license-server' ),
+				__( 'Keys sold through WooCommerce, and how many sites a new license covers. The Plans tab can sell more than one kind.', 'cielo-license-server' ),
 				array(
-					'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses, unless a price is set below.', 'cielo-license-server' ), '0' ),
+					'woo_product_id' => array( __( 'WooCommerce product id', 'cielo-license-server' ), 'number', __( 'The WooCommerce product that sells this license (Products > All Products shows the id when you point at a product). 0: no paid licenses, unless a price is set next to it.', 'cielo-license-server' ), '0' ),
 					/* translators: %s: currency code */
 					'price'          => array( sprintf( __( 'Price (%s)', 'cielo-license-server' ), CLS_Prices::currency() ), 'text', __( 'What a paid license costs, such as 49 or 9.99. This server keeps the WooCommerce product at this price; with product id 0 it makes a draft product for you. Empty: set the price in WooCommerce instead.', 'cielo-license-server' ), '' ),
 					'paid_expires'   => array( __( 'Paid updates end', 'cielo-license-server' ), 'text', __( 'How long a paid license gets updates, counted from the order: a date, a length of time (+1 year), or empty for lifetime.', 'cielo-license-server' ), '+1 year' ),
@@ -1141,11 +1236,11 @@ class CLS_Admin {
 			'updates'    => array(
 				__( 'Updates', 'cielo-license-server' ),
 				'where-updates-come-from',
-				__( 'Where sites download new versions, and who is offered betas. Only sites whose license includes updates are told where to download, unless "Sites without a license" below is Can update.', 'cielo-license-server' ),
+				__( 'Where sites download new versions, and who is offered betas. Only sites whose license includes updates are told where to download, unless "Updates without a license" (under Sites without a license) is Can update.', 'cielo-license-server' ),
 				array(
 					'updates_from' => array( __( 'Updates from', 'cielo-license-server' ), 'select', '', array(
 						'github' => array( $updates_from['github'], __( 'the default. The plugin finds the newest release of the GitHub repo and downloads its zip from GitHub, so release files must be public.', 'cielo-license-server' ) ),
-						'url'    => array( $updates_from['url'], __( 'the same, from the latest.json address below.', 'cielo-license-server' ) ),
+						'url'    => array( $updates_from['url'], __( 'the same, from the latest.json address next to it.', 'cielo-license-server' ) ),
 						'server' => array( $updates_from['server'], __( 'a one-hour link on this server that works only for that site. Use it for zips that must stay private.', 'cielo-license-server' ) ),
 					) ),
 					'updates_url'  => array( __( 'latest.json address', 'cielo-license-server' ), 'url', __( 'Only for Another host: an https:// address of a JSON file with version, package, sha256 and an optional beta.', 'cielo-license-server' ), 'https://downloads.example.com/acme-widgets/latest.json' ),
@@ -1174,13 +1269,13 @@ class CLS_Admin {
 						'full'     => array( $features['full'], __( 'the default. Every feature works.', 'cielo-license-server' ) ),
 						'licensed' => array( $features['licensed'], __( 'the plugin turns off its licensed (premium) features until it has a license. The plugin itself keeps working.', 'cielo-license-server' ) ),
 					) ),
-					'free_features' => array( __( 'Premium features that stay free', 'cielo-license-server' ), 'text', __( 'With Need a license: the feature keys (see Premium features below) that work without one all the same, separated by commas. Empty: every premium feature needs a license.', 'cielo-license-server' ), 'export-pdf' ),
+					'free_features' => array( __( 'Premium features that stay free', 'cielo-license-server' ), 'text', __( 'With Need a license: the feature keys (see Premium features) that work without one all the same, separated by commas. Empty: every premium feature needs a license.', 'cielo-license-server' ), 'export-pdf' ),
 					'trial_days'    => array( __( 'Free trial (days)', 'cielo-license-server' ), 'number', __( 'With Need a license: a new site uses everything for this many days, counted from its first check-in. Reinstalling the plugin does not start it again. 0: no trial.', 'cielo-license-server' ), '0' ),
 					'grace_days'    => array( __( 'Grace days after a license ends', 'cielo-license-server' ), 'number', __( 'With Need a license: the premium features keep working for this many days after a license ends, so a late renewal breaks nothing. 0: none.', 'cielo-license-server' ), '0' ),
 					'ended'         => array( __( 'After a license or trial ends', 'cielo-license-server' ), 'select', __( 'With Need a license. When features work fully without a license, they do after one ends too.', 'cielo-license-server' ), array(
 						'same' => array( $ended['same'], __( 'the default. The premium features turn off; the plugin keeps working.', 'cielo-license-server' ) ),
 						'full' => array( $ended['full'], __( 'everything keeps working. Updates follow Updates without a license.', 'cielo-license-server' ) ),
-						'stop' => array( $ended['stop'], __( 'the whole plugin stops. Only plugins that say what stopping means for them can (see Premium features below); the others turn their premium features off.', 'cielo-license-server' ) ),
+						'stop' => array( $ended['stop'], __( 'the whole plugin stops. Only plugins that say what stopping means for them can (see Premium features); the others turn their premium features off.', 'cielo-license-server' ) ),
 					) ),
 					'usage_terms'   => array( __( 'Usage terms shown in the plugin', 'cielo-license-server' ), 'textarea', __( 'A few plain sentences for the site\'s administrator, shown in the License box, such as how many sites one license covers. Up to 1000 characters. Empty: nothing is shown.', 'cielo-license-server' ), '' ),
 				),
@@ -1383,14 +1478,14 @@ class CLS_Admin {
 			<?php if ( '' !== $url ) : ?>
 				<?php esc_html_e( 'It also has its own address on the shared sign-up page:', 'cielo-license-server' ); ?> <a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $url ); ?></a>
 			<?php else : ?>
-				<?php esc_html_e( 'Or pick one shared sign-up page for every product under Store > Sign-up page below.', 'cielo-license-server' ); ?>
+				<?php esc_html_e( 'Or pick one shared sign-up page for every product on the Store tab, under Sign-up page.', 'cielo-license-server' ); ?>
 			<?php endif; ?>
 			</p>
 		</div>
 		<?php
 	}
 
-	/** Settings > Customer pages: where the sign-up and My licenses pages take their colors. */
+	/** Settings > Store > Customer pages: where the sign-up and My licenses pages take their colors. */
 	private static function look_section() {
 		$look     = CLS_Theme::setting();
 		$detected = CLS_Theme::detect();
@@ -1529,6 +1624,7 @@ class CLS_Admin {
 		$plan_rows[] = array();
 		?>
 		<h2 id="cls-plans"><?php esc_html_e( 'Plans', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'plans-several-license-types-per-plugin', __( 'Help: Plans', 'cielo-license-server' ) ); ?></h2>
+		<details class="cls-how"><summary><?php esc_html_e( 'How this works', 'cielo-license-server' ); ?></summary>
 		<ul class="cls-howto">
 			<li><strong><?php esc_html_e( 'A plan is one kind of license for a plugin,', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'such as Lifetime, Yearly, Monthly, or a Templates pack, each sold by its own WooCommerce product.', 'cielo-license-server' ); ?></li>
 			<li><strong><?php esc_html_e( 'Built in:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'every plugin already has a "free" plan (its free sign-up) and a "paid" plan (its WooCommerce product id and Paid updates end), both with updates only. Add a plan with slug free or paid to change one.', 'cielo-license-server' ); ?></li>
@@ -1538,6 +1634,7 @@ class CLS_Admin {
 			<li><strong><?php esc_html_e( 'Renewals:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'buying a dated plan again within 30 days of its end, or after it ended, renews the same key from its end date.', 'cielo-license-server' ); ?></li>
 			<li><strong><?php esc_html_e( 'Changes reach every license on the plan:', 'cielo-license-server' ); ?></strong> <?php esc_html_e( 'change what a plan includes and all its licenses change. One license can get its own list on its license screen.', 'cielo-license-server' ); ?></li>
 		</ul>
+		</details>
 		<?php self::card_tools( 'cls-plan-cards' ); ?>
 		<div class="cls-cards" id="cls-plan-cards">
 		<?php
@@ -1780,9 +1877,7 @@ class CLS_Admin {
 		}
 		update_option( 'cls_terms_text', isset( $_POST['terms_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['terms_text'] ) ) : '' );
 		cls_terms_record(); // A changed text becomes a new version; licenses keep the version they accepted.
-		$reminders = isset( $_POST['reminders'] ) ? sanitize_key( wp_unslash( $_POST['reminders'] ) ) : 'paid';
 		update_option( 'cls_remove_data', ! empty( $_POST['remove_data'] ), false );
-		update_option( 'cls_reminders', array_key_exists( $reminders, CLS_Reminders::choices() ) ? $reminders : 'paid' );
 		update_option( 'cls_look', CLS_Theme::clean( isset( $_POST['look'] ) ? map_deep( wp_unslash( $_POST['look'] ), 'sanitize_text_field' ) : array() ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by map_deep and clean().
 		CLS_Theme::forget();
 		update_option( 'cls_news_text', isset( $_POST['news_text'] ) ? sanitize_text_field( wp_unslash( $_POST['news_text'] ) ) : '' );
@@ -1805,14 +1900,24 @@ class CLS_Admin {
 		foreach ( $notify as $slug ) {
 			wp_schedule_single_event( time(), 'cls_send_end_notices', array( $slug ) );
 		}
+		$tab  = isset( $_POST['cls_tab'] ) ? sanitize_key( wp_unslash( $_POST['cls_tab'] ) ) : '';
 		$args = array( 'saved' => 1 );
+		// A new product, or one filled in from GitHub: offer its files next.
+		$filled = isset( $_POST['cls_filled'] ) ? sanitize_key( wp_unslash( $_POST['cls_filled'] ) ) : '';
+		$new    = array_keys( array_diff_key( $products, $old ) );
+		if ( isset( $products[ $filled ] ) ) {
+			$new[] = $filled;
+		}
+		if ( $new ) {
+			$args['ready'] = rawurlencode( implode( ',', array_unique( $new ) ) );
+		}
 		if ( $too_soon ) {
 			$args['too_soon'] = rawurlencode( implode( ', ', $too_soon ) );
 		}
 		if ( $bad_price ) {
 			$args['bad_price'] = rawurlencode( implode( ', ', $bad_price ) );
 		}
-		wp_safe_redirect( add_query_arg( $args, admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' ) ) );
+		wp_safe_redirect( add_query_arg( $args, CLS_Tabs::url( 'cls-settings', array_key_exists( $tab, CLS_Tabs::settings() ) ? $tab : '' ) ) );
 		exit;
 	}
 }

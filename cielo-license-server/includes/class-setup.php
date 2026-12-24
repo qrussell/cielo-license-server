@@ -57,7 +57,9 @@ class CLS_Setup {
 	/** Each step: [ done (bool|null for "check yourself"), title, what to do (HTML allowed: a, code, strong) ]. */
 	public static function steps() {
 		$products  = cls_products();
-		$settings  = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' );
+		$settings  = function ( $tab, $label ) {
+			return '<a href="' . esc_url( CLS_Tabs::url( 'cls-settings', $tab ) ) . '">' . esc_html( $label ) . '</a>';
+		};
 		$signup    = self::page_with( 'cielo_license_signup' );
 		$account   = self::page_with( 'cielo_my_licenses' );
 		$saved_url = (string) get_option( 'cls_account_url', '' );
@@ -72,25 +74,30 @@ class CLS_Setup {
 			(bool) $products,
 			__( 'Add your plugins', 'cielo-license-server' ),
 			sprintf(
-				/* translators: 1: link to Settings, 2: list of product ids */
-				__( 'One row per plugin under <a href="%1$s">Settings</a> &gt; Products: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %2$s.', 'cielo-license-server' ),
-				esc_url( $settings ),
+				/* translators: 1: link to Settings > Products, 2: list of product ids */
+				__( 'One card per plugin under %1$s: slug, name, GitHub repo, free sign-up dates, sites at a time. Products now: %2$s.', 'cielo-license-server' ),
+				$settings( 'products', __( 'Settings > Products', 'cielo-license-server' ) ),
 				$products ? esc_html( implode( ', ', array_keys( $products ) ) ) : esc_html__( 'none', 'cielo-license-server' )
 			),
 		);
 		$steps[] = array(
 			$products ? (bool) $plans_set : false,
 			__( 'Set up plans (license types)', 'cielo-license-server' ),
-			__( 'Each plugin has a "free" plan (its free sign-up) and a "paid" plan (its WooCommerce product), with updates only. Add rows under Settings &gt; Plans for lifetime, yearly, template or add-on licenses. To give free licenses templates too, add a row with plan slug <code>free</code>, term blank and includes <code>updates, templates</code>.', 'cielo-license-server' ),
+			sprintf(
+				/* translators: %s: link to Settings > Plans */
+				__( 'Each plugin has a "free" plan (its free sign-up) and a "paid" plan (its WooCommerce product), with updates only. Add plans under %s for lifetime, yearly, template or add-on licenses. To give free licenses templates too, add a plan with plan slug <code>free</code>, term blank and includes <code>updates, templates</code>.', 'cielo-license-server' ),
+				$settings( 'plans', __( 'Settings > Plans', 'cielo-license-server' ) )
+			),
 		);
 		$steps[] = array(
 			(bool) ( $signup && $account && $saved_url ),
 			__( 'Make the sign-up and My licenses pages', 'cielo-license-server' ),
 			sprintf(
-				/* translators: 1: sign-up page state, 2: My licenses page state */
-				__( 'A page with <code>[cielo_license_signup product="slug"]</code> (now: %1$s), and a page with <code>[cielo_my_licenses]</code> whose address is saved in Settings (now: %2$s).', 'cielo-license-server' ),
+				/* translators: 1: sign-up page state, 2: My licenses page state, 3: link to Settings > Store */
+				__( 'A page with <code>[cielo_license_signup product="slug"]</code> (now: %1$s), and a page with <code>[cielo_my_licenses]</code> whose address is saved under %3$s (now: %2$s).', 'cielo-license-server' ),
 				$signup ? '<a href="' . esc_url( get_permalink( $signup ) ) . '">' . esc_html( get_the_title( $signup ) ) . '</a>' : esc_html__( 'missing', 'cielo-license-server' ),
-				$account && $saved_url ? '<a href="' . esc_url( $saved_url ) . '">' . esc_html( $saved_url ) . '</a>' : esc_html__( 'missing', 'cielo-license-server' )
+				$account && $saved_url ? '<a href="' . esc_url( $saved_url ) . '">' . esc_html( $saved_url ) . '</a>' : esc_html__( 'missing', 'cielo-license-server' ),
+				$settings( 'store', __( 'Settings > Store', 'cielo-license-server' ) )
 			),
 		);
 		$steps[] = array(
@@ -102,15 +109,20 @@ class CLS_Setup {
 			'' !== $api_url && is_array( $checked ) && ! empty( $checked['ok'] ) && $checked['url'] === cls_api_url(),
 			__( 'Give the license API its own address', 'cielo-license-server' ),
 			sprintf(
-				/* translators: %s: current address */
-				__( 'Optional but recommended. Add a DNS CNAME record such as <code>licenses</code> pointing at the domain of this site (host name only, no path), add <code>licenses.example.com</code> to this site on your host (cPanel: Domains &gt; Create a New Domain with Share document root; otherwise a domain alias) so it does not answer 404, make sure it has HTTPS, then enter <code>https://licenses.example.com/wp-json/cielo-licenses/v1/</code> as License API address in Settings, then press Check the address below. Now: <code>%s</code>.', 'cielo-license-server' ),
-				esc_html( cls_api_url() )
+				/* translators: 1: current address, 2: link to Settings > Client plugins */
+				__( 'Optional but recommended. Add a DNS CNAME record such as <code>licenses</code> pointing at the domain of this site (host name only, no path), add <code>licenses.example.com</code> to this site on your host (cPanel: Domains &gt; Create a New Domain with Share document root; otherwise a domain alias) so it does not answer 404, make sure it has HTTPS, then enter <code>https://licenses.example.com/wp-json/cielo-licenses/v1/</code> as License API address under %2$s, then press Check the address below. Now: <code>%1$s</code>.', 'cielo-license-server' ),
+				esc_html( cls_api_url() ),
+				$settings( 'plugins', __( 'Settings > Client plugins', 'cielo-license-server' ) )
 			),
 		);
 		$steps[] = array(
 			'' !== CLS_Signing::public_key() ? null : false,
 			__( 'Build the public key into each client plugin', 'cielo-license-server' ),
-			__( 'Copy the public key below into each plugin that uses this server, with the License API address. Plugins then refuse any answer or update that did not come from this server.', 'cielo-license-server' ),
+			sprintf(
+				/* translators: %s: address of the Signing key tab */
+				__( 'Copy the public key on the <a href="%s">Signing key</a> tab into each plugin that uses this server, with the License API address. Plugins then refuse any answer or update that did not come from this server.', 'cielo-license-server' ),
+				esc_url( CLS_Tabs::url( 'cls-setup', 'key' ) )
+			),
 		);
 		$steps[] = array(
 			'ok' === $key['constant'] && ! $key['db_copy'],
@@ -121,23 +133,28 @@ class CLS_Setup {
 			'' !== $header ? true : null,
 			__( 'Behind Cloudflare? Set the visitor address and add a rate limiting rule', 'cielo-license-server' ),
 			sprintf(
-				/* translators: %s: link to the rule steps */
-				__( 'Choose CF-Connecting-IP under Settings &gt; Visitor address from, then add the rule described at the <a href="%s">bottom of Settings</a>. Not behind a proxy? Nothing to do.', 'cielo-license-server' ),
-				esc_url( $settings . '#cls-cloudflare' )
+				/* translators: %s: link to Settings > Advanced */
+				__( 'Choose CF-Connecting-IP under %s &gt; Visitor address from, then add the rule described there. Not behind a proxy? Nothing to do.', 'cielo-license-server' ),
+				$settings( 'advanced', __( 'Settings > Advanced', 'cielo-license-server' ) )
 			),
 		);
 		$steps[] = array(
 			'' !== (string) get_option( 'cls_legacy_product', '' ) ? true : null,
 			__( 'Older client plugins', 'cielo-license-server' ),
-			__( 'If plugins built for version 1.0 use this server, pick their product under Settings &gt; Product for older clients, so other products\' keys are refused.', 'cielo-license-server' ),
+			sprintf(
+				/* translators: %s: link to Settings > Client plugins */
+				__( 'If plugins built for version 1.0 use this server, pick their product under %s &gt; Product for older clients, so other products\' keys are refused.', 'cielo-license-server' ),
+				$settings( 'plugins', __( 'Settings > Client plugins', 'cielo-license-server' ) )
+			),
 		);
 		$steps[] = array(
 			null,
 			__( 'Terms and privacy', 'cielo-license-server' ),
 			sprintf(
-				/* translators: %s: link to Settings > Privacy */
-				__( 'Have the License terms in Settings checked before launch, and add the suggested text to your <a href="%s">privacy policy</a> (license emails, accounts for paid orders, domains, check-ins, news consent).', 'cielo-license-server' ),
-				esc_url( admin_url( 'options-privacy.php?tab=policyguide' ) )
+				/* translators: 1: link to WordPress's Settings > Privacy, 2: link to Settings > Store */
+				__( 'Have the License terms under %2$s checked before launch, and add the suggested text to your <a href="%1$s">privacy policy</a> (license emails, accounts for paid orders, domains, check-ins, news consent).', 'cielo-license-server' ),
+				esc_url( admin_url( 'options-privacy.php?tab=policyguide' ) ),
+				$settings( 'store', __( 'Settings > Store', 'cielo-license-server' ) )
 			),
 		);
 		$steps[] = array(
@@ -156,7 +173,7 @@ class CLS_Setup {
 
 	/** What the signing key step says, for each state of CLS_Signing::key_state(). */
 	private static function key_step_text( $key ) {
-		$how = __( 'Anyone with the key can sign answers and point every client plugin at an update, and a database backup or leak would carry it. Download the key backup below, keep it in a password manager, and add its <code>define( \'CLS_SIGNING_SECRET\', … );</code> line to wp-config.php. Then press Remove the copy in the database below.', 'cielo-license-server' );
+		$how = __( 'Anyone with the key can sign answers and point every client plugin at an update, and a database backup or leak would carry it. Download the key backup on the Signing key tab of Licenses > Setup, keep it in a password manager, and add its <code>define( \'CLS_SIGNING_SECRET\', … );</code> line to wp-config.php. Then press Remove the copy in the database there.', 'cielo-license-server' );
 		if ( 'invalid' === $key['constant'] ) {
 			return '<strong>' . __( 'CLS_SIGNING_SECRET in wp-config.php is not a valid key, so answers are not signed and client plugins refuse them. Paste the line from the key backup again.', 'cielo-license-server' ) . '</strong>';
 		}
@@ -165,7 +182,7 @@ class CLS_Setup {
 			return '<strong>' . sprintf( __( 'CLS_SIGNING_SECRET in wp-config.php (key id %1$s) is not the key this store used before (key id %2$s). Answers are signed with the new key, which client plugins built with the old one refuse. Put back the line from the key backup, unless every client plugin already carries the new key.', 'cielo-license-server' ), esc_html( CLS_Signing::key_id() ), esc_html( $key['db_id'] ) ) . '</strong>';
 		}
 		if ( 'ok' === $key['constant'] && $key['db_copy'] ) {
-			return __( 'The key is in wp-config.php and is the same as the copy in the database. Press Remove the copy in the database below, so database backups no longer hold it.', 'cielo-license-server' );
+			return __( 'The key is in wp-config.php and is the same as the copy in the database. Press Remove the copy in the database on the Signing key tab of Licenses > Setup, so database backups no longer hold it.', 'cielo-license-server' );
 		}
 		if ( 'ok' === $key['constant'] ) {
 			return __( 'The key is kept in wp-config.php (CLS_SIGNING_SECRET) and nowhere in the database. Keep the key backup in a password manager: if it is lost, every client plugin needs an update with a new public key.', 'cielo-license-server' );
@@ -199,7 +216,7 @@ class CLS_Setup {
 		if ( 'invalid' !== $key['constant'] && false !== $key['same'] ) {
 			return;
 		}
-		$setup = admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' );
+		$setup = CLS_Tabs::url( 'cls-setup', 'key' );
 		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Cielo License Server:', 'cielo-license-server' ) . '</strong> ';
 		echo wp_kses( self::key_step_text( $key ), array( 'strong' => array(), 'code' => array() ) );
 		echo ' <a href="' . esc_url( $setup ) . '">' . esc_html__( 'Open Setup', 'cielo-license-server' ) . '</a></p></div>';
@@ -240,7 +257,7 @@ class CLS_Setup {
 				'color' => 'blue',
 			),
 			'description' => '<p>' . wp_kses( self::key_step_text( $key ), array( 'strong' => array(), 'code' => array() ) ) . '</p>',
-			'actions'     => '<p><a href="' . esc_url( admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) ) . '">' . esc_html__( 'Open Licenses > Setup', 'cielo-license-server' ) . '</a></p>',
+			'actions'     => '<p><a href="' . esc_url( CLS_Tabs::url( 'cls-setup', 'key' ) ) . '">' . esc_html__( 'Open Licenses > Setup', 'cielo-license-server' ) . '</a></p>',
 			'test'        => 'cls_signing_key',
 		);
 	}
@@ -288,12 +305,16 @@ class CLS_Setup {
 		$ready  = count( array_filter( $steps, function ( $s ) {
 			return true === $s[0];
 		} ) );
+		$tabs   = CLS_Tabs::setup();
+		$tab    = CLS_Tabs::current( $tabs );
 		?>
 		<div class="wrap cls-setup">
 			<h1><?php esc_html_e( 'Set up the license server', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store', __( 'Help guide', 'cielo-license-server' ) ); ?></h1>
 			<?php if ( isset( $notes[ $done ] ) ) : ?>
 				<div class="notice notice-<?php echo esc_attr( $notes[ $done ][0] ); ?>"><p><?php echo esc_html( $notes[ $done ][1] ); ?></p></div>
 			<?php endif; ?>
+			<?php CLS_Tabs::nav( 'cls-setup', $tabs, $tab ); ?>
+			<?php CLS_Tabs::open( 'checklist', $tab ); ?>
 			<p>
 			<?php
 			/* translators: 1: steps done, 2: steps that can be checked */
@@ -315,7 +336,18 @@ class CLS_Setup {
 					<?php echo wp_kses( $step[2], array( 'a' => array( 'href' => array() ), 'code' => array(), 'strong' => array() ) ); ?></li>
 			<?php endforeach; ?>
 			</ol>
-
+			<div class="cls-section">
+			<h2 id="cls-checks"><?php esc_html_e( 'Checks', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '10-troubleshooting', __( 'Help: Troubleshooting', 'cielo-license-server' ) ); ?></h2>
+			<p>
+			<?php
+			self::button( 'cls_check_address', __( 'Check the address', 'cielo-license-server' ) );
+			self::button( 'cls_test_email', __( 'Send me a test email', 'cielo-license-server' ) );
+			?>
+			</p>
+			</div>
+			</div>
+			<?php CLS_Tabs::open( 'key', $tab ); ?>
+			<div class="cls-section">
 			<h2><?php esc_html_e( 'Public key for client plugins', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
 			<?php if ( '' === $public ) : ?>
 				<p><strong><?php esc_html_e( 'Answers cannot be signed: this server\'s PHP has no sodium extension.', 'cielo-license-server' ); ?></strong></p>
@@ -338,16 +370,10 @@ class CLS_Setup {
 				</script>
 			<?php endif; ?>
 
-			<h2><?php esc_html_e( 'Checks and backups', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '10-troubleshooting', __( 'Help: Troubleshooting', 'cielo-license-server' ) ); ?></h2>
-			<p>
-			<?php
-			self::button( 'cls_check_address', __( 'Check the address', 'cielo-license-server' ) );
-			self::button( 'cls_test_email', __( 'Send me a test email', 'cielo-license-server' ) );
-			self::button( 'cls_backup_key', __( 'Download the signing key backup', 'cielo-license-server' ), true );
-			self::button( 'cls_backup_licenses', __( 'Download a backup of all licenses', 'cielo-license-server' ) );
-			self::button( 'cls_export_csv', __( 'Download licenses as CSV', 'cielo-license-server' ) );
-			?>
-			</p>
+			</div>
+			<div class="cls-section">
+			<h2 id="cls-key-backup"><?php esc_html_e( 'Back up the signing key', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( '3-set-up-your-store' ); ?></h2>
+			<p><?php self::button( 'cls_backup_key', __( 'Download the signing key backup', 'cielo-license-server' ), true ); ?></p>
 			<?php $key = CLS_Signing::key_state(); ?>
 			<?php if ( 'ok' === $key['constant'] && $key['db_copy'] && true === $key['same'] ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -369,12 +395,34 @@ class CLS_Setup {
 				esc_html_e( 'The signing key has not been backed up yet.', 'cielo-license-server' );
 			}
 			echo ' ';
-			esc_html_e( 'The key backup is a secret: anyone with it can sign answers as this server. The licenses backup (JSON) holds every license, its sites and history, and these settings, without the signing key; it is personal data, so store it safely. Full database backups are still needed (your host or a backup plugin).', 'cielo-license-server' );
+			esc_html_e( 'The key backup is a secret: anyone with it can sign answers as this server.', 'cielo-license-server' );
 			?>
 			</p>
+			</div>
+			<div class="cls-section">
 			<?php self::rotation_section(); ?>
+			</div>
+			</div>
+			<?php CLS_Tabs::open( 'backups', $tab ); ?>
+			<div class="cls-section">
+			<h2 id="cls-backup"><?php esc_html_e( 'Back up licenses', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'back-up-and-restore-licenses' ); ?></h2>
+			<p>
+			<?php
+			self::button( 'cls_backup_licenses', __( 'Download a backup of all licenses', 'cielo-license-server' ) );
+			self::button( 'cls_export_csv', __( 'Download licenses as CSV', 'cielo-license-server' ) );
+			?>
+			</p>
+			<p class="description"><?php esc_html_e( 'The licenses backup (JSON) holds every license, its sites and history, and the store\'s settings, without the signing key; it is personal data, so store it safely. Full database backups are still needed (your host or a backup plugin).', 'cielo-license-server' ); ?></p>
+			</div>
+			<div class="cls-section">
 			<?php CLS_Restore::section(); ?>
+			</div>
+			</div>
+			<?php CLS_Tabs::open( 'closing', $tab ); ?>
+			<div class="cls-section">
 			<?php CLS_Closing::section(); ?>
+			</div>
+			</div>
 		</div>
 		<?php
 	}
@@ -387,7 +435,7 @@ class CLS_Setup {
 	}
 
 	private static function back( $done ) {
-		wp_safe_redirect( add_query_arg( 'cls_done', $done, admin_url( 'edit.php?post_type=cielo_license&page=cls-setup' ) ) );
+		wp_safe_redirect( add_query_arg( 'cls_done', $done, CLS_Tabs::url( 'cls-setup', 0 === strpos( $done, 'key_' ) ? 'key' : 'checklist' ) ) );
 		exit;
 	}
 

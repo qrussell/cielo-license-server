@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.10 (unreleased)
+
+Settings and Setup are in tabs, with a box that finds any setting. Only the store's own admin screens change: nothing in the License API or the SDK, so plugins need no new release.
+
+### New
+- **Tabs on Licenses > Settings**: Products, Plans, Store, Emails, Site rules, Client plugins, Webhooks and Advanced, instead of one long page. A product card has a button for each group of its fields.
+- **Tabs on Licenses > Setup**: Checklist, Signing key, Backup and restore, Close or move. The checklist's steps link to the tab they are about.
+- **Adding a product in one go** (Settings > Products > Set up a product from GitHub): the field shows the pattern of the address and where to find its parts, a repo without a `cielo-license.json` gets its ID, name and repo filled in from its name, and after saving the SDK and `cielo-license.json` are there to download. Licenses > Integrate links to the form for a plugin that is not in its list.
+- **Find a setting** (top right of Settings): looks through every tab, product and plan by name and description, opens the right tab and card and highlights the field. It also finds what is on other screens, such as backups and the test email.
+
+### Changes
+- The Licenses menu is in groups: licenses and sites first, then Settings and Library, then Setup, Integrate and Nodes, then the audit log. The names and addresses are the same, but *Licenses* now opens the list of licenses instead of Setup. Links to the pages from before the tabs open the right tab.
+- **Save Changes** stays in view, saves its tabs together and comes back to the tab you were on. Leaving with unsaved changes asks first.
+- *Renewal reminders* moved to the Emails tab and is saved with *Save emails*. The long instructions above Products and Plans are folded under *How this works*.
+
 ## 1.4.9 (2026-12-24)
 
 Plugins finish an update while the license server is down, and customers read the real reason when a release is held back. Both need SDK 1.2.6 in the plugin: download it again from Licenses > Integrate and ship it with your next release.

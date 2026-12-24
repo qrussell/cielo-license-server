@@ -93,14 +93,14 @@ class CLS_Import {
 				'not_found',
 				'' === $token
 					/* translators: %s: file name */
-					? sprintf( __( 'No %s found. If the repo is private, save a GitHub token (with read access to its contents) under Client plugins below, then try again.', 'cielo-license-server' ), self::FILE )
+					? sprintf( __( 'No %s found. If the repo is private, save a GitHub token (with read access to its contents) on the Client plugins tab, then try again.', 'cielo-license-server' ), self::FILE )
 					/* translators: %s: file name */
 					: sprintf( __( 'No %s found in that repo, or the saved GitHub token can\'t read it.', 'cielo-license-server' ), self::FILE )
 			);
 		}
 		if ( 200 !== $code ) {
 			/* translators: %d: HTTP status */
-			return new WP_Error( 'refused', sprintf( __( 'GitHub refused the request (HTTP %d). A GitHub token under Client plugins below may help.', 'cielo-license-server' ), $code ) );
+			return new WP_Error( 'refused', sprintf( __( 'GitHub refused the request (HTTP %d). A GitHub token on the Client plugins tab may help.', 'cielo-license-server' ), $code ) );
 		}
 		$body = (string) wp_remote_retrieve_body( $response );
 		$data = strlen( $body ) <= 65536 ? json_decode( $body, true ) : null;
@@ -184,6 +184,47 @@ class CLS_Import {
 		);
 	}
 
+	/**
+	 * For a repo without cielo-license.json, as a new plugin's is: a product with the
+	 * ID, name and repo from the repo's own name, and the defaults for the rest.
+	 *
+	 * @param string   $repo  owner/name.
+	 * @param WP_Error $error What to say when the repo can't be seen either.
+	 * @return array|WP_Error As rows(), with basics => true.
+	 */
+	private static function basics( $repo, $error ) {
+		foreach ( cls_products() as $slug => $product ) {
+			if ( 0 === strcasecmp( $product['repo'], $repo ) || strtolower( basename( $repo ) ) === $slug ) {
+				/* translators: 1: product name, 2: file name */
+				return new WP_Error( 'exists', sprintf( __( '%1$s is a product here already, and its repo has no %2$s to read. Change it on its card; download the file under Licenses > Integrate.', 'cielo-license-server' ), $product['name'], self::FILE ) );
+			}
+		}
+		$token    = (string) get_option( 'cls_github_token', '' );
+		$response = wp_remote_get(
+			'https://api.github.com/repos/' . $repo,
+			array(
+				'timeout' => 15,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'Cielo-License-Server',
+				) + ( '' !== $token ? array( 'Authorization' => 'Bearer ' . $token ) : array() ),
+			)
+		);
+		$info = is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ? null : json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $info ) || empty( $info['full_name'] ) || ! is_string( $info['full_name'] ) ) {
+			return $error;
+		}
+		$name = basename( $info['full_name'] );
+		$rows = self::rows(
+			array(
+				'slug' => str_replace( '.', '-', strtolower( $name ) ),
+				'name' => ucwords( trim( strtr( $name, '-_.', '   ' ) ) ),
+			),
+			$info['full_name']
+		);
+		return is_wp_error( $rows ) ? $rows : $rows + array( 'basics' => true );
+	}
+
 	/** admin-post: read the file, keep the rows for the settings page, go back to it. */
 	public static function handle() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -192,19 +233,22 @@ class CLS_Import {
 		check_admin_referer( 'cls_import_product', 'cls_import_nonce' );
 		$link             = isset( $_POST['github_link'] ) ? sanitize_text_field( wp_unslash( $_POST['github_link'] ) ) : '';
 		list( $repo, $ref ) = self::parse_link( $link );
-		$back             = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings' );
+		$back             = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&tab=products' );
 		if ( '' === $repo ) {
-			$result = new WP_Error( 'bad_link', __( 'Paste a GitHub repo link, such as https://github.com/owner/plugin, or owner/plugin.', 'cielo-license-server' ) );
+			$result = new WP_Error( 'bad_link', __( 'Paste the GitHub repo address, such as https://github.com/acme/acme-widgets: the account name, then the repo name.', 'cielo-license-server' ) );
 		} else {
 			$data   = self::fetch( $repo, $ref );
 			$result = is_wp_error( $data ) ? $data : self::rows( $data, $repo );
+			if ( is_wp_error( $data ) && 'not_found' === $data->get_error_code() && '' === $ref ) {
+				$result = self::basics( $repo, $data );
+			}
 		}
 		if ( is_wp_error( $result ) ) {
 			set_transient( self::key(), array( 'error' => $result->get_error_message() ), 10 * MINUTE_IN_SECONDS );
 		} else {
 			set_transient( self::key(), $result, 10 * MINUTE_IN_SECONDS );
 		}
-		wp_safe_redirect( add_query_arg( 'imported', 1, $back ) . '#cls-products' );
+		wp_safe_redirect( add_query_arg( 'imported', 1, $back ) );
 		exit;
 	}
 

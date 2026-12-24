@@ -54,7 +54,7 @@ Rules:
 
 Download it from the store's **Licenses > Integrate** page for the product and put it next to the main plugin file. **Now**
 
-The plugin reads only three parts of it; the other fields are the store's (Settings > *Set up a product from GitHub* reads the same file back) and the plugin ignores them.
+The plugin reads only three parts of it; the other fields are the store's (Settings > Products > *Set up a product from GitHub* reads the same file back) and the plugin ignores them.
 
 | Field | Read by the plugin | Rule |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ A product that never receives a closing instruction follows the outage rules in 
 
 The store can also name a **successor**, the server that takes over, with or without a closing. **Now** (SDK 1.2.5). Products trust the store's signing key, not its address, so a move signed with the current key needs no emergency release; the old server stays on until every active installation has moved.
 
-1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > *Download a backup of all licenses*); the new server imports them with *Restore licenses* (dry run first, keys kept, nothing overwritten; tick the box that adds the products). It keeps the same signing key, or, if it gets a new one, the announcement carries the new public key and key id, vouched for by the current key.
+1. **Set up the new server.** The old server exports licenses, plans, product settings and installations (Licenses > Setup > Backup and restore > *Download a backup of all licenses*); the new server imports them with *Restore licenses* (dry run first, keys kept, nothing overwritten; tick the box that adds the products). It keeps the same signing key, or, if it gets a new one, the announcement carries the new public key and key id, vouched for by the current key.
 2. **Register the new domain with active installations.** From the notice onward, the old server's signed answers carry `successor` (address, public key and key id when it changes, effective date). Each installation saves the new address and, from the effective date, asks it first, with the old address as its fallback. The old key stays trusted only for answers dated before that day.
 3. **Ship the new address in the next release of every product.** Download `cielo-license.json` again from the new server's Licenses > Integrate (new address first, plus the new key if there is one) and release every plugin and software product with it.
 4. **Watch Installations.** Licenses > Installations shows each site's version and the server address it called. The old server's Setup page counts the installs that still check in there.

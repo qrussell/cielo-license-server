@@ -234,7 +234,7 @@ class CLS_Prices {
 		}
 		list( $slug, $plan_slug, $plan ) = $found;
 		$product = cls_product( $slug );
-		$url     = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings#cls-plans' );
+		$url     = admin_url( 'edit.php?post_type=cielo_license&page=cls-settings&tab=plans#cls-plans' );
 		?>
 		<p class="cls-price-note" style="background:#f0f6fc;border-left:4px solid #2271b1;padding:8px 12px;margin:8px 12px;">
 			<?php
