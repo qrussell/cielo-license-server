@@ -1,6 +1,6 @@
 # Cielo License Server: guide for plugin developers
 
-How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.8.
+How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.9.
 
 - [1. What a license does](#1-what-a-license-does)
 - [2. How the pieces fit](#2-how-the-pieces-fit)
@@ -608,12 +608,21 @@ The version is in `cielo-license/cielo-license.php`. Store settings that need so
 | 1.2.3 | **Check for updates** link on the Plugins page |
 | 1.2.4 | `cielo_license_allowed()` for [premium features](#premium-features), and update checks in the background, so no page waits for the store |
 | 1.2.5 | Signed product terms: trials, what happens when a license ends, grace days, closing and moving a store, several server addresses and a backup; plans with prices, paid add-ons, the library and **Manage my subscription** in the License box; tells the store when the plugin is turned off or deleted |
+| 1.2.6 | An update the store allowed also installs [while the store gives no answer](#updates-while-the-store-is-down), and the administrator reads why an update has no download, for example because its zip was replaced |
 
 To upgrade, replace the `cielo-license/` folder with a new download from Licenses > Integrate, and ship it in your next release. If you download `cielo-license.json` again too, put your own `release_keys` back into its `client` block: the store doesn't know them.
 
 ### Check for updates link
 
-With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that the plugin is up to date, or that no server answered. There is nothing to add to your plugin. Make sure the link is there in every release.
+With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that you are holding it back (SDK 1.2.6), that the plugin is up to date, or that no server answered. There is nothing to add to your plugin. Make sure the link is there in every release.
+
+### Updates while the store is down
+
+A plugin asks the store again right before it installs an update. With SDK 1.2.6, when no address answers, or the store is busy, it goes by the last answer the store signed for that site, for up to 30 days. A new version stays offered and installs, also as an automatic update. With an older SDK the update fails with "The license server did not answer" until the store is back.
+
+- The zip still has to match the checksum you pinned, and a required release signature still counts.
+- A refusal stands: a site whose last answer was *revoked* or *ended* gets nothing, nor does one whose license has ended since (unless the product lets sites without a license update). A license you revoke during the outage is refused once the store answers again.
+- It works for *GitHub releases* and *Another host*. Zips from *This server* need the store: their links last one hour.
 
 ### Client rules
 
@@ -621,7 +630,7 @@ The drop-in client already does these (docs/API.md, "Rules for client plugins").
 
 1. **Address:** call the License API address, from a constant or filter, with a short built-in list of fallbacks tried in order when one can't be reached (network error or HTTP 5xx; never on a refusal).
 2. **Signatures:** check `signature` with the built-in public key (by `kid`). Refuse an answer that is unsigned, wrongly signed, for another site, or more than 24 hours from the site's clock, and treat it like an unreachable server.
-3. **Packages:** install an update only from a signed `package`, and only if the zip matches `package_sha256` (or, for a newer beta than the store announced, GitHub's digest or the latest.json `sha256`). A zip with no checksum at all is refused. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale.
+3. **Packages:** install an update only from a signed `package`, and only if the zip matches `package_sha256` (or, for a newer beta than the store announced, GitHub's digest or the latest.json `sha256`). A zip with no checksum at all is refused. The drop-in client asks for a fresh signed answer when the update starts, so the one-hour link never goes stale. When there is no answer, go by the last signed one for this site only if it named a `github:` or `url:` package and nothing in it has ended since; any later signed answer, a refusal too, replaces it.
 4. **Offline grace:** when the server can't be reached, keep the last good answer; after 30 days show a notice in the License box. Never switch features off.
 5. **Site moves:** a copy on another domain is unlicensed (it asks only as a site without a license) until activated there.
 6. **Plans:** offer updates only when `includes` has `updates`; unlock templates or add-ons only from a signed answer that includes them.
@@ -640,7 +649,7 @@ Licenses > Settings > **Renewal reminders** emails the owner 30 days and 7 days 
 
 ## 7. Publish releases
 
-Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against the SHA-256 the store pinned: the first time the store sees a release it downloads the zip once and keeps its hash, so a zip replaced on GitHub later is never installed (the store warns you instead). The store never hosts or passes on the zip.
+Where sites get the zip is set per product with **Updates from** (section 4); the plugin follows the server's signed answer and never picks a source itself. With *GitHub releases* (the default) the plugin downloads the **first asset of the newest GitHub release** straight from GitHub, checked against the SHA-256 the store pinned: the first time the store sees a release it downloads the zip once and keeps its hash, so a zip replaced on GitHub later is never installed: the store warns you, and sites are told that you are holding the version back (SDK 1.2.6). **Never replace a release's zip; publish a new version instead.** The store never hosts or passes on the zip.
 
 1. Raise the `Version:` in your plugin header. Keep `Requires at least`, `Requires PHP` and `Tested up to` current in `readme.txt`: the server reads them at the release's tag and WordPress then holds back the update on sites that can't run it. The GitHub release text becomes the **View details** changelog. (With *Another host*, put `requires`, `requires_php`, `tested` and `changelog` in latest.json.)
 2. Build the zip. Its top folder must be your plugin's folder name (for example `acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
@@ -899,6 +908,8 @@ What the License box shows, why, and what to do:
 | `expired` | *Updates through* has passed. | Renew (WooCommerce, same key) or extend by hand. |
 | `site_blocked` | You blocked the site under Licenses > Sites. | *Unblock this site* on its page. |
 | `revoked` | You turned it off, or a refund did. | Set *Status* back to Active if that was a mistake. |
+| "The store is holding back version …" (SDK 1.2.6; older ones say the license server did not answer) | The release's zip was replaced after the store first saw that version, so its checksum changed. Your store's admin screens show a warning too. | If you replaced it yourself, publish the new zip as a new version, or put the first zip back. If not, check who can publish on that GitHub account or host. |
+| "The new version could not be found where the store publishes it" (SDK 1.2.6) | GitHub or the other host did not answer the site, or the release is gone from there. | Check the release, and that the site can reach GitHub or the host. Try again later. |
 | "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Settings), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
 | `rate_limited` (HTTP 429) | Too many calls: 60 per 10 minutes for one site or key; from one address, 600 per 10 minutes with known keys or no key (120 with unknown keys), or 30 unknown keys an hour. The filter `cls_rate_limits` changes the numbers. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
 | Update shows, no "Update now" | No valid license on this site, its plan doesn't include updates, or support has ended. | Activate a license; check the plan's *Includes*; check the status above. |

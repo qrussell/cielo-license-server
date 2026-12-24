@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.9 (2026-12-24)
+
+Plugins finish an update while the license server is down, and customers read the real reason when a release is held back. Both need SDK 1.2.6 in the plugin: download it again from Licenses > Integrate and ship it with your next release.
+
+### New
+- **Updates finish while the license server is down** (SDK 1.2.6). When no address answers, or the server is busy, a plugin goes by the last answer the store signed for that site, for up to 30 days: a new version stays offered and installs, from GitHub or another host, against the checksum the store pinned. A refusal still stands, a license that has ended since gets nothing (unless the product lets sites without a license update), and a product whose zips come from *This server* has to wait for it.
+
+### Fixes
+- **A release whose zip was replaced under the same version** was rightly held back, but customers read "The license server did not answer". With SDK 1.2.6 the update message, the Plugins screen and *Check for updates* say that the store holds the version back and why. The server names the reason in the new, unsigned field `held` of `update` answers.
+- The update message also tells apart a busy license server, a release that can't be found on GitHub or the other host, and a store with no download to offer.
+
 ## 1.4.8 (2026-12-23)
 
 Plugins on the same website as the license server can be updated again, and offline keys: a license made by hand that an app checks without internet. To update that website itself from 1.4.7 or older, upload the zip once (see Fixes).

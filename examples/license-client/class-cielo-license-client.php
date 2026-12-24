@@ -96,7 +96,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Cielo_License_Client {
 
 	/** This client's version (the SDK's, which ships it). */
-	const VERSION = '1.2.5';
+	const VERSION = '1.2.6';
 
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
@@ -112,6 +112,9 @@ class Cielo_License_Client {
 
 	/** Whether the last call reached no license server. */
 	protected $unreachable = false;
+
+	/** @var WP_Error|null Why the last call got no usable answer (no address answered, or the server is busy). */
+	protected $no_answer = null;
 
 	/** Seconds one call may take while nobody waits for it (WP-Cron, or after the page was sent). */
 	const TIMEOUT = 5;
@@ -376,7 +379,7 @@ class Cielo_License_Client {
 		} elseif ( ! $release ) {
 			$result = 'none';
 		} elseif ( version_compare( $release['version'], $current, '>' ) ) {
-			$result = '' !== $release['package'] ? 'new' : 'locked';
+			$result = '' !== $release['package'] ? 'new' : ( '' !== $this->held_text() ? 'held' : 'locked' );
 		} else {
 			$result = 'none';
 		}
@@ -411,6 +414,10 @@ class Cielo_License_Client {
 		} elseif ( 'locked' === $parts[1] ) {
 			/* translators: 1: plugin name, 2: version */
 			$text  = sprintf( __( '%1$s %2$s is available, but this site needs a license to download it.', 'cielo-license-client' ), $name, $ver );
+			$class = 'notice-warning';
+		} elseif ( 'held' === $parts[1] ) {
+			/* translators: 1: plugin name, 2: version */
+			$text  = sprintf( __( '%1$s %2$s is out, but the store is holding it back: its file was replaced after it was published. The update comes once the store has published a new version.', 'cielo-license-client' ), $name, $ver );
 			$class = 'notice-warning';
 		} elseif ( 'none' === $parts[1] ) {
 			/* translators: 1: plugin name, 2: version */
@@ -607,13 +614,16 @@ class Cielo_License_Client {
 			$this->keep_offers( $action, $data );
 			$this->reached( true );
 			$this->unreachable = false;
+			$this->no_answer   = null;
 			if ( 'rate_limited' === $data['status'] ) {
-				return new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
+				$this->no_answer = new WP_Error( 'license_rate_limited', __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' ) );
+				return $this->no_answer;
 			}
 			return $data;
 		}
 		$this->reached( false );
 		$this->unreachable = true;
+		$this->no_answer   = $error;
 		return $error;
 	}
 
@@ -1731,6 +1741,9 @@ class Cielo_License_Client {
 		);
 		if ( is_wp_error( $data ) || 'no_license' !== $data['status'] ) {
 			set_transient( $cache, array(), $this->retry_after() );
+			if ( ! is_wp_error( $data ) ) {
+				delete_transient( $cache . '_last' ); // A refusal: what an earlier answer allowed no longer counts.
+			}
 			return null;
 		}
 		$this->keep_answer( $cache, $data );
@@ -1894,18 +1907,100 @@ class Cielo_License_Client {
 	/* ---------- WordPress updates ---------- */
 
 	/**
-	 * The update the server's signed answer allows, or null.
+	 * The update answer to go by: the store's, or, while it gives none (no address
+	 * answers, or it is busy), the last one it signed, as far as that still allows
+	 * an update from GitHub or another host. Any signed answer since then, a
+	 * refusal too, has replaced it.
+	 *
+	 * @return array|null
+	 */
+	protected function answer( $fresh = false ) {
+		$data = $this->check( $fresh );
+		return is_array( $data ) && ! empty( $data['status'] ) ? $data : $this->last_allowed();
+	}
+
+	/**
+	 * The last signed update answer (kept for 30 days), if this site may still
+	 * update by it without asking the store: it was given to this site, it names a
+	 * GitHub repo or another host (a link to the store itself lasts an hour and
+	 * needs the store), and neither the license nor the product's updates have
+	 * ended since.
+	 *
+	 * @return array|null
+	 */
+	protected function last_allowed() {
+		$license  = $this->get();
+		$licensed = '' !== $license['key'] && $this->site() === $license['site'];
+		$data     = get_transient( ( $licensed ? 'cls_client_' : 'cls_client_anon_' ) . md5( $this->args['option'] ) . '_last' );
+		if ( ! is_array( $data ) || empty( $data['status'] ) || ! isset( $data['package'], $data['signature']['site'] ) || $this->site() !== $data['signature']['site'] ) {
+			return null;
+		}
+		if ( ! preg_match( '/^(github|url):/', (string) $data['package'] ) ) {
+			return null;
+		}
+		$end = isset( $data['updates_end'] ) ? (string) $data['updates_end'] : '';
+		if ( '' !== $end && strtotime( $end . ' 23:59:59 UTC' ) < time() ) {
+			return null;
+		}
+		if ( 'valid' === $data['status'] && ! $this->is_active() && 'update' !== $this->offers()['unlicensed'] ) {
+			return null; // The license has ended since, and this product's updates need one.
+		}
+		return $data;
+	}
+
+	/** Why the store gives this site no download of a release it would otherwise get, or ''. */
+	protected function held_text() {
+		$data = $this->answer();
+		if ( ! $data || empty( $data['held'] ) || ! empty( $data['package'] ) ) {
+			return '';
+		}
+		/* translators: %s: version number */
+		return sprintf( __( 'The store is holding back version %s: its file was replaced after it was published, so it can no longer be trusted. Nothing is wrong on this site, and the installed version keeps working. The update comes once the store has published a new version.', 'cielo-license-client' ), isset( $data['new_version'] ) ? sanitize_text_field( (string) $data['new_version'] ) : '' );
+	}
+
+	/** After download_package() asked for an update and got no download: why, in words. */
+	protected function no_download_text() {
+		if ( $this->closed() ) {
+			return $this->closing_text();
+		}
+		$held = $this->held_text();
+		if ( '' !== $held ) {
+			return $held;
+		}
+		$license = $this->get();
+		$here    = '' !== $license['key'] && $this->site() === $license['site'];
+		$status  = $here ? $license['status'] : '';
+		$anyone  = 'update' === $this->offers()['unlicensed']; // Sites without a license may update too.
+		if ( $this->no_answer && ( ! $here || $anyone || $this->is_active() ) ) {
+			return $this->no_answer->get_error_message();
+		}
+		$data = $this->no_answer ? null : $this->answer();
+		if ( $data && ! empty( $data['package'] ) ) {
+			return __( 'The new version could not be found where the store publishes it (GitHub or another host). Please try again later.', 'cielo-license-client' );
+		}
+		if ( $this->is_active() && ! $anyone && ! $this->includes( 'updates' ) ) {
+			return $this->status_text( 'no_updates' );
+		}
+		if ( $this->is_active() || ( $anyone && 'site_blocked' !== $status ) ) {
+			return __( 'The store offers no download of a new version right now. Please try again later.', 'cielo-license-client' );
+		}
+		return $this->status_text( 'valid' === $status ? 'expired' : $status ); // Still "valid" here: its end date has passed.
+	}
+
+	/**
+	 * The update the server's signed answer allows, or null. While the store gives
+	 * no answer, its last one counts (see answer()).
 	 *
 	 * @param bool $fresh Ask the server (and GitHub or the other host) again.
 	 * @return array|null { version, package ('' when this site may not download
 	 *                    it), sha256 }
 	 */
 	public function latest( $fresh = false ) {
-		$data = $this->check( $fresh );
+		$data = $this->answer( $fresh );
 		if ( $this->closed() ) {
 			return null; // No updates after the store closed.
 		}
-		if ( ! is_array( $data ) || empty( $data['status'] ) ) {
+		if ( ! $data ) {
 			return null;
 		}
 		$release = array(
@@ -2080,7 +2175,8 @@ class Cielo_License_Client {
 	 * Downloads this plugin's update from a fresh signed answer (and a fresh
 	 * look at the GitHub repo or host it points to) instead of the link saved
 	 * in WordPress's update list, and refuses a zip that does not match the
-	 * SHA-256 given for it.
+	 * SHA-256 given for it. When the store gives no answer, the last signed one
+	 * counts (see answer()), so an outage doesn't stop an update it allowed.
 	 *
 	 * @param false|string|WP_Error $reply      Another filter's answer.
 	 * @param string                $package    The package WordPress would download.
@@ -2096,13 +2192,7 @@ class Cielo_License_Client {
 		$release       = $this->latest( true );
 		$this->clicked = false;
 		if ( ! $release || '' === $release['package'] ) {
-			$license = $this->get();
-			if ( $this->is_active() ) {
-				$status = $this->includes( 'updates' ) ? 'unreachable' : 'no_updates';
-			} else {
-				$status = '' !== $license['key'] && '' !== $license['status'] ? $license['status'] : 'none';
-			}
-			return new WP_Error( 'license_package', $this->status_text( $status ) );
+			return new WP_Error( 'license_package', $this->no_download_text() );
 		}
 		if ( ! function_exists( 'download_url' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -2178,7 +2268,7 @@ class Cielo_License_Client {
 	 * requires, requires_php, tested (version numbers), changelog (Markdown), date.
 	 */
 	public function info() {
-		$data = $this->check();
+		$data = $this->answer();
 		$info = is_array( $data ) && isset( $data['info'] ) && is_array( $data['info'] ) ? $data['info'] : array();
 		$out  = array();
 		foreach ( array( 'requires', 'requires_php', 'tested' ) as $key ) {
@@ -2271,6 +2361,11 @@ class Cielo_License_Client {
 	/** Under "There is a new version…" on the Plugins screen: why there is no "update now" link. */
 	public function update_message( $plugin_data, $response ) {
 		if ( ! empty( $response->package ) ) {
+			return;
+		}
+		$held = $this->held_text();
+		if ( '' !== $held ) {
+			echo ' <strong>' . esc_html( $held ) . '</strong>';
 			return;
 		}
 		echo ' <strong>' . esc_html( $this->status_text( $this->is_active() ? ( $this->includes( 'updates' ) ? 'valid' : 'no_updates' ) : $this->get()['status'] ) ) . '</strong>';
