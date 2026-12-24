@@ -81,6 +81,8 @@ check('a product that is here already is not filled with defaults', 'is a produc
 check('a repo that is not there says so', 'No cielo-license.json found' in fill('acme/nope'))
 i = s.get(BASE + '&page=cls-integrate').text
 check('Integrate links to the form for a product that is not listed', 'Not in the list?' in i and 'tab=products#cls-from-github' in i)
+i = s.get(BASE + '&page=cls-integrate&product=recipe-box').text
+check('Integrate: the list, the button and its name are of the same plugin', re.findall(r'data-shown="([^"]*)"', i) == ['recipe-box'] and re.search(r'value="recipe-box"[^>]*selected', i) and re.findall(r'what=config[^"]*product=([\w-]+)', html.unescape(i)) == ['recipe-box'] and 'cielo-license.json for <span class="cls-config-name">Recipe Box</span>' in i, re.findall(r'what=config[^"]*"', i))
 php("$p = get_option('cls_products'); unset($p['recipe-box']); update_option('cls_products', $p);")
 
 menu = re.search(r'<li[^>]*id="menu-posts-cielo_license".*?</ul>', page, re.S).group(0)
