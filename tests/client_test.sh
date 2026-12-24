@@ -649,6 +649,87 @@ switch ( getenv( 'STEP' ) ) {
 		delete_option( 'clt_release_keys' ); delete_option( 'clt_release_secret' );
 		$no_cache();
 		break;
+	case 'outage':
+		// An update the store allowed installs while the store gives no answer (SDK 1.2.6),
+		// with WordPress's own upgrader and its maintenance mode.
+		$calm = function () { global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%cls_rl_%'" ); wp_cache_flush(); }; $calm(); // So many calls would meet the store's limits.
+		$saved_products = get_option( 'cls_products' ); $plugin = 'acme-widgets/acme-widgets.php'; $path = WP_PLUGIN_DIR . '/' . $plugin; $code = file_get_contents( $path );
+		$folder = WP_PLUGIN_DIR . '/acme-widgets/'; $client_file = file_get_contents( $folder . 'class-cielo-license-client.php' );
+		$tmp = get_temp_dir() . 'clt-outage/acme-widgets'; wp_mkdir_p( $tmp );
+		file_put_contents( $tmp . '/acme-widgets.php', str_replace( 'Version: 1.0.0', 'Version: 2.0.0', $code ) ); file_put_contents( $tmp . '/class-cielo-license-client.php', $client_file );
+		require_once ABSPATH . 'wp-admin/includes/class-pclzip.php'; $zip_file = dirname( $tmp ) . '/notebook.zip';
+		$z = new PclZip( $zip_file ); $z->create( $tmp, PCLZIP_OPT_REMOVE_PATH, dirname( $tmp ) ); $bytes = file_get_contents( $zip_file );
+		$down = false; $served = $bytes; $github = true; $asked = 0;
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$down, &$served, &$github, &$asked, $bytes ) {
+			$answer = function ( $code, $body ) use ( $args ) { return array( 'headers' => array(), 'body' => $body, 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => $args['filename'] ); };
+			if ( false !== strpos( $url, '/cielo-licenses/v1/' ) && ( 'maintenance' === $down ? file_exists( ABSPATH . '.maintenance' ) : $down ) ) { $asked++; return $answer( 503, '' ); }
+			if ( 'https://api.github.com/repos/acme/notebook/releases?per_page=30' === $url ) { return $github ? $answer( 200, wp_json_encode( array( array( 'tag_name' => 'v2.0.0', 'draft' => false, 'prerelease' => false, 'assets' => array( array( 'name' => 'notebook.zip', 'browser_download_url' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'digest' => 'sha256:' . hash( 'sha256', $served ) ) ) ) ) ) ) : $answer( 500, '' ); }
+			if ( 0 === strpos( $url, 'https://github.com/acme/notebook/releases/download/' ) && ! empty( $args['filename'] ) ) { file_put_contents( $args['filename'], $served ); return $answer( 200, '' ); }
+			return $pre;
+		}, 20, 3 );
+		$pin = function ( $more = array() ) use ( $bytes ) { set_transient( 'cls_release_' . md5( 'acme/notebook' ), $more + array( 'version' => '2.0.0', 'zip' => 'https://github.com/acme/notebook/releases/download/v2.0.0/notebook.zip', 'sha256' => hash( 'sha256', $bytes ), 'pinned' => hash( 'sha256', $bytes ), 'swapped' => false ), HOUR_IN_SECONDS ); };
+		$get  = function () use ( $c, $plugin ) { $r = $c->download_package( false, 'stale', null, array( 'plugin' => $plugin ) ); return is_wp_error( $r ) ? $r->get_error_message() : 'file:' . hash_file( 'sha256', $r ); };
+		$good = 'file:' . hash( 'sha256', $bytes ); $late = 'The license server did not answer. Please try again later.';
+		// The store answers, then goes down; its last answer is all the site has.
+		$up   = function () use ( &$down, $c, $no_cache ) { $down = false; $no_cache(); $r = $c->check( true ); $down = true; return $r; };
+		$pin(); $set_product( array( 'updates_from' => 'github', 'repo' => 'acme/notebook', 'betas' => 'off', 'signed' => 'off', 'unlicensed' => 'nothing' ) );
+		$c->activate( 'pat@example.com', $key );
+
+		$up();
+		ok( 'outage: a licensed update still downloads, from the last signed answer', $good === ( $r = $get() ) && $asked > 0, $r );
+		$u = $item();
+		ok( 'outage: and stays offered after a check that failed', $u && '2.0.0' === $u->new_version && '' !== $u->package, $u );
+		$served = 'evil-bytes';
+		ok( 'outage: a zip replaced meanwhile is refused: the store\'s pinned checksum still counts', false !== strpos( $r = $get(), 'does not match' ), $r );
+		$served = $bytes;
+		$l = get_option( 'notebook_license' ); update_option( 'notebook_license', array( 'expires' => '2020-01-01' ) + $l );
+		ok( 'outage: a license that has ended since gets no update, and is told so', false !== strpos( $r = $get(), 'This license has ended' ), $r );
+		update_option( 'notebook_license', $l );
+		$kept = get_transient( 'cls_client_' . md5( 'notebook_license' ) . '_last' );
+		set_transient( 'cls_client_' . md5( 'notebook_license' ) . '_last', array( 'updates_end' => '2020-01-01' ) + $kept );
+		ok( 'outage: none after the product\'s last day of updates', $late === ( $r = $get() ), $r );
+		set_transient( 'cls_client_' . md5( 'notebook_license' ) . '_last', array( 'signature' => array( 'site' => 'other.example.com' ) ) + $kept );
+		ok( 'outage: an answer given to another site does not count', $late === ( $r = $get() ), $r );
+		update_post_meta( $id, '_license_status', 'revoked' ); $up();
+		ok( 'outage: a refusal before the outage stands', false !== strpos( $r = $get(), 'has been turned off' ), $r );
+		update_post_meta( $id, '_license_status', 'active' );
+		$set_product( array( 'updates_from' => 'server' ) ); $up();
+		ok( 'outage: a product whose zips come from the store itself has to wait for it', $late === ( $r = $get() ) && null === $item(), $r );
+		$set_product( array( 'updates_from' => 'github' ) ); $up(); $no_cache();
+		ok( 'outage: a site the store never answered gets nothing', $late === ( $r = $get() ), $r );
+
+		$down = false; $no_cache(); $github = false;
+		ok( 'when GitHub gives no release, the message is about that, not the license server', false !== strpos( $r = $get(), 'could not be found where the store publishes it' ), $r );
+		$github = true;
+
+		// The zip was replaced under the same version: the store holds it back and says so.
+		$pin( array( 'sha256' => str_repeat( '0', 64 ), 'swapped' => true ) ); $no_cache();
+		$r = $get();
+		ok( 'held: the customer is told that the store holds the version back, not that the server is down', false !== strpos( $r, 'The store is holding back version 2.0.0: its file was replaced' ), $r );
+		$u = $item(); ob_start(); $c->update_message( array(), $u ); $row = ob_get_clean();
+		ok( 'held: the Plugins screen says it too, with no download', '' === $u->package && false !== strpos( $row, 'holding back version 2.0.0' ), array( $u, $row ) );
+		$down = true;
+		ok( 'held: and an outage does not bring the download back', 0 !== strpos( $r = $get(), 'file:' ), $r );
+		$set_product( array( 'unlicensed' => 'update' ) ); $down = false; $l = get_option( 'notebook_license' ); delete_option( 'notebook_license' ); $no_cache();
+		ok( 'held: a site without a license is told the same', false !== strpos( $r = $get(), 'holding back version 2.0.0' ), $r );
+		wp_set_current_user( 1 ); $_GET['cls_updates'] = 'notebook_license:held'; $_GET['cls_version'] = '2.0.0'; ob_start(); $c->updates_notice(); $note = ob_get_clean();
+		ok( 'held: Check for updates has words for it', false !== strpos( $note, 'Acme Widgets 2.0.0 is out, but the store is holding it back' ), $note );
+		$pin(); $up();
+		ok( 'outage: a site without a license still updates when the product lets it', $good === ( $r = $get() ), $r );
+		update_option( 'notebook_license', $l );
+
+		// The whole update: the store answers until WordPress is in maintenance mode, as on its own site.
+		require_once ABSPATH . 'wp-admin/includes/admin.php'; require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		$calm(); $up(); $down = 'maintenance'; $asked = 0;
+		set_site_transient( 'update_plugins', (object) array( 'last_checked' => time(), 'checked' => array( $plugin => '1.0.0' ), 'response' => array( $plugin => $item() ), 'no_update' => array() ) );
+		$skin = new Automatic_Upgrader_Skin(); $done = ( new Plugin_Upgrader( $skin ) )->bulk_upgrade( array( $plugin ) );
+		$new  = get_file_data( $path, array( 'v' => 'Version' ) )['v'];
+		ok( 'outage: WordPress installs the update in maintenance mode, with the store answering 503', '2.0.0' === $new && $asked > 0 && ! empty( $done[ $plugin ] ) && ! is_wp_error( $done[ $plugin ] ) && is_plugin_active( $plugin ), array( $new, $asked, $done, $skin->get_upgrade_messages() ) );
+
+		wp_mkdir_p( $folder ); file_put_contents( $path, $code ); file_put_contents( $folder . 'class-cielo-license-client.php', $client_file );
+		array_map( 'unlink', array( $tmp . '/acme-widgets.php', $tmp . '/class-cielo-license-client.php', $zip_file ) ); rmdir( $tmp ); rmdir( dirname( $tmp ) );
+		update_option( 'cls_products', $saved_products ); delete_site_transient( 'update_plugins' ); delete_transient( 'cls_release_' . md5( 'acme/notebook' ) ); $no_cache(); $calm();
+		break;
 	case 'turned-off':
 		$told = array();
 		add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$told ) {
@@ -706,6 +787,7 @@ OUT=$( {
   run DOM=shop.example.net STEP=unchecked
   run DOM=shop.example.net STEP=signed-setup
   run DOM=shop.example.net STEP=signed
+  run DOM=shop.example.net STEP=outage
   run DOM=nolicense.example.org STEP=unlicensed
   run DOM=nolicense.example.org STEP=offers
   run DOM=local.test STEP=local-mode

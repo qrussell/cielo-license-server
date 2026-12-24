@@ -689,7 +689,8 @@ class CLS_API {
 		}
 		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );
 		if ( $release && ! empty( $release['swapped'] ) ) {
-			return $out; // The zip changed after this server pinned it: no site downloads it.
+			$out['held'] = 'zip_changed'; // The zip changed after this server pinned it: no site downloads it, and the plugin says why.
+			return $out;
 		}
 		$pinned = $release && ! empty( $release['pinned'] ) ? $release['pinned'] : ( $release && ! empty( $release['sha256'] ) ? $release['sha256'] : '' );
 		if ( '' !== $pinned ) {
