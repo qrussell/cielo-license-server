@@ -7,6 +7,7 @@ The guide has pictures, the Help tabs cover every screen, and the AI skill can s
 ### New
 - **AI skill**: `cielo-license-integration` now also configures a store with its owner (plans, prices, trials, free or paid), builds a new WordPress plugin from a tested starter, and finds out why a license or update does not work. It checks a `cielo-license.json` before the store reads it. Licenses > Integrate links to it.
 - **Pictures in the guide**, of every screen that has a section, and a table at the top that leads to the right one. `bin/screenshots/` takes them all again on a demo store.
+- **Videos** on [the website](https://license-server.cielocloud.org/): a one-minute introduction and a four-minute walkthrough with chapters, both with captions.
 - **Help tabs** (top right of each Licenses screen) list the sections on prices, premium features, site limits, add-ons, emails, webhooks, backups, the signing key and the AI skill. The audit log has one now.
 
 ### Fixes

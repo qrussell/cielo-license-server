@@ -8,6 +8,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 | Add a plugin to the store | [Set up a product from GitHub](#set-up-a-product-from-github) |
 | Choose free, paid, a trial or premium features | [Common set-ups](#common-set-ups) |
 | Put licensing in a plugin | [Quick start: the SDK](#quick-start-the-sdk-two-lines) |
+| Watch how it works | The [walkthrough](https://license-server.cielocloud.org/#walkthrough), 4 minutes, with chapters |
 | Have an AI assistant do it with you | [Work with an AI assistant](#work-with-an-ai-assistant) |
 | Release a new version | [Section 7](#7-publish-releases) |
 | Help a customer | [Section 8](#8-day-to-day) |

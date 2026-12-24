@@ -291,6 +291,19 @@ html.lk-js .lk-panels{display:block}
 .lk-lightbox button{position:fixed;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:#eef3ee;color:#0d1f1f;font:700 20px/1 var(--lk-body);cursor:pointer}
 .lk-tour-note{font-size:13px;color:var(--lk-muted)!important;margin:18px 0 0}
 
+/* Videos */
+.lk-video{margin:0;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:14px;overflow:hidden;box-shadow:var(--lk-shadow)}
+.lk-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#0d1f1f}
+.lk-video figcaption{padding:10px 14px;font-size:13.5px;color:var(--lk-muted);border-top:1px solid var(--lk-line)}
+.lk-walk{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;margin:0 0 40px;scroll-margin-top:84px;align-items:start}
+.lk-chapters{list-style:none;margin:0;padding:0}
+.lk-chapters button{display:flex;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--lk-ink);font:500 14.5px/1.35 var(--lk-body);text-align:left;cursor:pointer}
+.lk-chapters button:hover{background:var(--lk-card)}
+.lk-chapters button[aria-current]{background:var(--lk-card);box-shadow:inset 3px 0 0 var(--lk-accent)}
+.lk-chapters span{font:500 12px/1.6 var(--lk-mono);color:var(--lk-accent);min-width:30px}
+.lk-aihint{margin:24px 0 0;padding:14px 18px;background:var(--lk-card);border:1px solid var(--lk-line);border-radius:12px}
+@media (max-width:860px){.lk-walk{grid-template-columns:1fr}.lk-chapters{columns:2;column-gap:8px}.lk-chapters li{break-inside:avoid}}
+
 /* License */
 .lk-gpl{display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:start}
 .lk-gpl>*{min-width:0}
@@ -376,7 +389,7 @@ html.lk-js .lk-panels{display:block}
         <h1>Cielo License Server</h1>
         <p class="lk-tagline">Licensing and updates for the WordPress plugins you make, run from your own WordPress site. One-click free keys, paid keys from WooCommerce, an SDK you add in two lines, free trials and premium features you switch on from the store, and a count of every active install, licensed or not.</p>
         <div class="lk-cta">
-          <a class="lk-btn lk-btn-primary" href="#screens">See the screens</a>
+          <a class="lk-btn lk-btn-primary" href="#watch">Watch the video</a>
           <a class="lk-btn" href="https://github.com/qrussell/cielo-license-server/releases/latest" target="_top">Download</a>
         </div>
         <ul class="lk-facts">
@@ -406,6 +419,15 @@ html.lk-js .lk-panels{display:block}
     </div>
   </section>
 
+  <section id="watch" class="lk-sec">
+    <div class="lk-wrap">
+      <p class="lk-num">WATCH</p>
+      <h2>See it in a minute</h2>
+      <p class="lk-lead">From a repo address to a licensed, updating plugin. Prefer the details? The <a href="#walkthrough">four-minute walkthrough</a> shows every step.</p>
+      <figure class="lk-video"><video controls playsinline preload="none" width="1920" height="1080" poster="assets/video/promo-poster.webp" id="lk-v-promo" aria-label="Cielo License Server in one minute"><source src="assets/video/promo.mp4" type="video/mp4"><track kind="captions" src="assets/video/promo.en.vtt" srclang="en" label="English"><a href="assets/video/promo.mp4">Download the video</a></video><figcaption>56 seconds, with voice and captions.</figcaption></figure>
+    </div>
+  </section>
+
   <section id="how" class="lk-sec lk-band">
     <div class="lk-wrap">
       <p class="lk-num">HOW IT WORKS</p>
@@ -416,6 +438,7 @@ html.lk-js .lk-panels{display:block}
         <li><h3>Add it to your plugin</h3><p>Download the SDK and a ready-made cielo-license.json from Licenses › Integrate, then add two lines to your main plugin file. Your plugin gets a License page and updates in Dashboard › Updates.</p></li>
         <li><h3>Release and watch</h3><p>Tag a GitHub release. Sites get it at their next check, twice a day. Installations shows how many sites run each version, with or without a license.</p></li>
       </ol>
+      <p class="lk-aihint"><strong>Rather have AI do it with you?</strong> The free skill for Claude helps with each of these steps. Ask it to "set up my store for Task Board, free core, PDF export paid" or "add licensing to this plugin". <a href="#ai">Get the AI skill</a></p>
     </div>
   </section>
 
@@ -424,6 +447,11 @@ html.lk-js .lk-panels{display:block}
       <p class="lk-num">SCREENS</p>
       <h2>A tour of the real thing</h2>
       <p class="lk-lead">Screenshots of version <span class="js-version">1.4.10</span> on a test store with made-up customers and plugins (Task Board, Recipe Box, Project Docs). Select a screenshot to see it full size.</p>
+      <div class="lk-walk" id="walkthrough">
+        <figure class="lk-video"><video controls playsinline preload="none" width="1920" height="1080" poster="assets/video/walkthrough-poster.webp" id="lk-v-walkthrough" aria-label="Walkthrough: setting up the store, adding a plugin and running it day to day"><source src="assets/video/walkthrough.mp4" type="video/mp4"><track kind="captions" src="assets/video/walkthrough.en.vtt" srclang="en" label="English"><a href="assets/video/walkthrough.mp4">Download the video</a></video><figcaption>The whole thing in 4 minutes 19 seconds, with voice and captions.</figcaption></figure>
+        <ol class="lk-chapters lk-js-only" aria-label="Chapters"><li><button type="button" data-t="0"><span>0:00</span>Introduction</button></li><li><button type="button" data-t="11.7"><span>0:11</span>Set up your store</button></li><li><button type="button" data-t="43.7"><span>0:43</span>Add a plugin</button></li><li><button type="button" data-t="90.5"><span>1:30</span>Add it to your code</button></li><li><button type="button" data-t="118.8"><span>1:58</span>What your users see</button></li><li><button type="button" data-t="147.5"><span>2:27</span>Release an update</button></li><li><button type="button" data-t="171.3"><span>2:51</span>Day to day</button></li><li><button type="button" data-t="201.8"><span>3:21</span>Customers help themselves</button></li><li><button type="button" data-t="217.1"><span>3:37</span>Sell when you're ready</button></li><li><button type="button" data-t="238.9"><span>3:58</span>Find any setting</button></li></ol>
+      </div>
+      <h3 class="lk-h3">Screen by screen</h3>
       <div class="lk-tour">
         <div class="lk-tabs" role="tablist" aria-label="Screens" aria-orientation="vertical">
           <button type="button" role="tab" id="lk-tab-setup" aria-controls="lk-p-setup" aria-selected="true"><span>01</span>Setup<small>Twelve go-live steps</small></button>
@@ -654,7 +682,7 @@ if ( cielo_license_allowed( 'task-board', 'export-pdf' ) ) {
       <h3 class="lk-h3" id="ai">Let AI set it up with you</h3>
       <p>The <strong>cielo-license-integration</strong> skill teaches Claude how this server and its SDK work. Say what you want in your own words:</p>
       <ul class="lk-list">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Configure your store.</strong> "Free core, PDF export paid, $29 a year, 14 days free" becomes plans, settings and a cielo-license.json your store reads from GitHub.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Set up and configure your store.</strong> It goes through the first-time steps with you, and "free core, PDF export paid, $29 a year, 14 days free" becomes plans, settings and a cielo-license.json your store reads from GitHub.</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Build a new plugin.</strong> A starter with licensing, a premium feature gated the right way, tests, and a workflow that builds the release zip.</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Add licensing to a plugin or app you have.</strong> WordPress plugins through the SDK; themes, desktop apps and services through the API.</span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Find out what is wrong.</strong> From a status or message to its cause and what to change.</span></li>
@@ -979,6 +1007,28 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
   });
 
   /* Reveal on scroll (content shows without JS or with reduced motion). */
+  // The walkthrough's chapters, and only one video playing at a time.
+  var walk = document.getElementById('lk-v-walkthrough');
+  var chapters = Array.prototype.slice.call(document.querySelectorAll('.lk-chapters button'));
+  if (walk) {
+    chapters.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var go = function () { walk.currentTime = +b.getAttribute('data-t'); };
+        if (walk.readyState) { go(); } else { walk.addEventListener('loadedmetadata', go, { once: true }); }
+        var playing = walk.play();
+        if (playing) { playing.catch(function () {}); }
+      });
+    });
+    walk.addEventListener('timeupdate', function () {
+      var now = null;
+      chapters.forEach(function (b) { if (walk.currentTime >= +b.getAttribute('data-t') - 0.1) { now = b; } });
+      chapters.forEach(function (b) { if (b === now) { b.setAttribute('aria-current', 'true'); } else { b.removeAttribute('aria-current'); } });
+    });
+  }
+  document.querySelectorAll('video').forEach(function (v) {
+    v.addEventListener('play', function () { document.querySelectorAll('video').forEach(function (o) { if (o !== v) { o.pause(); } }); });
+  });
+
   var reveals = document.querySelectorAll('.lk-reveal');
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     var ro = new IntersectionObserver(function (es) {

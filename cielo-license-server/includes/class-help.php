@@ -117,6 +117,7 @@ class CLS_Help {
 			'cls-setup'        => array(
 				array( '3-set-up-your-store', __( 'Set up your store', 'cielo-license-server' ), __( 'Install, pages, store settings and the signing key, step by step.', 'cielo-license-server' ) ),
 				array( 'give-the-license-api-its-own-address', __( 'Give the license API its own address', 'cielo-license-server' ), __( 'A subdomain such as licenses.example.com: DNS, the web host and HTTPS.', 'cielo-license-server' ) ),
+				array( 'work-with-an-ai-assistant', __( 'Work with an AI assistant', 'cielo-license-server' ), __( 'A skill for Claude that sets up products, builds plugins and adds licensing.', 'cielo-license-server' ) ),
 				array( 'close-or-move-the-store', __( 'Close or move the store', 'cielo-license-server' ), __( 'Retire a product, stop the server, or move it to another address.', 'cielo-license-server' ) ),
 				array( 'change-the-signing-key', __( 'Change the signing key', 'cielo-license-server' ), __( 'Replace the key in two steps, so no plugin is cut off.', 'cielo-license-server' ) ),
 				array( 'back-up-and-restore-licenses', __( 'Back up and restore licenses', 'cielo-license-server' ), __( 'Download every license, restore a backup, or import from another license plugin.', 'cielo-license-server' ) ),
