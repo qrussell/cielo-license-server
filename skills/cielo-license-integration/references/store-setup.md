@@ -1,5 +1,7 @@
 # Setting up a product on the store
 
+Every screen and field. To work out with the owner what to choose, start with [configure-store.md](configure-store.md).
+
 For the store owner (or an agent helping them) on a WordPress site running Cielo License Server. Menu: **Licenses**.
 
 ## Go-live basics (Licenses > Setup)
@@ -71,7 +73,7 @@ Example (illustrative):
 
 ## `cielo-license.json` in the product repo
 
-Optional for the store, required for WordPress plugins (they read `slug`, `name`, `client`). Store-side fields:
+Optional for the store, required for WordPress plugins (they read `slug`, `name`, `client` and, for a site that never reached the store, `features`). Every field with its default; all are optional except `slug`:
 
 ```json
 {
@@ -83,23 +85,36 @@ Optional for the store, required for WordPress plugins (they read `slug`, `name`
   "free_expires": "",
   "paid_expires": "",
   "sites": 1,
+  "price": "",
   "buy_url": "https://shop.example.com/acme-widgets/",
   "woo_product_id": 0,
   "updates_from": "github",
   "updates_url": "",
   "unlicensed": "update",
   "features": "full",
+  "free_features": [],
+  "trial_days": 0,
+  "grace_days": 0,
+  "ended": "same",
+  "usage_terms": "",
+  "addon_of": "",
   "betas": "beta_sites",
   "signed": "off",
   "multisite": "network",
-  "price": "",
   "plans": {
     "free": { "name": "Free", "includes": ["updates"] },
-    "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": ["updates", "support"], "woo_product_id": 0 }
+    "yearly": { "name": "Yearly", "term": "+1 year", "sites": 1, "includes": ["updates", "support"], "price": "19", "woo_product_id": 0 }
   },
-  "client": { "servers": ["…"], "public_keys": { "…": "…" } }
+  "client": {
+    "premium_features": [],
+    "premium_off": "",
+    "closed_off": "",
+    "local_mode": "full"
+  }
 }
 ```
+
+Choices: `updates_from` `github`, `url`, `server` · `unlicensed` `update`, `notify`, `nothing` · `features` `full`, `licensed` · `ended` `same`, `full`, `stop` · `betas` `beta_sites`, `everyone`, `off` · `signed` `off`, `require` · `multisite` `network`, `site` · `local_mode` `full`, `free` · `includes` `updates`, `templates`, `addons`, `support`. The store replaces anything else with the default without saying so: run `scripts/check_config.py` first. The store adds `servers`, `public_keys` and the button settings to `client`.
 
 Leave `woo_product_id` 0 (store-specific; fill it in on the form). Never put support-end dates, keys or secrets in it. Licenses > Integrate produces a file with `client` filled in.
 

@@ -5,9 +5,9 @@ How every software product that uses Cielo License Server must integrate with it
 | | |
 | --- | --- |
 | Standard version | 1 (2026-12-22) |
-| Applies to | WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
+| Applies to | WordPress plugins using SDK 1.2.5 or later (1.2.6 is the current one) with a store on Cielo License Server 1.4.x. Software that is not a WordPress plugin follows section 13. |
 | Owner | Quentin. Changes go through a merge request on `lab/cielo-license-server`. |
-| Related | [GUIDE.md](GUIDE.md) (setting up a store and products), [../sdk/README.md](../sdk/README.md) (the SDK), [API.md](API.md) (the wire protocol), [DESIGN.md](DESIGN.md) (decisions) |
+| Related | [GUIDE.md](GUIDE.md) (setting up a store and products), [../sdk/README.md](../sdk/README.md) (the SDK), [API.md](API.md) (the wire protocol) |
 
 The words **must**, **must not**, **should** and **may** mean what they say: a product that breaks a *must* is not integrated, a *should* needs a reason written in the product's own docs.
 

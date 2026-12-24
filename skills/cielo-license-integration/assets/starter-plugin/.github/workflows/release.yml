@@ -1,0 +1,29 @@
+# Push a tag such as v1.2.0: this builds the zip and publishes it as the first asset of
+# a GitHub release, which is where the store looks for updates. Tags with -beta or -rc
+# become pre-releases. Never replace a published zip; release a new version instead.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the PHP files
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Check the plugin against the integration standard
+        run: |
+          git clone --depth 1 https://github.com/qrussell/cielo-license-server.git /tmp/cielo
+          cp -r . /tmp/acme-widgets
+          php /tmp/cielo/test-kit/check-files.php /tmp/acme-widgets
+      - name: Build
+        run: TAG="$GITHUB_REF_NAME" ./build.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-beta*|*-rc*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/acme-widgets.zip --title "$GITHUB_REF_NAME" --generate-notes $pre

@@ -1,6 +1,6 @@
 # WordPress plugins: the Cielo License SDK
 
-Applies to WordPress plugins using SDK 1.2.5 or later with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+Applies to WordPress plugins using the current SDK (1.2.6) with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
 
 ## What the plugin ships
 
@@ -21,7 +21,7 @@ acme-widgets/
 
 ## `cielo-license.json`
 
-Download it from Licenses > Integrate and keep it next to the main plugin file, committed at the same path in the repo (the store can also set the product up from the repo's copy).
+Download it from Licenses > Integrate and keep it next to the main plugin file, committed at the same path in the repo (the store can also set the product up from the repo's copy). `scripts/check_config.py` checks it.
 
 The plugin reads only:
 

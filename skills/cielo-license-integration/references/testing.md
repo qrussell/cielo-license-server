@@ -1,6 +1,6 @@
 # Testing an integration
 
-## Conformance test kit (WordPress plugins, SDK 1.2.5 or later)
+## Conformance test kit (WordPress plugins)
 
 ```bash
 git clone --depth 1 https://github.com/qrussell/cielo-license-server.git /tmp/cielo
@@ -51,6 +51,7 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 | Plan without `updates` | No package; product works |
 | `github:` / `url:` pointer, `#betas` | Newest release (pre-release only with `#betas`); digest/sha256 mismatch refused |
 | Unsigned / wrong key / tampered field / other site / `ts` > 24 h | Refused, treated as outage, fallback address tried |
+| A web page with HTTP 200 instead of JSON (a host's bot check) | No answer: fallback tried, last answer kept |
 | Primary down, fallback up | Fallback used |
 | Signed refusal (`invalid`, `email_mismatch`, `expired`, `revoked`) | Shown; no fallback tried; product keeps working |
 | Server down after a valid answer | Last answer kept; notice after 30 days; nothing switched off |
@@ -87,4 +88,4 @@ Make the pretend server switchable (a JSON file or query flag) between these cas
 
 ## Before a free plugin starts to cost money
 
-Rehearse it on a quiet copy of the store (no cron, no email, test payments) with three sites that run the released plugin: one that used it before the change, one with a free license, and one that installs it afterwards. Point them at the copy with the filter `<slug>_license_servers`. With *New installs only*, the first two keep every feature; the third has premium features off until it has a paid license, on after buying, off again after a refund. Then undo the change once to see that the way back works. Steps and checklist: the guide, section 9, "Rehearse selling a free plugin".
+Rehearse it on a quiet copy of the store (no cron, no email, test payments) with three sites that run the released plugin: one that used it before the change, one with a free license, and one that installs it afterwards. Point them at the copy with the filter `acme_widgets_license_servers` (the slug with `_` for `-`). With *New installs only*, the first two keep every feature; the third has premium features off until it has a paid license, on after buying, off again after a refund. Then undo the change once to see that the way back works. Steps and checklist: the guide, section 9, "Rehearse selling a free plugin".

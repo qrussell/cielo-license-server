@@ -51,4 +51,4 @@ Both exit with 1 when a check fails and 2 when they can't run.
 
 ## Not covered yet
 
-Free trials, the 7-day window, the closing protocol and moving to a successor server: the kit plays them once the SDK has them (phase C). The kit does not check that core features are never gated, the License box's place in the plugin's own settings, or an update installed from a real release; those stay on the standard's checklist.
+The kit does not check that core features are never gated, the License box's place in the plugin's own settings, or an update installed from a real release; those stay on the standard's checklist.
