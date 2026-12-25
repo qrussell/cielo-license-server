@@ -96,7 +96,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Cielo_License_Client {
 
 	/** This client's version (the SDK's, which ships it). */
-	const VERSION = '1.2.6';
+	const VERSION = '1.2.7';
 
 	/** How long an answer is trusted before the server is asked again. */
 	const TTL = 12 * HOUR_IN_SECONDS;
@@ -115,6 +115,9 @@ class Cielo_License_Client {
 
 	/** @var WP_Error|null Why the last call got no usable answer (no address answered, or the server is busy). */
 	protected $no_answer = null;
+
+	/** @var bool|null Whether GitHub or the other host answered when a release was last looked up there; null when it was not asked. */
+	protected $source_ok = null;
 
 	/** Seconds one call may take while nobody waits for it (WP-Cron, or after the page was sent). */
 	const TIMEOUT = 5;
@@ -372,17 +375,9 @@ class Cielo_License_Client {
 		check_admin_referer( $this->args['option'] . '_updates' );
 		$this->fresh       = true;
 		$this->unreachable = false;
+		$this->source_ok   = null;
 		$release           = $this->latest( true );
-		$current           = $this->version();
-		if ( $this->unreachable ) {
-			$result = 'fail';
-		} elseif ( ! $release ) {
-			$result = 'none';
-		} elseif ( version_compare( $release['version'], $current, '>' ) ) {
-			$result = '' !== $release['package'] ? 'new' : ( '' !== $this->held_text() ? 'held' : 'locked' );
-		} else {
-			$result = 'none';
-		}
+		$result            = $this->check_result( $release );
 		delete_site_transient( 'update_plugins' );
 		if ( function_exists( 'wp_update_plugins' ) ) {
 			wp_update_plugins(); // Fills the update list again, with this answer.
@@ -393,6 +388,72 @@ class Cielo_License_Client {
 		}
 		wp_safe_redirect( add_query_arg( $args, self_admin_url( 'plugins.php' ) ) );
 		exit;
+	}
+
+	/**
+	 * What Check for updates found, just after latest( true ) asked. "none" (up
+	 * to date) only when the store or the release host named the newest version
+	 * now; anything else says why that is not known.
+	 *
+	 * @param array|null $release From latest( true ).
+	 * @return string new, locked, held, no_download, none, fail, busy, closed,
+	 *                unknown, or the store's update_note.
+	 */
+	protected function check_result( $release ) {
+		if ( $this->unreachable ) {
+			return 'fail';
+		}
+		if ( $this->closed() ) {
+			return 'closed';
+		}
+		$data = $this->answer();
+		if ( $release && version_compare( $release['version'], $this->version(), '>' ) ) {
+			if ( '' !== $release['package'] ) {
+				return 'new';
+			}
+			if ( $data && ! empty( $data['package'] ) ) {
+				return 'no_download'; // This site may have it, but did not find it where the store points.
+			}
+			return '' !== $this->held_text() ? 'held' : 'locked';
+		}
+		if ( $this->no_answer ) {
+			return 'busy';
+		}
+		$note = $data && isset( $data['update_note'] ) && is_string( $data['update_note'] ) ? $data['update_note'] : ''; // Server 1.4.11 and later.
+		if ( $release && ( $this->source_ok || ( ! empty( $data['new_version'] ) && ! in_array( $note, array( 'stale', 'no_release' ), true ) ) ) ) {
+			return 'none';
+		}
+		if ( in_array( $note, array( 'unknown_product', 'site_blocked', 'not_offered', 'no_source', 'no_release', 'host_down', 'stale' ), true ) ) {
+			return $note;
+		}
+		return false === $this->source_ok ? 'host_down' : 'unknown';
+	}
+
+	/** Why Check for updates can't say whether this is the newest version, or '' for another result. */
+	protected function not_known_text( $result ) {
+		switch ( $result ) {
+			case 'busy':
+				return __( 'The license server is busy. Please try again in a few minutes.', 'cielo-license-client' );
+			case 'closed':
+				return $this->closing_text();
+			case 'unknown_product':
+				/* translators: %s: product ID */
+				return sprintf( __( 'The license server has no product with the ID "%s", so it offers no updates for it. If the store is yours, add the product there under Licenses > Settings > Products. Otherwise, please tell the store.', 'cielo-license-client' ), $this->args['product'] );
+			case 'site_blocked':
+				return $this->status_text( 'site_blocked' );
+			case 'not_offered':
+				return __( 'The store offers new versions only to sites with a license, and this site has none.', 'cielo-license-client' );
+			case 'no_source':
+				return __( 'The store has not set where this plugin\'s updates come from. If the store is yours, fill in the GitHub repo (or the other host\'s address) on the product\'s card under Licenses > Settings > Products. Otherwise, please tell the store.', 'cielo-license-client' );
+			case 'no_release':
+				return __( 'The license server found no release where this plugin\'s updates come from. If the store is yours, check the GitHub repo (or the other host\'s address) on the product\'s card, that a release is published there and, for a private repo, the GitHub token. Otherwise, please tell the store.', 'cielo-license-client' );
+			case 'host_down':
+			case 'stale':
+				return __( 'GitHub, or the other host the updates come from, gave no answer just now. Please try again later. If the store is yours and this keeps happening, add a GitHub token under Licenses > Settings > Client plugins.', 'cielo-license-client' );
+			case 'unknown':
+				return __( 'The license server did not name any version. Please ask the store.', 'cielo-license-client' );
+		}
+		return '';
 	}
 
 	/** The result of Check for updates, on the Plugins page. */
@@ -418,6 +479,14 @@ class Cielo_License_Client {
 		} elseif ( 'held' === $parts[1] ) {
 			/* translators: 1: plugin name, 2: version */
 			$text  = sprintf( __( '%1$s %2$s is out, but the store is holding it back: its file was replaced after it was published. The update comes once the store has published a new version.', 'cielo-license-client' ), $name, $ver );
+			$class = 'notice-warning';
+		} elseif ( 'no_download' === $parts[1] ) {
+			/* translators: 1: plugin name, 2: version */
+			$text  = sprintf( __( '%1$s %2$s is out, but this site could not find it where the store publishes it (GitHub or another host). Please try again later.', 'cielo-license-client' ), $name, $ver );
+			$class = 'notice-warning';
+		} elseif ( '' !== $this->not_known_text( $parts[1] ) ) {
+			/* translators: 1: plugin name, 2: installed version, 3: the reason, one or more sentences */
+			$text  = sprintf( __( 'Could not tell whether %1$s %2$s is the newest version. %3$s', 'cielo-license-client' ), $name, $this->version(), $this->not_known_text( $parts[1] ) );
 			$class = 'notice-warning';
 		} elseif ( 'none' === $parts[1] ) {
 			/* translators: 1: plugin name, 2: version */
@@ -2066,6 +2135,7 @@ class Cielo_License_Client {
 				)
 			);
 			$list = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+			$this->source_ok = is_array( $list );
 			foreach ( is_array( $list ) ? $list : array() as $item ) {
 				if ( ! is_array( $item ) || ! empty( $item['draft'] ) || ( ! $betas && ! empty( $item['prerelease'] ) ) || empty( $item['tag_name'] ) || empty( $item['assets'][0]['browser_download_url'] ) ) {
 					continue;
@@ -2090,6 +2160,7 @@ class Cielo_License_Client {
 		} elseif ( 0 === strpos( $where, 'url:https://' ) ) {
 			$response = wp_remote_get( substr( $where, 4 ), array( 'timeout' => $timeout ) );
 			$json     = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+			$this->source_ok = is_array( $json );
 			foreach ( array( $json, $betas && is_array( $json ) && isset( $json['beta'] ) ? $json['beta'] : null ) as $entry ) {
 				if ( ! is_array( $entry ) || empty( $entry['version'] ) || ! is_scalar( $entry['version'] ) ) {
 					continue;

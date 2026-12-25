@@ -1,6 +1,6 @@
 # License API (wire protocol)
 
-For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.10; fields added later than 1.4.0 say so.
+For writing a client in another language, a test double, or debugging. Applies to Cielo License Server 1.4.11; fields added later than 1.4.0 say so.
 
 ## Basics
 
@@ -63,6 +63,8 @@ The store decides per product. The client follows the signed `package`:
 | This server | `https://…/download?…` (one-hour signed link) | Downloads it; checks `package_sha256`. |
 
 `new_version` is the newest release the store sees; use the newer of it and what the pointer finds. **Ask `update` again right before each download**, so an ended license or a plan without `updates` stops downloads at once. If there is no answer then (unreachable or `rate_limited`), you may go by the last signed answer for this site, up to 30 days old, when its `package` is a `github:` or `url:` pointer and neither the license nor `updates_end` has passed since (SDK 1.2.6 does). Any later signed answer, a refusal too, replaces it. Never pick a source the store didn't name.
+
+**No newer version named (1.4.11).** An empty `new_version` doesn't mean "up to date". The unsigned `update_note` says why: `unknown_product` (the store has no product with that ID), `no_source` (no repo or address filled in), `no_release` (nothing published there, or a private repo without a token), `host_down` (GitHub or the other host gave no answer), `stale` (the same; `new_version` is the last release seen), `not_offered` (*Sites without a license* is *Nothing*) or `site_blocked`. Show "up to date" only when a version was named without `stale` or `no_release`, or when you read the pointer's release list yourself.
 
 **Pinned zips (1.4.3).** The store downloads each new release once and sends its SHA-256 as the signed `package_sha256`. If the host's zip changes later, the store names no `package` and adds `held: "zip_changed"` (1.4.9, unsigned: only for the message). Tell the user that the store is holding that version back, not that the server is down. **Refuse a zip that nothing gives a checksum for.**
 

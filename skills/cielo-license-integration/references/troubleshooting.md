@@ -53,6 +53,7 @@ Until then: saved licenses stay valid, and an update already allowed still insta
 
 | What they see | Look at |
 | --- | --- |
+| "Up to date", but a newer version is out | With an SDK before 1.2.7 this also shows when the store can't know: no product with that ID (add it under Settings > Products), no repo on the card, no release, or GitHub refusing the store's address (add a token). SDK 1.2.7 names the reason: "Could not tell whether … is the newest version" |
 | No update at all | Is there a release with the zip as its first asset, not a draft or pre-release, in the repo named on the card? Is the repo public? The store looks again after up to an hour; **Check for updates** asks at once |
 | An update, but no "Update now" | The site has no license that includes updates, and *Updates without a license* is *See new versions* |
 | "Download failed", a checksum or a signature | Was the zip replaced? Is *Release signatures* on *Required* while a release has no `.sig`? |

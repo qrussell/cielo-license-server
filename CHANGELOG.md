@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.4.11 (unreleased)
+## 1.4.11 (2026-12-24)
 
-The guide has pictures, the Help tabs cover every screen, and the AI skill can set up a store and build plugins. Nothing in the License API or the SDK changes, so plugins need no new release.
+*Check for updates* says "up to date" only when that is known. The guide has pictures, the Help tabs cover every screen, and the AI skill can set up a store and build plugins. Plugins get the better messages with SDK 1.2.7; they can take it with their next release, nothing else depends on it.
 
 ### New
 - **AI skill**: `cielo-license-integration` now also configures a store with its owner (plans, prices, trials, free or paid), builds a new WordPress plugin from a tested starter, and finds out why a license or update does not work. It checks a `cielo-license.json` before the store reads it. Licenses > Integrate links to it.
@@ -11,6 +11,8 @@ The guide has pictures, the Help tabs cover every screen, and the AI skill can s
 - **Help tabs** (top right of each Licenses screen) list the sections on prices, premium features, site limits, add-ons, emails, webhooks, backups, the signing key and the AI skill. The audit log has one now.
 
 ### Fixes
+- **Check for updates** said that a plugin was up to date whenever the store named no newer version, also when the store could not know (SDK 1.2.7; the license server's own row has it with this release). It now says so and gives the reason: the store has no product with that ID, the product has no repo filled in, nothing is published there, GitHub or the other host gave no answer, only sites with a license hear about new versions, the store is busy or has closed, or it does not serve the site. Where the store's owner can fix it, the message names the setting. The server sends the reason in the new, unsigned field `update_note` of `update` answers.
+- A new version that a site could not fetch from GitHub was reported as needing a license.
 - The guide lists every field of `cielo-license.json` and every constant for `wp-config.php`, says what to do about a web host's bot check, and names the filter that points a plugin at another address correctly: `acme_widgets_license_servers`, with `_` for `-`.
 
 ## 1.4.10 (2026-12-24)

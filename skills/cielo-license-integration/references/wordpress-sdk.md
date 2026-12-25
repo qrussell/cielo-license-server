@@ -1,6 +1,6 @@
 # WordPress plugins: the Cielo License SDK
 
-Applies to WordPress plugins using the current SDK (1.2.6) with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
+Applies to WordPress plugins using the current SDK (1.2.7) with a store on Cielo License Server 1.4.x. Check the SDK's own `README.md` (inside `cielo-license/`) for anything newer.
 
 ## What the plugin ships
 
@@ -75,6 +75,7 @@ The version is in `cielo-license/cielo-license.php`. A store setting that needs 
 | 1.2.4 | `cielo_license_allowed()`, `client.premium_features` and `client.premium_off`; checks run in the background and no page waits for the store |
 | 1.2.5 | Signed product terms (trials, after a license ends, grace days, closing, moving, several server addresses), plans with prices, paid add-ons, the library, **Manage my subscription**; an `event` call when the plugin is turned off or deleted |
 | 1.2.6 | An update the store allowed also installs while the store gives no answer (up to 30 days; GitHub and *Another host* only); says why an update has no download, for example a zip replaced under the same version |
+| 1.2.7 | *Check for updates* says "up to date" only when that is known, and otherwise why it can't tell |
 
 ## Registering
 
@@ -173,7 +174,7 @@ if ( cielo_license_stopped( 'acme-widgets' ) ) {
 
 The SDK's License page (default) gives a **License** / **Add license** link on the Plugins screen and a page with: status, **Get license** (one click; the store emails a confirm link, then the key activates itself), **Buy a license** (WooCommerce checkout on the store), *Already have a key?* with **Activate**, **Check now**, **Deactivate on this site**, the store's notices, and on a copied site **Move the license here** or **This is a staging copy** (14 days of updates without using a site).
 
-**Check for updates** (SDK 1.2.3) is a link in the plugin's row on the Plugins page. It asks the store at once and shows the result: a new version, a new version that needs a license, one the store holds back (SDK 1.2.6), up to date, or no answer. Don't add a second one, and make sure it is there in every release.
+**Check for updates** (SDK 1.2.3) is a link in the plugin's row on the Plugins page. It asks the store at once and shows the result: a new version, a new version that needs a license, one the store holds back (SDK 1.2.6), up to date, or no answer. When it can't tell, SDK 1.2.7 with store 1.4.11 says why (no such product on the store, no repo, no release, GitHub without an answer, only for licensed sites); older ones say "up to date" then too, so don't trust that message from them. Don't add a second one, and make sure it is there in every release.
 
 Don't build your own key form, status text or buy buttons: every word comes from the SDK and the store's signed answer so the store can change offers for every product at once. On your own settings page use `render_box()` and add, at most, one line on what a license does and a link to your support page.
 

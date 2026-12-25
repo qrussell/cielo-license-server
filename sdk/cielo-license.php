@@ -53,8 +53,8 @@ if ( empty( $GLOBALS['cielo_license_sdk'] ) || ! is_array( $GLOBALS['cielo_licen
 		'booted'  => false,
 	);
 }
-if ( version_compare( '1.2.6', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
-	$GLOBALS['cielo_license_sdk']['version'] = '1.2.6';
+if ( version_compare( '1.2.7', $GLOBALS['cielo_license_sdk']['version'], '>' ) ) {
+	$GLOBALS['cielo_license_sdk']['version'] = '1.2.7';
 	$GLOBALS['cielo_license_sdk']['dir']     = __DIR__;
 }
 

@@ -1,6 +1,6 @@
 # Cielo License Server: guide for plugin developers
 
-How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.10. The pictures show a demo store with made-up products and customers.
+How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.11. The pictures show a demo store with made-up products and customers.
 
 | You want to | Go to |
 | --- | --- |
@@ -722,12 +722,13 @@ The version is in `cielo-license/cielo-license.php`. Store settings that need so
 | 1.2.4 | `cielo_license_allowed()` for [premium features](#premium-features), and update checks in the background, so no page waits for the store |
 | 1.2.5 | Signed product terms: trials, what happens when a license ends, grace days, closing and moving a store, several server addresses and a backup; plans with prices, paid add-ons, the library and **Manage my subscription** in the License box; tells the store when the plugin is turned off or deleted |
 | 1.2.6 | An update the store allowed also installs [while the store gives no answer](#updates-while-the-store-is-down), and the administrator reads why an update has no download, for example because its zip was replaced |
+| 1.2.7 | *Check for updates* says "up to date" only when that is known, and otherwise [why it can't tell](#check-for-updates-link) |
 
 To upgrade, replace the `cielo-license/` folder with a new download from Licenses > Integrate, and ship it in your next release. If you download `cielo-license.json` again too, put your own `release_keys` back into its `client` block: the store doesn't know them.
 
 ### Check for updates link
 
-With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that you are holding it back (SDK 1.2.6), that the plugin is up to date, or that no server answered. There is nothing to add to your plugin. Make sure the link is there in every release.
+With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that you are holding it back (SDK 1.2.6), that the plugin is up to date, or that no server answered. When it can't tell whether there is a newer version, SDK 1.2.7 says so and why; [Troubleshooting](#10-troubleshooting) has the reasons. Older SDKs say "up to date" then too. There is nothing to add to your plugin. Make sure the link is there in every release.
 
 ![Check for updates on the Plugins screen found a new version](assets/update-found.webp)
 
@@ -1053,6 +1054,7 @@ What the License box shows, why, and what to do:
 | The same message, but only now and then, on some sites or at some times | The store's web host puts a **bot check** in front of the API: some calls get a web page ("One moment, please…", "Checking your browser") with HTTP 200 instead of JSON. Such checks often come from the host's security software, even when you use no Cloudflare. | See [A host's bot check](#a-hosts-bot-check). |
 | `rate_limited` (HTTP 429) | Too many calls: 60 per 10 minutes for one site or key; from one address, 600 per 10 minutes with known keys or no key (120 with unknown keys), or 30 unknown keys an hour. The filter `cls_rate_limits` changes the numbers. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
 | Update shows, no "Update now" | No valid license on this site, its plan doesn't include updates, or support has ended. | Activate a license; check the plan's *Includes*; check the status above. |
+| "Could not tell whether … is the newest version" (SDK 1.2.7, store 1.4.11; older ones say "up to date") | The sentence after it names the reason: your store has no product with that ID, the product has no *GitHub repo* (or address), no release is published there, or GitHub gave no answer. | Fix what it names on the product's card, wait 5 minutes and click **Check for updates** again. For a private repo, or when GitHub often gives no answer, add a *GitHub token* (Settings > Client plugins). *Only to sites with a license* follows the product's *Updates without a license*. |
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or click **Check for updates** on the Plugins page. |
 | No **Check for updates** link | The plugin ships an SDK older than 1.2.3, or the user may not update plugins. | Ship the current SDK (section 6). |
 | Each subsite of a network uses up a site | The product is set to *Count each subsite*, the plugin is not network-activated, or it ships an SDK older than 1.2.2. | See [Multisite networks](#multisite-networks). |
