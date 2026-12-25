@@ -127,6 +127,7 @@ test-admin:
     - python3 tests/csv_test.py
     - python3 tests/emails_test.py
     - python3 tests/look_test.py
+    - python3 tests/product_page_test.py
     - python3 tests/admin_api_test.py
     - WP_CLI=/tmp/wp-cli.phar python3 tests/offline_test.py
     - python3 tests/webhooks_test.py

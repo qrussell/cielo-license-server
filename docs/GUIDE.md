@@ -10,6 +10,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 | Put licensing in a plugin | [Quick start: the SDK](#quick-start-the-sdk-two-lines) |
 | Watch how it works | The [walkthrough](https://license-server.cielocloud.org/#walkthrough), 4 minutes, with chapters |
 | Have an AI assistant do it with you | [Work with an AI assistant](#work-with-an-ai-assistant) |
+| Give a plugin a public page | [Product pages](#product-pages) |
 | Release a new version | [Section 7](#7-publish-releases) |
 | Help a customer | [Section 8](#8-day-to-day) |
 | Find out why something doesn't work | [Section 10](#10-troubleshooting) |
@@ -134,7 +135,7 @@ If the subdomain doesn't answer yet, leave *License API address* empty: everythi
 
 ## 4. Add a product for each plugin
 
-Licenses > Settings > **Products** has one card per plugin. A closed card shows the plugin's name, slug and a line of its main settings (free window, WooCommerce product, where updates come from, what sites without a license get). Click a card to open it; **Open all** and **Close all** sit above the list. Inside, the fields are in groups, with a button for each at the top of the card: [Basics](#product-basics), [Free licenses](#free-licenses), [Paid licenses and sites](#paid-licenses), [Updates](#where-updates-come-from), [Sites without a license](#sites-without-a-license) and [Ending support](#ending-support). Each field has its explanation under it, and each group has a **Help** link to its part of this guide.
+Licenses > Settings > **Products** has one card per plugin. A closed card shows the plugin's name, slug and a line of its main settings (free window, WooCommerce product, where updates come from, what sites without a license get). Click a card to open it; **Open all** and **Close all** sit above the list. Inside, the fields are in groups, with a button for each at the top of the card: [Basics](#product-basics), [Free licenses](#free-licenses), [Paid licenses and sites](#paid-licenses), [Product page](#product-pages), [Updates](#where-updates-come-from), [Sites without a license](#sites-without-a-license) and [Ending support](#ending-support). Each field has its explanation under it, and each group has a **Help** link to its part of this guide.
 
 - **Add a plugin:** open **+ Add a product** at the end of the list, fill it in, and click **Save Changes** at the bottom of the page. Or let the plugin's repo describe itself (next section).
 - **Change a plugin:** open its card, change the fields, Save Changes. Every installed copy follows at its next check (about every 12 hours), with no plugin release: the server decides, never the plugin.
@@ -395,6 +396,78 @@ Set each plan's price here, on the license server, and the server keeps its WooC
 - **In the plugin** (1.4.7, SDK 1.2.5): the License box lists the plans on sale with name, price, sites and what each includes, cheapest first, and a **Buy** button for each. A plan is on sale once its WooCommerce product is **published**, in stock and can be bought; a draft is not shown, and no Buy button appears for it. The price is the one your shop shows, sale prices included, with the term in words ("$20.00 for 1 year", "$99.00 once"; a WooCommerce subscription says "every 1 year"). A change reaches sites with their next check, within about 12 hours.
 - **cielo-license.json** can set `price` on the product and on each plan.
 
+### Product pages
+
+One public page per product, with its description, features, screenshots, questions, and the right way to get it: the free sign-up form, or the plans with their prices (1.4.12).
+
+![A product page: headline, features and the free license form](assets/product-page.webp)
+
+**Who says what.** The words and pictures come from a file in the product's GitHub repo, so they change together with the product. Everything about licenses comes from this server's settings, as they are now:
+
+| On the page | Shown when |
+| --- | --- |
+| The plans with price, sites, what they include and a **Buy** button | A plan's WooCommerce product is published (a draft is not on sale) |
+| The free sign-up form | The free window is open. Before it, the day it opens |
+| **Buy a license** | The product has a *Buy page*, and no plan is on sale here |
+| "Try everything free for 14 days" | *Features without a license* is Need a license, and there is a trial |
+| **Download** | *Updates without a license* is Can update, and the releases are on GitHub or another host |
+| Version and requirements | The server has seen a release |
+
+So when you go from free to paid, the page follows by itself.
+
+**Make a page:**
+
+1. Put a `product-page.md` in the top folder of the repo, on its default branch. The product's card has one to copy under **Product page** > *Start a product-page.md*, or let the [AI skill](#work-with-an-ai-assistant) write it. Without this file the page is made from `readme.txt`: its short description, Description, Screenshots (with the pictures in `.wordpress-org/`) and FAQ.
+2. Open the product's card under Licenses > Settings > Products, pick **Product page** and click **Make the page**. It makes a WordPress page as a draft.
+3. Look at **Preview**, then publish the page like any other. You can move it under another page, add it to a menu and give it your own text above or below the shortcode; that text is never touched.
+
+If the card says that pictures were left out, they are not in the repo, too large, or of a kind that isn't used.
+
+![The Product page part of a product card](assets/product-page-card.webp)
+
+**The file:**
+
+```markdown
+---
+tagline: Plan your projects on one board.
+icon: .wordpress-org/icon-256x256.png
+website: https://example.com/
+documentation: https://example.com/guide/
+---
+
+Two or three sentences: who it is for, and what gets easier.
+
+## Features
+
+- **Boards**: drag tasks from one column to the next.
+- **Reminders**: an email the day before something is due.
+
+## Screenshots
+
+![A board with three columns](.wordpress-org/screenshot-1.png)
+
+## Frequently asked questions
+
+### Does it work with any theme?
+
+Yes.
+```
+
+- Between the `---` lines: `tagline`, `icon`, and links called `website`, `documentation`, `demo` and `support`. All are optional.
+- A list under **Features** becomes cards, **Screenshots** are shown side by side, and each `###` under **Frequently asked questions** opens. Any other `##` heading is a section of its own.
+- Headings, lists, bold, italic, code, quotes, tables and links work. HTML is shown as text and shortcodes don't run, so nothing in a repo can put code on your site.
+- Pictures are files in the same repo: PNG, JPEG, GIF or WebP, up to 5 MB each and 30 on a page. The server keeps its own copies, so visitors never connect to GitHub. From a private repo they become public with the page.
+- Leave prices and dates out: the server adds them.
+- Keep the file out of the plugin's zip; customers don't need it.
+
+**Changing the text.** The server looks in the repo once a day and shows what changed; **Read again now** does it at once. If GitHub can't be reached the page stays as it was, and the card says so. A private repo needs the *GitHub token* on the Client plugins tab, with read access to its contents.
+
+**Edit the text here** puts the text into the page as ordinary blocks, with the pictures in your Media Library, and stops reading the repo. The license part stays a shortcode, so prices and forms still follow the settings. **Follow the repo again** puts the repo's text back; what you wrote stays under Revisions in the page's editor.
+
+**On other pages:** `[cielo_product_page product="acme-widgets"]` shows the whole page, and `[cielo_product_page product="acme-widgets" part="license"]` only the license part, for a page you design yourself.
+
+Tip: put the page's address in the product's *Buy page*, so the plugin, the sign-up page and renewal reminders lead to it.
+
 ### Library: templates, content and add-ons
 
 Licenses > **Library** holds what only licensed sites get: it stays on your store and downloads to a site with a valid license whose plan includes it. A copy of your plugin without its license code still lacks it.
@@ -570,6 +643,8 @@ The [cielo-license-integration skill](../skills/cielo-license-integration/SKILL.
 | Say something like | What it does |
 | --- | --- |
 | "Set up my license store for Acme Widgets: free core, PDF export paid, $29 a year, 14 days free" | Turns that into the product's and plans' settings, writes the `cielo-license.json` that *Set up a product from GitHub* reads, checks the file, and lists what is left to click |
+| "Set up my three plugins as license products" | Goes through each repo, agrees on one table of free and paid licenses with you, then writes the files and says what to click |
+| "Write the product page for this plugin" | Writes `product-page.md` from what the plugin does, and checks its links and pictures |
 | "Build a new WordPress plugin called Recipe Box that uses my license server" | Makes a working plugin: main file, SDK, `cielo-license.json`, uninstall, readme with the External services text, tests and a release workflow |
 | "Add licensing to this plugin" | Adds the SDK, moves an old updater or license code out, gates the premium features and runs the test kit |
 | "License my Python desktop app" | Writes the client with signature checks, or an offline key check |
@@ -1090,7 +1165,7 @@ Every line must start with `{"alg":`. Lines that start with `<` are the check.
 
 - **Apps that are not WordPress plugins:** [APPS.md](APPS.md), with a working client in Python.
 - **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key, keys}` (build every key in `keys` into your plugin; clients must not fetch it).
-- **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their colors follow **Settings > Store > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
+- **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`, `[cielo_product_page product="acme-widgets"]` ([product pages](#product-pages); `part="license"` for the license part only). Their colors follow **Settings > Store > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
 - **Constants** for `wp-config.php`, all optional:
 
   | Constant | What it does | Default |

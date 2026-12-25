@@ -55,6 +55,18 @@ PY
 	ok "$(basename "$f"): its JSON examples are valid JSON" $?
 	for e in "$T"/example-*.json; do [ -e "$e" ] || continue; OUT=$(check "$e" --store); ok "$(basename "$f"): the store takes $(basename "$e")" $? "$OUT"; rm "$e"; done
 done
+R="$T/repo"; mkdir -p "$R/.wordpress-org"
+python3 - "$SKILL/references/product-page.md" "$R/product-page.md" <<'PY'
+import re, sys
+open(sys.argv[2], 'w').write(re.search(r'```markdown\n(.*?)\n```', open(sys.argv[1]).read(), re.S).group(1) + '\n')
+PY
+page() { python3 "$SKILL/scripts/check_page.py" "$R" 2>&1; }
+OUT=$(page); [ $? = 1 ] && grep -q "not in the repo: .wordpress-org/screenshot-1.png" <<< "$OUT"; ok "check_page.py names pictures that are not there" $? "$OUT"
+for f in icon-256x256 screenshot-1 screenshot-2; do printf '\x89PNG\r\n\x1a\n0000' > "$R/.wordpress-org/$f.png"; done
+OUT=$(page); [ $? = 0 ] && ! grep -q NOTE <<< "$OUT"; ok "and accepts the example in product-page.md" $? "$OUT"
+printf '\nNow $29. <b>Bold</b> [guide](docs/guide.md)\n' >> "$R/product-page.md"
+OUT=$(page); [ $? = 1 ] && grep -q "HTML shows as text: <b>" <<< "$OUT" && grep -q 'link "guide"' <<< "$OUT" && grep -q "NOTE a price" <<< "$OUT"; ok "and names HTML, short links and prices" $? "$OUT"
+
 # finds <what> <words in the message> <python that breaks c>
 finds() {
 	python3 -c "import json,sys; c=json.load(open(sys.argv[1])); $3; json.dump(c,open(sys.argv[2],'w'))" "$T/config.json" "$T/broken.json"

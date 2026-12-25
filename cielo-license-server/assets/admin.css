@@ -94,3 +94,8 @@ h1 .cls-help-link, h2 .cls-help-link, h3 .cls-help-link, legend .cls-help-link, 
 .cls-inline { display: flex; flex-wrap: wrap; gap: 8px; max-width: 720px; }
 .cls-field .cls-inline input[type="text"] { flex: 1 1 320px; width: auto; }
 #cls-from-github .cls-how { margin-top: 14px; }
+
+/* The Product page section of a product card. */
+.cls-page-field { max-width: 900px; }
+.cls-page-field textarea.code { font-family: Consolas, Monaco, monospace; }
+.cls-page-field > .cls-label { display: block; font-weight: 600; margin-bottom: 4px; }

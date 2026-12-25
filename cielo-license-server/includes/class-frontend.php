@@ -5,6 +5,7 @@
  *   [cielo_license_signup]                 one shared sign-up page: the product comes from the
  *                                          address (/sign-up/acme-widgets/ or ?cls_product=acme-widgets)
  *   [cielo_my_licenses]                    the signed-in subscriber's licenses
+ * A product's own page, [cielo_product_page], is in class-product-page.php.
  *
  * @package Cielo_License_Server
  */
@@ -84,12 +85,12 @@ class CLS_Frontend {
 		wp_register_script( 'cls-frontend', plugins_url( 'assets/frontend.js', CLS_FILE ), array(), CLS_VERSION, true );
 		wp_add_inline_style( 'cls-frontend', '.cls-ui{' . CLS_Theme::css_vars() . '}' );
 		$post = get_post();
-		if ( is_singular() && $post && ( has_shortcode( $post->post_content, 'cielo_license_signup' ) || has_shortcode( $post->post_content, 'cielo_my_licenses' ) ) ) {
+		if ( is_singular() && $post && ( has_shortcode( $post->post_content, 'cielo_license_signup' ) || has_shortcode( $post->post_content, 'cielo_my_licenses' ) || has_shortcode( $post->post_content, 'cielo_product_page' ) ) ) {
 			wp_enqueue_style( 'cls-frontend' );
 		}
 	}
 
-	private static function assets() {
+	public static function assets() {
 		if ( ! wp_style_is( 'cls-frontend', 'registered' ) ) {
 			self::register_assets();
 		}
@@ -103,9 +104,10 @@ class CLS_Frontend {
 			. ( '' !== $lead ? '<p class="cls-lead">' . esc_html( $lead ) . '</p>' : '' ) . '</div>' . $extra . '</header>';
 	}
 
-	private static function back( $args ) {
+	/** Back to the page the form was on, at the element with this id if given. */
+	private static function back( $args, $id = '' ) {
 		$referer = wp_get_referer();
-		wp_safe_redirect( add_query_arg( $args, $referer ? $referer : home_url( '/' ) ) );
+		wp_safe_redirect( add_query_arg( $args, $referer ? $referer : home_url( '/' ) ) . ( '' !== $id ? '#' . $id : '' ) );
 		exit;
 	}
 
@@ -131,7 +133,7 @@ class CLS_Frontend {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which message to show after a redirect.
 		$done = isset( $_GET['cls_signup'] ) ? sanitize_key( wp_unslash( $_GET['cls_signup'] ) ) : '';
 		ob_start();
-		echo '<div class="cls-ui cls-signup"><div class="cls-panel-card">';
+		echo '<div class="cls-ui cls-signup" id="cls-signup-' . esc_attr( $slug ) . '"><div class="cls-panel-card">';
 		/* translators: %s: product name */
 		echo self::hero( sprintf( __( 'Get your free %s license', 'cielo-license-server' ), $product['name'] ), __( 'One email, one key. Updates start right away.', 'cielo-license-server' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in hero().
 		echo '<div class="cls-panel-body">';
@@ -188,17 +190,17 @@ class CLS_Frontend {
 		$slug    = isset( $_POST['product'] ) ? sanitize_key( wp_unslash( $_POST['product'] ) ) : '';
 		$product = cls_product( $slug );
 		if ( ! $product || ! cls_free_window_open( $product ) ) {
-			self::back( array( 'cls_signup' => 'closed' ) );
+			self::back( array( 'cls_signup' => 'closed' ), 'cls-signup-' . $slug );
 		}
 		if ( ! empty( $_POST['website'] ) ) { // Honeypot: answer as if it worked.
-			self::back( array( 'cls_signup' => 'sent' ) );
+			self::back( array( 'cls_signup' => 'sent' ), 'cls-signup-' . $slug );
 		}
 		$email = isset( $_POST['email'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['email'] ) ) ) : '';
 		if ( ! is_email( $email ) ) {
-			self::back( array( 'cls_signup' => 'email' ) );
+			self::back( array( 'cls_signup' => 'email' ), 'cls-signup-' . $slug );
 		}
 		if ( ! cls_rate_limit( 'signup-' . cls_client_ip(), 5, HOUR_IN_SECONDS ) || ! cls_rate_limit( 'signup-' . $email, 3, DAY_IN_SECONDS ) ) {
-			self::back( array( 'cls_signup' => 'slow' ) );
+			self::back( array( 'cls_signup' => 'slow' ), 'cls-signup-' . $slug );
 		}
 		$news = ! empty( $_POST['news'] );
 
@@ -209,7 +211,7 @@ class CLS_Frontend {
 			}
 			cls_send_license_email( $id );
 		}
-		self::back( array( 'cls_signup' => 'sent' ) );
+		self::back( array( 'cls_signup' => 'sent' ), 'cls-signup-' . $slug );
 	}
 
 	/* ---------- My licenses ---------- */
