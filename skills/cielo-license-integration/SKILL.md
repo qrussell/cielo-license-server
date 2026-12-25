@@ -1,6 +1,6 @@
 ---
 name: cielo-license-integration
-description: Use when working with Cielo License Server - configuring a license store (products, plans, prices, trials, free or paid), building a new WordPress plugin that has licensing and updates, adding license keys, licensed updates or premium features to an existing plugin or any other software, checking or upgrading such an integration, or finding out why a license or update does not work.
+description: Use when working with Cielo License Server - configuring a license store (products, plans, prices, trials, free or paid), writing a product's public page (product-page.md), building a new WordPress plugin that has licensing and updates, adding license keys, licensed updates or premium features to an existing plugin or any other software, checking or upgrading such an integration, or finding out why a license or update does not work.
 ---
 
 # Cielo License Server: configure a store, build and license products
@@ -12,6 +12,8 @@ Cielo License Server is a WordPress plugin that turns a WordPress (and optionall
 | They say | Do | Read |
 | --- | --- | --- |
 | "Set up my store", "sell this for $29 a year", "free core, paid export", "add a trial" | Ask what the settings need, write and check `cielo-license.json`, say back what customers get, help apply it | [references/configure-store.md](references/configure-store.md), fields in [references/store-setup.md](references/store-setup.md) |
+| "Set up my plugins as license products", "add this product to the store" | One product after the other, start to finish: settings, file, card, plans, page | [references/configure-store.md](references/configure-store.md#a-product-from-start-to-finish) |
+| "Make a product page", "write the description for this plugin" | Write `product-page.md` in its repo from what the plugin really does, check it, help make the page | [references/product-page.md](references/product-page.md) |
 | "Build me a plugin that …" | `scripts/new_plugin.py` makes one that already meets the standard; then build its own part | [references/new-plugin.md](references/new-plugin.md) |
 | "Add licensing to this plugin", or it has another updater or license code | **The SDK**: unzip `cielo-license/` into the plugin, add two lines | [references/wordpress-sdk.md](references/wordpress-sdk.md); replacing a renamed copy of the client: "Migrating" there |
 | "License my app / theme / service" | Write a client in its language against the API, following every client rule | [references/other-software.md](references/other-software.md), [references/api.md](references/api.md) |
@@ -54,7 +56,7 @@ If any of these is unknown, ask. Never put the store's signing **secret**, licen
 
 ## Scripts
 
-`new_plugin.py` makes a plugin from `assets/starter-plugin/`; `check_config.py` checks a `cielo-license.json` before the store reads it (Python 3.8 or later, nothing to install).
+`new_plugin.py` makes a plugin from `assets/starter-plugin/`; `check_config.py` checks a `cielo-license.json` and `check_page.py` a `product-page.md` before the store reads it (Python 3.8 or later, nothing to install).
 
 For non-PHP clients and tests: `verify_answer.py` (Python, `cryptography`), `verify-answer.mjs` (Node 18+, no dependencies), `check_offline_key.py` and `check-offline-key.mjs` (offline keys, for apps on computers without internet) and `sign_test_answer.py` (makes a test key pair and signed answers for a pretend server).
 

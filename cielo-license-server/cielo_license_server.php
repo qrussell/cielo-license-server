@@ -3,7 +3,7 @@
  * Plugin Name:       Cielo License Server
  * Plugin URI:        https://cielocloud.org/
  * Description:       License keys for your own WordPress plugins: free keys by email, paid keys from WooCommerce, one site at a time, a My licenses page for customers, and update downloads for licensed sites.
- * Version:           1.4.11
+ * Version:           1.4.12
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Cielo Cloud Plugins
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CLS_VERSION', '1.4.11' );
+define( 'CLS_VERSION', '1.4.12' );
 define( 'CLS_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/functions.php';
@@ -63,6 +63,8 @@ require_once __DIR__ . '/includes/class-nodes.php';
 require_once __DIR__ . '/includes/class-node.php';
 require_once __DIR__ . '/includes/class-backup.php';
 require_once __DIR__ . '/includes/class-offline.php';
+require_once __DIR__ . '/includes/class-page-text.php';
+require_once __DIR__ . '/includes/class-product-page.php';
 
 CLS_Admin::init();
 CLS_API::init();
@@ -105,6 +107,7 @@ CLS_Nodes::init();
 CLS_Node::init();
 CLS_Backup::init();
 CLS_Offline::init();
+CLS_Product_Page::init();
 
 // Updates for this plugin itself: the release zip carries the SDK (sdk/), and
 // cielo-license.json next to this file points it at cielocloud.org's store, which
@@ -149,5 +152,6 @@ register_deactivation_hook(
 		wp_clear_scheduled_hook( 'cls_audit_purge' );
 		wp_clear_scheduled_hook( 'cls_node_hourly' );
 		wp_clear_scheduled_hook( 'cls_backup_copy' );
+		wp_clear_scheduled_hook( 'cls_product_pages' );
 	}
 );

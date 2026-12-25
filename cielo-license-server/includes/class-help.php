@@ -79,6 +79,7 @@ class CLS_Help {
 				array( 'find-your-way-around', __( 'Find your way around', 'cielo-license-server' ), __( 'What is on each tab, and the box that finds any setting.', 'cielo-license-server' ) ),
 				array( '4-add-a-product-for-each-plugin', __( 'Products', 'cielo-license-server' ), __( 'One card per plugin. What each field does, with common set-ups.', 'cielo-license-server' ) ),
 				array( 'set-up-a-product-from-github', __( 'Set up a product from GitHub', 'cielo-license-server' ), __( 'Fill in a product and its plans from the plugin\'s cielo-license.json.', 'cielo-license-server' ) ),
+				array( 'product-pages', __( 'Product pages', 'cielo-license-server' ), __( 'A public page per product, written in its repo, with the right sign-up or prices.', 'cielo-license-server' ) ),
 				array( 'where-updates-come-from', __( 'Where updates come from', 'cielo-license-server' ), __( 'GitHub releases, another host or this server, and who gets betas.', 'cielo-license-server' ) ),
 				array( 'sites-without-a-license', __( 'Sites without a license', 'cielo-license-server' ), __( 'What a plugin does before it has a license: update, see new versions, work fully.', 'cielo-license-server' ) ),
 				array( 'premium-features', __( 'Premium features', 'cielo-license-server' ), __( 'Which features can need a license, and what the plugin says while they are off.', 'cielo-license-server' ) ),

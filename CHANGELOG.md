@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.4.12 (unreleased)
+## 1.4.12 (2026-12-25)
+
+A public page for each product, written in its repo, with the right free sign-up or prices from the store. Nothing in the License API or the SDK changes, so plugins need no new release.
+
+### New
+- **Product pages** (Settings > Products > a product's card > *Product page*): one public page per product, made as a draft from `product-page.md` in its GitHub repo, or from its `readme.txt`. Headline, features, screenshots and questions come from the repo and are read again every day. The free sign-up form, the plans with their prices, the trial and the download come from the product's settings, so the page goes from free to paid by itself. *Edit the text here* turns the text into ordinary blocks. Shortcode: `[cielo_product_page product="acme-widgets"]`. New `tests/product_page_test.py`.
+- **AI skill**: sets up one or many plugins as license products from start to finish, writes `product-page.md` and checks it (`scripts/check_page.py`).
+
+### Changes
+- The free sign-up form comes back to the form itself after sending, also when it is far down a page.
 
 ### Fixes
 - **Licenses > Integrate**: the `cielo-license.json` button could belong to another plugin than the one picked in the list: after the browser's Back button, and while the page was still loading or when it did not load. The button now follows the list at once and names its plugin. The page also says that the SDK is the same for every plugin, and what to do when the browser saves the file as `cielo-license (1).json`.

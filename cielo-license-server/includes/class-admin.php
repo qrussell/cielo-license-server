@@ -1103,6 +1103,7 @@ class CLS_Admin {
 					<span class="description"><?php esc_html_e( 'Saves Products, Plans, Store, Site rules, Client plugins and Advanced together. Emails and Webhooks have their own button.', 'cielo-license-server' ); ?></span>
 				</div>
 			</form>
+			<?php CLS_Product_Page::form(); ?>
 			<?php CLS_Tabs::open( 'emails', $tab ); ?>
 				<?php CLS_Emails::section(); ?>
 			</div>
@@ -1232,6 +1233,12 @@ class CLS_Admin {
 						'site'    => array( $multisite['site'], __( 'each subsite with its own address uses up a site.', 'cielo-license-server' ) ),
 					) ),
 				),
+			),
+			'page'       => array(
+				__( 'Product page', 'cielo-license-server' ),
+				'product-pages',
+				__( 'A public page about this product. The words and pictures come from its GitHub repo; the free sign-up, plans, prices and download come from these settings, so they are always right.', 'cielo-license-server' ),
+				array(),
 			),
 			'updates'    => array(
 				__( 'Updates', 'cielo-license-server' ),
@@ -1384,6 +1391,11 @@ class CLS_Admin {
 					<?php endforeach; ?>
 					<?php if ( 'free' === $group_key && ! $new ) : ?>
 						<?php self::signup_field( $i, $slug ); ?>
+					<?php endif; ?>
+					<?php if ( 'page' === $group_key && $new ) : ?>
+						<p class="cls-field-wide"><?php esc_html_e( 'Save the product first; then its page can be made here.', 'cielo-license-server' ); ?></p>
+					<?php elseif ( 'page' === $group_key ) : ?>
+						<?php CLS_Product_Page::field( $slug, $product ); ?>
 					<?php endif; ?>
 					<?php if ( 'unlicensed' === $group_key && ! $new ) : ?>
 						<?php self::applies_field( $i, $slug ); ?>

@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Cielo License Server 1.4.11\n"
+"Project-Id-Version: Cielo License Server 1.4.12\n"
 "Report-Msgid-Bugs-To: https://github.com/qrussell/cielo-license-server/issues\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -831,6 +831,12 @@ msgstr ""
 msgid "each subsite with its own address uses up a site."
 msgstr ""
 
+msgid "Product page"
+msgstr ""
+
+msgid "A public page about this product. The words and pictures come from its GitHub repo; the free sign-up, plans, prices and download come from these settings, so they are always right."
+msgstr ""
+
 msgid "Where sites download new versions, and who is offered betas. Only sites whose license includes updates are told where to download, unless \"Updates without a license\" (under Sites without a license) is Can update."
 msgstr ""
 
@@ -999,6 +1005,9 @@ msgstr ""
 msgid "Open to fill in a new plugin, then click Save Changes."
 msgstr ""
 
+msgid "Save the product first; then its page can be made here."
+msgstr ""
+
 msgid "License type"
 msgstr ""
 
@@ -1050,6 +1059,7 @@ msgstr ""
 msgid "Sign-up form for this product"
 msgstr ""
 
+#. translators: 1: file name, 2: owner/name
 msgid "Copy"
 msgstr ""
 
@@ -1256,6 +1266,7 @@ msgid "Term %s"
 msgstr ""
 
 #. translators: %s: term
+#. translators: %s: number of sites
 msgid "Any number of sites"
 msgstr ""
 
@@ -2325,6 +2336,12 @@ msgid "One card per plugin. What each field does, with common set-ups."
 msgstr ""
 
 msgid "Fill in a product and its plans from the plugin's cielo-license.json."
+msgstr ""
+
+msgid "Product pages"
+msgstr ""
+
+msgid "A public page per product, written in its repo, with the right sign-up or prices."
 msgstr ""
 
 msgid "Where updates come from"
@@ -3507,6 +3524,207 @@ msgstr ""
 msgid "When you get a license we keep your email address, your license key, the plugin it is for, its end date, and the web addresses (domains) of the sites where you activate it, with the time of each activation and the last time each site checked its license. We do not keep IP addresses. Sites that use a license send us its key, your email, the site's domain, the plugin and its version, about twice a day. Sites that run one of our plugins without a license send only the site's domain, the plugin and its version when they check for updates, about twice a day; we keep these, with the time of the last check, to count how many sites use each plugin. A plugin also tells us when it is turned off or deleted on a site. With the same check, our plugins send a system report so we can reproduce problems: whether the plugin is active and licensed, and the WordPress and PHP versions, always; and, unless the site's administrator chose \"Send only the minimum\" in the plugin's License box, the web server and database versions, memory limits, language, whether it is a multisite, the theme and parent theme, and the other active plugins with their versions. The report holds no names, email addresses, users or content. We keep the last report per site and delete these records %1$d days after a site's last check. The site's domain and the day it first used the plugin are kept for %4$d days after its last check, so that a free trial does not start again and the site keeps the terms it started with. We note which templates and add-ons a site downloaded, and when. If you change plans we keep the credit for your unused time on your account, with when and why it changed. If you tick the news box we keep the text you agreed to and when. We log the emails we send you (when, and which kind of email, not the text) for %2$d days. If we pass license changes on to our other systems (webhooks), we keep a copy of what was sent for %3$d days. You can ask us to export or erase this data."
 msgstr ""
 
+#. translators: %s: owner/name
+#, php-format
+msgid "GitHub has no public repo %s. If it is private, save a GitHub token (with read access to its contents) on the Client plugins tab, then try again."
+msgstr ""
+
+#. translators: %s: owner/name
+#, php-format
+msgid "GitHub has no repo %s, or the saved GitHub token can't read it."
+msgstr ""
+
+msgid "GitHub's answer was larger than expected."
+msgstr ""
+
+msgid "That product is not in Licenses > Settings."
+msgstr ""
+
+msgid "This product has no GitHub repo. Fill in \"GitHub repo\" under Basics, save, then try again."
+msgstr ""
+
+#. translators: 1: owner/name, 2: file name, 3: file name
+#, php-format
+msgid "github.com/%1$s has no %2$s or %3$s on its default branch. Add one: \"Start a product-page.md\" on the product's card has a file to begin with."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "%s has no text for a page."
+msgstr ""
+
+msgid "The pictures could not be saved in the uploads folder."
+msgstr ""
+
+#. translators: %s: product id
+#, php-format
+msgid "Cielo License Server: no product has the ID \"%s\". Use a Product ID from Licenses > Settings > Products."
+msgstr ""
+
+msgid "Try the demo"
+msgstr ""
+
+msgid "Website"
+msgstr ""
+
+msgid "Documentation"
+msgstr ""
+
+msgid "Support"
+msgstr ""
+
+msgid "Only you see this: nothing was read from the repo yet. Use \"Read again now\" on the product's card."
+msgstr ""
+
+msgid "See plans and prices"
+msgstr ""
+
+msgid "Download"
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "%s is no longer offered."
+msgstr ""
+
+msgid "Plans and prices"
+msgstr ""
+
+#. translators: %s: number of sites
+#. translators: %s: number
+#, php-format
+msgid "%s site"
+msgid_plural "%s sites"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Buy"
+msgstr ""
+
+#. translators: %s: number of days
+#, php-format
+msgid "Try everything free for %s day: just install it, no key needed."
+msgid_plural "Try everything free for %s days: just install it, no key needed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: version
+#, php-format
+msgid "Version %s"
+msgstr ""
+
+#. translators: %s: version
+#, php-format
+msgid "WordPress %s or newer"
+msgstr ""
+
+#. translators: %s: version
+#, php-format
+msgid "PHP %s or newer"
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Download %s"
+msgstr ""
+
+msgid "This product has a page already."
+msgstr ""
+
+#. translators: %s: shortcode
+#, php-format
+msgid "The page does not hold %s, so there is no text to put in its place."
+msgstr ""
+
+msgid "This product has no page."
+msgstr ""
+
+msgid "The page is made, as a draft. Look at the preview, then publish it."
+msgstr ""
+
+msgid "Read from the repo. The page shows what is there now."
+msgstr ""
+
+msgid "The text is in the page now: edit it like any other page. Changes in the repo no longer reach it; prices and licenses still follow these settings."
+msgstr ""
+
+msgid "The page follows the repo again. The text it had is under Revisions in the page's editor."
+msgstr ""
+
+msgid "Page"
+msgstr ""
+
+#. translators: 1: file name, 2: file name
+#, php-format
+msgid "No page yet. The button reads %1$s from the product's GitHub repo (or its %2$s, if it has no such file) and makes a draft page. Nothing is public until you publish it."
+msgstr ""
+
+#. translators: 1: file name, 2: file name
+msgid "Make the page"
+msgstr ""
+
+msgid "Published"
+msgstr ""
+
+msgid "Not published"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Edit the page"
+msgstr ""
+
+msgid "Edit or publish"
+msgstr ""
+
+msgid "You edit this page's text here, in WordPress. Changes in the repo don't reach it."
+msgstr ""
+
+msgid "Follow the repo again"
+msgstr ""
+
+msgid "Follow the repo again: puts the repo's text on the page at once. The text you edited stays under Revisions in the page's editor."
+msgstr ""
+
+#. translators: 1: file name, 2: owner/name, 3: date and time
+#, php-format
+msgid "Text from %1$s in github.com/%2$s, read %3$s. It is read again every day, and changes show on the page by themselves."
+msgstr ""
+
+#. translators: %s: reason
+#, php-format
+msgid "The last read did not work, so the page shows the earlier text. %s"
+msgstr ""
+
+#. translators: %s: file paths
+#, php-format
+msgid "Pictures left out: %s. A picture must be a PNG, JPEG, GIF or WebP file in the same repo, 5 MB at most, 30 on a page."
+msgstr ""
+
+msgid "Read again now"
+msgstr ""
+
+msgid "Edit the text here"
+msgstr ""
+
+msgid "Edit the text here: puts the text into the page as ordinary blocks, and stops reading the repo. You can also add your own text above or below the shortcode without that; it is never touched."
+msgstr ""
+
+#. translators: %s: file name
+#, php-format
+msgid "Start a %s"
+msgstr ""
+
+#. translators: 1: file name, 2: owner/name
+#, php-format
+msgid "Save this as %1$s in the top folder of %2$s, on the default branch, and change the words. Prices, plans, free licenses and the download are added by this server."
+msgstr ""
+
+#. translators: 1: file name, 2: owner/name
+msgid "the repo"
+msgstr ""
+
 msgid "The same as without a license"
 msgstr ""
 
@@ -4102,13 +4320,6 @@ msgstr ""
 
 msgid "Every site that checked in with one of your products, with or without a license, the last one first. Open a site to see its setup, for example to reproduce a problem."
 msgstr ""
-
-#. translators: %s: number
-#, php-format
-msgid "%s site"
-msgid_plural "%s sites"
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "Download as CSV"
 msgstr ""
@@ -4732,9 +4943,6 @@ msgid "Templates and content"
 msgstr ""
 
 msgid "Add-ons"
-msgstr ""
-
-msgid "Support"
 msgstr ""
 
 #. translators: 1: store name, 2: product name, 3: date

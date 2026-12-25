@@ -361,3 +361,50 @@
 .cls-ui details.cls-password { margin-top: 1.25rem; border-top: 1px solid var(--cls-line); padding-top: 1rem; }
 .cls-ui details.cls-password summary { cursor: pointer; font-weight: 600; margin-bottom: .75rem; }
 .cls-ui form.cls-password { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; margin-top: .75rem; }
+
+/* ---------- Product pages ---------- */
+.cls-ui.cls-product { max-width: 1080px; }
+.cls-ui.cls-product .cls-ui { max-width: none; margin: 0; }
+.cls-ui .cls-product-head { display: flex; gap: 1.5rem; align-items: center; position: relative; z-index: 1; }
+.cls-ui .cls-product-icon { flex: none; width: 96px; height: 96px; border-radius: 22px; background: #fff; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5); }
+.cls-ui .cls-product-head h2 { max-width: 24em; text-wrap: balance; }
+.cls-ui .cls-product-head .cls-actions { align-items: center; gap: .75rem 1.25rem; margin: 1.25rem 0 0; }
+.cls-ui .cls-hero a.cls-hero-link { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.cls-ui .cls-section { margin: 0 0 2.75rem; scroll-margin-top: 6rem; }
+.cls-ui .cls-section > h2 { margin: 0 0 1rem; font-size: clamp(1.35rem, 2.4vw, 1.7rem); font-weight: 700; }
+.cls-ui .cls-section > h3 { margin: 1.5rem 0 .5rem; font-size: 1.15rem; }
+.cls-ui .cls-section-text > p, .cls-ui .cls-section-text > ul, .cls-ui .cls-section-text > ol { max-width: 46rem; }
+.cls-ui .cls-section-text > ul, .cls-ui .cls-section-text > ol { margin: 0 0 1rem; padding-left: 1.4rem; }
+.cls-ui .cls-section-text li { margin-bottom: .4rem; }
+.cls-ui .cls-section code { padding: .1em .35em; border-radius: 5px; background: color-mix(in srgb, var(--cls-brand) 9%, #fff); font-size: .92em; overflow-wrap: anywhere; }
+.cls-ui .cls-section pre { overflow-x: auto; padding: 1rem; border-radius: 12px; background: var(--cls-soft); border: 1px solid var(--cls-line); }
+.cls-ui .cls-section pre code { padding: 0; background: none; }
+.cls-ui .cls-section figure { margin: 0 0 1rem; }
+.cls-ui .cls-section figure img { display: block; max-width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--cls-line); }
+.cls-ui .cls-section figcaption { margin-top: .5rem; font-size: .9rem; color: var(--cls-muted); }
+.cls-ui .cls-table { overflow-x: auto; }
+.cls-ui .cls-table table { width: 100%; border-collapse: collapse; }
+.cls-ui .cls-table th, .cls-ui .cls-table td { padding: .6rem .8rem; border-bottom: 1px solid var(--cls-line); text-align: left; }
+.cls-ui .cls-features > ul, .cls-ui .cls-features > ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+.cls-ui .cls-features > ul > li, .cls-ui .cls-features > ol > li { margin: 0; padding: 1.1rem 1.25rem; border-radius: 14px; background: var(--cls-card); border: 1px solid var(--cls-line); border-top: 4px solid var(--cls-brand); }
+.cls-ui .cls-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.5rem; align-items: start; }
+.cls-ui .cls-shots figure { margin: 0; }
+.cls-ui .cls-section-faq details { border: 1px solid var(--cls-line); border-radius: 12px; background: var(--cls-card); margin-bottom: .6rem; padding: 0 1.1rem; }
+.cls-ui .cls-section-faq summary { cursor: pointer; padding: .9rem 0; font-weight: 650; }
+.cls-ui .cls-section-faq details > div { padding-bottom: .5rem; }
+.cls-ui .cls-offer { padding: 2rem; border-radius: calc(var(--cls-radius) + 4px); background: var(--cls-soft); border: 1px solid var(--cls-line); }
+.cls-ui .cls-offer > h2 { text-align: center; }
+.cls-ui .cls-offer > * + * { margin-top: 1.5rem; }
+.cls-ui .cls-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 300px)); justify-content: center; gap: 1.25rem; }
+.cls-ui .cls-plans .cls-card { display: flex; flex-direction: column; }
+.cls-ui .cls-plans h3 { font-size: 1.1rem; }
+.cls-ui .cls-price { margin: .4rem 0 1rem; font-size: 1.35rem; font-weight: 750; }
+.cls-ui .cls-plans ul { flex: 1; margin: 0 0 1.25rem; padding-left: 1.2rem; }
+.cls-ui .cls-offer .cls-terms, .cls-ui .cls-trial, .cls-ui .cls-download { text-align: center; }
+.cls-ui .cls-offer .cls-panel-body .cls-terms { text-align: left; }
+.cls-ui .cls-offer > .cls-actions { justify-content: center; }
+.cls-ui .cls-download p { margin: .75rem 0 0; }
+@media (max-width: 680px) {
+	.cls-ui .cls-product-head { flex-direction: column; align-items: flex-start; }
+	.cls-ui .cls-offer { padding: 1rem; }
+}

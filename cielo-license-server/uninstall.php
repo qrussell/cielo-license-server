@@ -19,7 +19,7 @@ if ( ! get_option( 'cls_remove_data', false ) ) {
 
 global $wpdb;
 
-foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate', 'cls_node_hourly', 'cls_node_work', 'cls_backup_copy' ) as $cls_hook ) {
+foreach ( array( 'cls_renewal_reminders', 'cls_refresh_cloudflare_ranges', 'cls_audit_purge', 'cls_webhooks_send', 'cls_webhooks_purge', 'cls_license_ends', 'cls_trends_snapshot', 'cls_store_migrate', 'cls_node_hourly', 'cls_node_work', 'cls_backup_copy', 'cls_product_pages' ) as $cls_hook ) {
 	wp_clear_scheduled_hook( $cls_hook );
 }
 
@@ -38,6 +38,18 @@ foreach ( is_dir( $cls_library ) ? array_merge( glob( $cls_library . '/*.bin' ),
 }
 if ( is_dir( $cls_library ) ) {
 	@rmdir( $cls_library ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Stays when something else is in it.
+}
+
+// The product pages' copies of pictures. The pages stay, as other pages do.
+$cls_pages = wp_upload_dir( null, false )['basedir'] . '/cls-product-pages';
+foreach ( is_dir( $cls_pages ) ? glob( $cls_pages . '/*', GLOB_ONLYDIR ) : array() as $cls_dir ) {
+	foreach ( glob( $cls_dir . '/*' ) as $cls_file ) {
+		wp_delete_file( $cls_file );
+	}
+	@rmdir( $cls_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Stays when something else is in it.
+}
+if ( is_dir( $cls_pages ) ) {
+	@rmdir( $cls_pages ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Stays when something else is in it.
 }
 
 // The plugin's own tables.

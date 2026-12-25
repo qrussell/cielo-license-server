@@ -72,6 +72,9 @@ foreach ( get_option( 'cls_plans' ) as $slug => $plans ) {
 	}
 }
 
+CLS_Product_Page::make( 'task-board' );
+wp_update_post( array( 'ID' => CLS_Product_Page::get( 'task-board' )['page'], 'post_status' => 'publish' ) );
+
 /* ---------- Licenses and sites ---------- */
 cls_terms_record();
 $_SERVER['HTTP_HOST'] = 'licenses.example.com';

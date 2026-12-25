@@ -58,6 +58,7 @@ const shots = {
     await Promise.all([p.waitForNavigation(), p.getByRole('button', { name: 'Fill in from GitHub' }).click()]);
   }],
   'product-card': [page_('settings'), 1100, async p => open(p, 'recipe-box', 'Sites without a license')],
+  'product-page-card': [page_('settings'), 760, async p => open(p, 'task-board', 'Product page')],
   'plans': [page_('settings', '&tab=plans'), 1000],
   'emails': [page_('settings', '&tab=emails'), 900],
   'site-rules': [page_('settings', '&tab=rules'), 800],
@@ -68,6 +69,7 @@ const shots = {
   'audit-log': [page_('audit'), 560],
   // What customers see
   'free-license-form': [SHOP + '/sign-up/task-board/', 1000, null, null, 'guest'],
+  'product-page': [SHOP + '/task-board/', 1250, null, null, 'guest'],
   'my-licenses': [SHOP + '/my-licenses/', 1300, null, null, 'pat'],
   'my-licenses-sign-in': [SHOP + '/my-licenses/', 800, null, null, 'guest'],
   // In the plugin

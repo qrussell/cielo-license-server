@@ -45,6 +45,12 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	if ( preg_match( '#^https://github\.com/example/([a-z-]+)/releases/download/#', $url, $m ) ) {
 		return $answer( $m[1] );
 	}
+	if ( 'https://api.github.com/repos/example/task-board/git/trees/HEAD?recursive=1' === $url ) {
+		return $answer( array( 'tree' => array( array( 'path' => 'product-page.md', 'type' => 'blob', 'sha' => str_repeat( 'a', 40 ), 'size' => 900 ) ) ) );
+	}
+	if ( 'https://api.github.com/repos/example/task-board/git/blobs/' . str_repeat( 'a', 40 ) === $url ) {
+		return $answer( "---\ntagline: Plan your team's work on one clear board.\nwebsite: https://task-board.example.com/\ndocumentation: https://task-board.example.com/guide/\n---\n\nTask Board adds a shared board to your WordPress site. It is for small teams and clubs who want to see who does what, without another account to sign in to.\n\n## Features\n\n- **Boards**: drag tasks from one column to the next.\n- **Calendar view**: every due date on one month.\n- **Reminders**: an email the day before something is due.\n- **Your data stays yours**: everything is in your own WordPress database.\n\n## Frequently asked questions\n\n### Does it work with any theme?\n\nYes. The board takes your theme's fonts.\n\n### What happens to my tasks if I turn it off?\n\nThey stay, and are back when you turn it on again.\n" );
+	}
 	if ( 'https://api.github.com/repos/example/time-sheets' === $url ) {
 		return $answer( array( 'full_name' => 'example/time-sheets' ) );
 	}

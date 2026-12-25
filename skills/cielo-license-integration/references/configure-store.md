@@ -127,6 +127,32 @@ There is no command or API call for product settings. WP-CLI and the management 
 2. Download the SDK and the new `cielo-license.json` (buttons after saving, or Licenses > Integrate) and put both in the plugin. This file has the store's address and public key.
 3. Check it: Licenses > Integrate for the product, the plugin's License box after **Check now**, and the plans and prices shown there.
 
+4. Give it a public page: [product-page.md](product-page.md).
+
+## A product from start to finish
+
+For "set up my plugins" with one or many repos. Do the store's **First-time setup** once, then for each plugin:
+
+1. **Look in its repo:** the folder name and main file (`slug`, `name`), where releases are published (`repo`; a private plugin needs a public releases repo or `updates_from` `server`), an existing `cielo-license.json`, code that asks `cielo_license_allowed()` (its premium features), a readme.
+2. **Choose the kind of license** with the owner. With several plugins, show one table (plugin, recipe, free dates, plans and prices, what needs a license) and let them correct it, instead of asking the same questions for each.
+
+   | They want | Recipe |
+   | --- | --- |
+   | Free, no keys | *Free, just count the installs* |
+   | Free with a key by email | the same with `free_from` set (and `free_until`, if it ends) |
+   | Free now, paid from a day | *Free now, … paid later*: prepare the plans with prices now; their WooCommerce products stay drafts until that day |
+   | Paid | *Everything works, updates need a license*, or *Free core, paid features* |
+
+3. **Write `cielo-license.json`** and check it with `check_config.py --store`.
+4. **Write `product-page.md`** and check it with `check_page.py` ([product-page.md](product-page.md)).
+5. **Commit both** the way the repo takes changes (a branch and a request, if that is its habit) and wait until they are on GitHub's default branch: the store reads that.
+6. **Put it on the store** (part 5 above): the owner fills in the card from GitHub, checks it and saves.
+7. **Paid only:** the owner publishes the draft WooCommerce products when selling starts. Nothing is on sale before that.
+8. **Make the page** on the card, look at the preview, publish.
+9. **Connect the plugin:** the SDK and the store's own `cielo-license.json`, downloaded after saving ([wordpress-sdk.md](wordpress-sdk.md)).
+
+Keep a list of what is done per plugin and what waits for the owner, with the name of the screen. Finish one plugin before the next, so a mistake is found once and not eight times.
+
 ## First-time setup
 
 In this order, on Licenses > Setup:
