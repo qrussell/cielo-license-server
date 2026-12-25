@@ -33,7 +33,7 @@ Done. Your plugin now has:
 
 - an **Add license** link on the Plugins screen (it reads **License** once a license is active), opening a License page with **Get license** (one click; the store emails a confirm link), **Buy a license** when the store sells it, **Activate** for an existing key, **Check now** and **Deactivate on this site**;
 - updates in **Dashboard > Updates**, from wherever the store says (GitHub releases, another host, or the store itself), checked against the store's signature and the zip's SHA-256;
-- no change in behaviour without a license: the store decides, per product, whether unlicensed sites get nothing, see new versions, or can update. The plugin never switches features off.
+- no change in behaviour without a license: the store decides, per product, whether unlicensed sites get nothing, see new versions, or can update. The plugin itself keeps working; only features you gate as [premium features](#premium-features) can need a license, and only once the store says so.
 
 Every plugin that ships the SDK must follow the store's integration standard (`docs/STANDARD.md` in Cielo License Server).
 

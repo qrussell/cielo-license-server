@@ -2303,6 +2303,24 @@ msgstr ""
 msgid "Which sites count toward a license and how a site moves."
 msgstr ""
 
+msgid "How sites are counted"
+msgstr ""
+
+msgid "Which sites use up a license, multisite networks, and what to do at the limit."
+msgstr ""
+
+msgid "Changing plans, renewing and refunds"
+msgstr ""
+
+msgid "What customers can do under My licenses, and how unused time is credited."
+msgstr ""
+
+msgid "Find your way around"
+msgstr ""
+
+msgid "What is on each tab, and the box that finds any setting."
+msgstr ""
+
 msgid "One card per plugin. What each field does, with common set-ups."
 msgstr ""
 
@@ -2318,13 +2336,52 @@ msgstr ""
 msgid "What a plugin does before it has a license: update, see new versions, work fully."
 msgstr ""
 
+msgid "Which features can need a license, and what the plugin says while they are off."
+msgstr ""
+
+msgid "Common set-ups"
+msgstr ""
+
+msgid "Free, paid, trial or free core: which settings to choose."
+msgstr ""
+
 msgid "Several license types per plugin: lifetime, yearly, monthly, templates, support."
+msgstr ""
+
+msgid "Prices"
+msgstr ""
+
+msgid "Set prices here; the WooCommerce products follow."
+msgstr ""
+
+msgid "Paid add-ons for a free plugin"
+msgstr ""
+
+msgid "Sell a separate add-on and show it in the free plugin."
+msgstr ""
+
+msgid "Site limits, and how a multisite network counts."
 msgstr ""
 
 msgid "Announce the last day of support with a year's notice."
 msgstr ""
 
 msgid "Sites that get a product in full without a license."
+msgstr ""
+
+msgid "Addresses that never use up a license."
+msgstr ""
+
+msgid "Renewal reminders and emails"
+msgstr ""
+
+msgid "When owners are reminded, and changing the text of each email."
+msgstr ""
+
+msgid "Webhooks"
+msgstr ""
+
+msgid "Tell other systems when a license changes, and check who sent the message."
 msgstr ""
 
 msgid "Store and Client plugins"
@@ -2360,6 +2417,15 @@ msgstr ""
 msgid "A second site that answers your plugins while this one is down, and can take over."
 msgstr ""
 
+msgid "What is recorded, for how long, and what is left out."
+msgstr ""
+
+msgid "Scripts and other systems"
+msgstr ""
+
+msgid "WP-CLI, the management API and webhooks; their changes are logged too."
+msgstr ""
+
 msgid "How sites are counted, with and without a license, and what the system report holds."
 msgstr ""
 
@@ -2378,7 +2444,25 @@ msgstr ""
 msgid "A subdomain such as licenses.example.com: DNS, the web host and HTTPS."
 msgstr ""
 
+msgid "Work with an AI assistant"
+msgstr ""
+
+msgid "A skill for Claude that sets up products, builds plugins and adds licensing."
+msgstr ""
+
 msgid "Retire a product, stop the server, or move it to another address."
+msgstr ""
+
+msgid "Change the signing key"
+msgstr ""
+
+msgid "Replace the key in two steps, so no plugin is cut off."
+msgstr ""
+
+msgid "Back up and restore licenses"
+msgstr ""
+
+msgid "Download every license, restore a backup, or import from another license plugin."
 msgstr ""
 
 msgid "Troubleshooting"
@@ -2393,6 +2477,9 @@ msgstr ""
 msgid "The SDK in two lines, or the drop-in client step by step."
 msgstr ""
 
+msgid "Ask before a feature that can need a license."
+msgstr ""
+
 msgid "Client rules"
 msgstr ""
 
@@ -2403,6 +2490,18 @@ msgid "Publish releases"
 msgstr ""
 
 msgid "Releases that sites can update to."
+msgstr ""
+
+msgid "Sign your releases"
+msgstr ""
+
+msgid "Protect sites from a zip somebody else uploaded."
+msgstr ""
+
+msgid "Test before you ship"
+msgstr ""
+
+msgid "What to try, and rehearsing a switch from free to paid."
 msgstr ""
 
 msgid "The help guide explains every screen and field in detail. These sections fit this screen:"
@@ -2556,6 +2655,15 @@ msgstr ""
 #. translators: %s: link to Settings
 #, php-format
 msgid "Only for a plugin with premium features. List their keys on the <a href=\"%s\">product's card</a> (they go into cielo-license.json), then ask both where the feature is shown and where it runs. This store decides the answer, with no plugin release."
+msgstr ""
+
+msgid "Let an AI assistant do it"
+msgstr ""
+
+msgid "The free cielo-license-integration skill teaches Claude these steps: set up a product, build a new plugin with licensing, or add it to one you have. Give it the two downloads above. Never give it the signing key or a customer's license key."
+msgstr ""
+
+msgid "Download the AI skill"
 msgstr ""
 
 msgid "Optional"
@@ -3854,9 +3962,6 @@ msgstr ""
 msgid "There is no next signing key to back up."
 msgstr ""
 
-msgid "Change the signing key"
-msgstr ""
-
 msgid "Change the key if it may have leaked, or on a schedule. It takes two steps so no plugin is cut off: first prepare the next key and release your plugins with both public keys; switch only once most sites run those releases."
 msgstr ""
 
@@ -4275,9 +4380,6 @@ msgid "Client plugins"
 msgstr ""
 
 msgid "How your plugins reach and trust this server, and how it reads GitHub."
-msgstr ""
-
-msgid "Webhooks"
 msgstr ""
 
 msgid "Tell other systems when licenses change."

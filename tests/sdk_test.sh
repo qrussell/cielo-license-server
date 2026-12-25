@@ -144,7 +144,8 @@ switch ( getenv( 'STEP' ) ) {
 		wp_cache_flush();
 		$calls = array();
 		$bodies = array();
-		add_filter( 'http_request_args', function ( $a, $url ) use ( &$calls, &$bodies ) { $calls[] = preg_replace( '#^.*/cielo-licenses/v1/#', '', $url ); $bodies[ end( $calls ) ] = isset( $a['body'] ) ? $a['body'] : ''; return $a; }, 10, 2 );
+		// A slow CI runner can take longer than the 5 seconds the SDK waits for a background check.
+		add_filter( 'http_request_args', function ( $a, $url ) use ( &$calls, &$bodies ) { $a['timeout'] = 30; $calls[] = preg_replace( '#^.*/cielo-licenses/v1/#', '', $url ); $bodies[ end( $calls ) ] = isset( $a['body'] ) ? $a['body'] : ''; return $a; }, 10, 2 );
 		$t = apply_filters( 'pre_set_site_transient_update_plugins', (object) array( 'checked' => array( 'acme-sdk/acme-sdk.php' => '1.0.0', 'beta-gadgets/beta-gadgets.php' => '2.0.0' ), 'response' => array(), 'no_update' => array() ) );
 		ok( 'batch: one update-many call for both plugins, no single update calls', 1 === count( array_keys( $calls, 'update-many', true ) ) && 0 === count( array_keys( $calls, 'update', true ) ), $calls );
 		ok( 'batch: both answers kept by their clients', is_array( get_transient( 'cls_client_' . md5( 'notebook_license' ) ) ) && is_array( get_transient( 'cls_client_anon_' . md5( 'later_license' ) ) ) );

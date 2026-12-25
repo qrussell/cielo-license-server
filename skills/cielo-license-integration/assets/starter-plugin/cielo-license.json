@@ -1,0 +1,12 @@
+{
+  "slug": "acme-widgets",
+  "name": "Acme Widgets",
+  "sites": 1,
+  "updates_from": "github",
+  "unlicensed": "update",
+  "features": "full",
+  "client": {
+    "premium_features": ["export-csv"],
+    "premium_off": "CSV export is hidden. Your widgets and the shortcode keep working."
+  }
+}

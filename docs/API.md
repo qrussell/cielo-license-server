@@ -281,6 +281,7 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 | `cls_signed_terms` (terms, product, domain) | filter | The `terms` sent with `signature3` (1.4.7). |
 | `cls_node_sale` (id, node, data) | action | Another store's sale made or renewed a license here (1.4.7). `cls_license_refunded` runs for its refunds, with `null` for the order. |
 | `cls_closing_changed` (all) | action | A closing or a move was announced, changed or cancelled (1.4.7). |
+| `cls_site_blocked` (blocked, domain) | filter | Whether a site is blocked (Licenses > Sites, *Block this site*). Return true to block sites in code. |
 | `cls_download_url` (zip, license, product) | filter | Where a licensed download is sent; serve private zips yourself. |
 | `cls_license_capability` | filter | The capability that may manage licenses (default `manage_options`). |
 | `cls_network_mapped_max` (max, network) | filter | How many subsites with their own domain may share a network's site (default 10) (1.4.5). |
@@ -288,7 +289,7 @@ For code on the store's own site (a small plugin or mu-plugin). Arguments in bra
 
 ## Rules for client plugins
 
-1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal).
+1. **Address:** call the store's License API address (a dedicated subdomain), taken from a constant or filter, with a short built-in list of fallback addresses tried in order when one cannot be reached (network error or HTTP 5xx; never on a refusal). An answer that is not JSON, such as a web page from the host's bot check with HTTP 200, is no answer either: try the next address, and never read it as a refusal.
 2. **Signatures:** check `signature` with the built-in public key (or keys, by `kid`, so a key can be replaced in a later release). Refuse an answer that is unsigned, wrongly signed, for another `site`, or more than 24 hours from the site's clock. Treat a refused answer like an unreachable server.
 3. **Packages:** install an update only where a signed `package` says: a link (checked against `package_sha256` when given), or a `github:` / `url:` pointer (checked against `package_sha256` when the release found is the one in `new_version`, otherwise against GitHub's digest or the latest.json `sha256`). **Refuse a zip that nothing gives a checksum for** (drop-in client and SDK 1.2.0). Never pick an update source the server did not name. **Release signatures** (SDK 1.2.0): a plugin with `release_keys` checks a release's signature when there is one and refuses it when it does not check out; with `#signed` it also refuses a release without one.
 4. **Offline grace:** when the server cannot be reached, keep the last good answer for 30 days, then show a notice in the License box. Never switch features off because the server is unreachable. An update may then still install by the last signed `update` answer for this site, at most 30 days old, when its `package` is a `github:` or `url:` pointer and neither the license nor `updates_end` has passed since; any later signed answer, a refusal too, replaces it (SDK 1.2.6).

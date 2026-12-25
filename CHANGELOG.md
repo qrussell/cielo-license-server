@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.11 (unreleased)
+
+The guide has pictures, the Help tabs cover every screen, and the AI skill can set up a store and build plugins. Nothing in the License API or the SDK changes, so plugins need no new release.
+
+### New
+- **AI skill**: `cielo-license-integration` now also configures a store with its owner (plans, prices, trials, free or paid), builds a new WordPress plugin from a tested starter, and finds out why a license or update does not work. It checks a `cielo-license.json` before the store reads it. Licenses > Integrate links to it.
+- **Pictures in the guide**, of every screen that has a section, and a table at the top that leads to the right one. `bin/screenshots/` takes them all again on a demo store.
+- **Videos** on [the website](https://license-server.cielocloud.org/): a one-minute introduction and a four-minute walkthrough with chapters, both with captions.
+- **Help tabs** (top right of each Licenses screen) list the sections on prices, premium features, site limits, add-ons, emails, webhooks, backups, the signing key and the AI skill. The audit log has one now.
+
+### Fixes
+- The guide lists every field of `cielo-license.json` and every constant for `wp-config.php`, says what to do about a web host's bot check, and names the filter that points a plugin at another address correctly: `acme_widgets_license_servers`, with `_` for `-`.
+
 ## 1.4.10 (2026-12-24)
 
 Settings and Setup are in tabs, with a box that finds any setting. Only the store's own admin screens change: nothing in the License API or the SDK, so plugins need no new release.

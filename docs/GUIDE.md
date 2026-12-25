@@ -1,6 +1,18 @@
 # Cielo License Server: guide for plugin developers
 
-How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.10.
+How to use Cielo License Server to give out license keys for WordPress plugins you make, and how to add licensing to those plugins. For a web app or an app for PC, Mac or Linux, see [Licensing an app that is not a WordPress plugin](APPS.md). Written for version 1.4.10. The pictures show a demo store with made-up products and customers.
+
+| You want to | Go to |
+| --- | --- |
+| Set the store up for the first time | [Section 3](#3-set-up-your-store), and Licenses > Setup in your store |
+| Add a plugin to the store | [Set up a product from GitHub](#set-up-a-product-from-github) |
+| Choose free, paid, a trial or premium features | [Common set-ups](#common-set-ups) |
+| Put licensing in a plugin | [Quick start: the SDK](#quick-start-the-sdk-two-lines) |
+| Watch how it works | The [walkthrough](https://license-server.cielocloud.org/#walkthrough), 4 minutes, with chapters |
+| Have an AI assistant do it with you | [Work with an AI assistant](#work-with-an-ai-assistant) |
+| Release a new version | [Section 7](#7-publish-releases) |
+| Help a customer | [Section 8](#8-day-to-day) |
+| Find out why something doesn't work | [Section 10](#10-troubleshooting) |
 
 - [1. What a license does](#1-what-a-license-does)
 - [2. How the pieces fit](#2-how-the-pieces-fit)
@@ -16,7 +28,7 @@ How to use Cielo License Server to give out license keys for WordPress plugins y
 
 ## 1. What a license does
 
-A license controls **updates** (and, on plans that include them, licensed templates and add-ons), nothing else. A plugin keeps working fully without a license, and after one ends. By default (*Sites without a license: Can update*) every site gets one-click updates, licensed or not, and is counted under Licenses > Installations; a product can instead keep updates for licensed sites only.
+A license brings **updates** and, where you choose so, premium features, templates and add-ons. By default a plugin keeps working fully without a license, and after one ends, every site gets one-click updates, licensed or not, and is counted under Licenses > Installations. Each product can instead keep updates for licensed sites only, or need a license for the [premium features](#premium-features) you name.
 
 Each license has:
 
@@ -27,7 +39,7 @@ Each license has:
 | **Plugin** | One product slug, or `all-access` (every product; given by hand only). |
 | **Kind** | Free (sign-up form), paid (WooCommerce) or given by hand. |
 | **Plan** | The license type, such as `free`, `lifetime` or `yearly` (section 4). It decides the term, sites and what the license **includes**: `updates`, `templates`, `addons`, `support`. |
-| **Updates through** | A date, or blank for lifetime. After it, updates stop; the plugin keeps working. |
+| **Updates through** | A date, or blank for lifetime. After it, updates stop; the plugin keeps working, and its premium features follow the product's [settings](#sites-without-a-license). |
 | **Sites at a time** | How many sites the same key can be active on. Usually 1; 0 means no limit. Local, test and staging sites never count, and a multisite network can count once. See [How sites are counted](#how-sites-are-counted). |
 | **Status** | Active, revoked (turned off by you) or expired. |
 
@@ -56,6 +68,10 @@ Each license has:
 
 You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reliably. WooCommerce is needed only for paid licenses.
 
+Licenses > **Setup** is a checklist of these steps. It says which are done, links each one to its screen, and lets you **Check the address** and **Send me a test email**.
+
+![Licenses > Setup: the checklist, with what is done and what is left](assets/setup.webp)
+
 1. **Install.** Zip the `cielo-license-server` folder, upload it under Plugins > Add New > Upload, and activate it. A **Licenses** menu appears.
 2. **Store settings** (Licenses > Settings > Store):
    - *Store name in emails*: defaults to the site title.
@@ -68,7 +84,7 @@ You need a WordPress site (6.2 or later, PHP 7.4 or later) that sends email reli
    - *Signing key*: every answer to a plugin is signed. Copy the public key and its id from here into each plugin (section 6). **Back it up** with Licenses > Setup > Signing key > Download the signing key backup (a `CLS_SIGNING_SECRET` line for `wp-config.php`; the tab also has a Copy button for the public key): if it is lost, every plugin needs an update with a new public key. Then paste that line into `wp-config.php` and press **Remove the copy in the database** there, so database backups no longer hold the key (Tools > Site Health checks this). Needs PHP's sodium extension (standard since PHP 7.2).
    - *Product for older clients*: only if you have sites running a 1.0.x client that sends no product (see section 11). Otherwise leave it.
    - *Visitor address from* (on the **Advanced** tab): rate limits count requests per visitor address. Behind Cloudflare choose `CF-Connecting-IP` (trusted only from Cloudflare's published addresses, refreshed weekly from `api.cloudflare.com`). Behind your own proxy choose its header and list its addresses under *Trusted proxy addresses*. With no proxy keep *The connection*.
-   - *GitHub token*: optional, read-only. Raises GitHub's limit from 60 to 5,000 release lookups an hour. Without it the server uses the last release it saw whenever GitHub refuses.
+   - *GitHub token*: optional for public repos, needed for private ones; give it read access to the repos' contents only. Raises GitHub's limit from 60 to 5,000 release lookups an hour. Without it the server uses the last release it saw whenever GitHub refuses.
 5. **Optional:** if you are behind Cloudflare, add the rate limiting rule described under Licenses > Settings > Advanced.
 6. **Privacy page:** add the suggested text from Settings > Privacy (license accounts, licensed sites, news consent).
 
@@ -93,6 +109,8 @@ The Licenses menu goes from daily work to the server itself: **Licenses**, **Add
 | **Signing key** | Public key, its backup, changing the key |
 | **Backup and restore** | Download every license as JSON or CSV, restore from a file |
 | **Close or move** | Retire a product, close the store or move it |
+
+![Find a setting: typing a word lists the matching fields on every tab](assets/find-a-setting.webp)
 
 - **Find a setting** (top right of Settings) looks through every tab, product and plan by name and description. Add the plugin's name to narrow it down, such as `betas acme`. Enter opens the first result. It also knows what is on the other screens, such as the backups.
 - **Save Changes** saves every tab it shows on together, so you can go from tab to tab before saving. *Emails* and *Webhooks* have a button of their own. Leaving with unsaved changes asks first.
@@ -123,6 +141,8 @@ Licenses > Settings > **Products** has one card per plugin. A closed card shows 
 - **Remove a plugin:** clear its *Slug* and save. Its licenses stay in the list but no longer work with any product.
 - **Nothing is saved** until you click Save Changes. If a field in a closed card needs fixing, the browser opens that card and points at it.
 
+![Settings > Products: one card per plugin, with its main settings on the closed card](assets/products.webp)
+
 ### Set up a product from GitHub
 
 The quickest way to add a plugin: paste the repo's address, check, save, download.
@@ -132,9 +152,33 @@ The quickest way to add a plugin: paste the repo's address, check, save, downloa
 3. Check the highlighted card and its plans on the Plans tab, change anything, then **Save Changes**. Pick the Product ID now: it should be the plugin's folder name, and it can't change later.
 4. **Download the SDK and `cielo-license.json`** with the buttons that show after saving, and add them to the plugin ([section 6](#6-add-licensing-to-your-plugin)). They stay available under Licenses > Integrate, which also links back here for a plugin that is not in its list.
 
+![Set up a product from GitHub: paste the address, then check the card it fills in](assets/add-product.webp)
+
 Running it again for an existing slug fills that card in again and replaces its plans on the form. Private repos need the *GitHub token* under Client plugins, with read access to the repo's contents. *Support ends* is never taken from the file. A field the file leaves out is filled in with its default, so look over the whole card before you save.
 
-`cielo-license.json` fields (all optional except `slug`): `slug`, `name`, `repo` (where releases are; default the linked repo, such as a public `…-releases` repo for a private plugin), `free_from`, `free_until`, `free_expires`, `paid_expires`, `sites`, `buy_url`, `woo_product_id`, `updates_from` (`github`, `url`, `server`), `updates_url`, `unlicensed` (`update` = default, `notify`, `nothing`), `betas` (`beta_sites`, `everyone`, `off`), `features` (`full`, `licensed`), `signed` (`off` = default, `require`: *Release signatures*), `multisite` (`network` = default, `site`: *Multisite networks*), `price`, and `plans`: `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id", "price" } }`. WooCommerce product ids belong to your store, so usually leave them 0 in the file and fill them in on the form.
+**The fields of `cielo-license.json`.** All are optional except `slug`. The names in the second column are the fields on the card.
+
+| Field | On the card | Values |
+| --- | --- | --- |
+| `slug`, `name` | Product ID, Name | The ID never changes once the plugin is out |
+| `repo` | GitHub repo | Where the releases are. Left out: the linked repo. Name a public `…-releases` repo for a private plugin |
+| `free_from`, `free_until`, `free_expires` | Free licenses | Dates `YYYY-MM-DD`; `free_expires` also takes a length such as `+1 year` |
+| `paid_expires`, `sites`, `price` | Paid licenses | A date or a length; a number, `0` for no limit; a price such as `"49"` |
+| `buy_url`, `woo_product_id` | Buy page, WooCommerce product id | The id belongs to your store: leave it `0` and fill it in on the form |
+| `multisite` | Multisite networks | `network` (default), `site` |
+| `updates_from`, `updates_url` | Updates from | `github` (default), `url`, `server` |
+| `betas`, `signed` | Betas, Release signatures | `beta_sites` (default), `everyone`, `off`; `off` (default), `require` |
+| `unlicensed` | Updates without a license | `update` (default), `notify`, `nothing` |
+| `features` | Features without a license | `full` (default), `licensed` |
+| `free_features` | Premium features that stay free | A list of feature keys |
+| `trial_days`, `grace_days` | Free trial, Grace days | Numbers, `0` for none |
+| `ended` | After a license or trial ends | `same` (default), `full`, `stop` |
+| `usage_terms` | Usage terms shown in the plugin | A few plain sentences |
+| `addon_of` | Add-on of | The Product ID of the free plugin it adds to |
+| `plans` | The cards on the Plans tab | `{ "<plan slug>": { "name", "term", "sites", "includes": [ "updates", "templates", "addons", "support" ], "woo_product_id", "price" } }` |
+| `client` | Premium features | `premium_features` (a list), `premium_off`, `closed_off`, `local_mode` (`full` or `free`). The rest of this block (`servers`, `public_keys` and the buttons) is for the plugin; the store writes it |
+
+The file can be up to 64 KB. It goes to every customer with the plugin, so never put license keys or secrets in it.
 
 ### Product basics
 
@@ -144,6 +188,8 @@ Running it again for an existing slug fills that card in again and replaces its 
 | **Name** | What customers see: in license emails, on the sign-up form and on My licenses. Defaults to the slug. |
 | **GitHub repo** | `owner/name` (not the full link) of the repo whose releases sites update to. For a private plugin, point it at a public releases-only repo, or use *Updates from: This server*. See [Publish releases](#7-publish-releases). |
 | **Buy page** | The full address where customers buy a license. The sign-up page links to it once free licenses close, the License box's **Buy a license** opens it when no plan is sold through WooCommerce, and renewal reminders point to it. |
+
+![An open product card: the fields are in groups, each with a button at the top](assets/product-card.webp)
 
 ### Free licenses
 
@@ -204,6 +250,8 @@ Licenses > Settings > Site rules > **Test and staging sites** is the list of add
 - Lines starting with `#` are notes.
 
 An empty box means no list; *Reset to the built-in list* brings it back. The local names and private IP addresses above always stay free. The filter `cls_is_dev_domain` has the last word.
+
+![Settings > Site rules: full access, and test and staging sites](assets/site-rules.webp)
 
 #### Multisite networks
 
@@ -298,6 +346,8 @@ Licenses > Settings > **Plans** sells more than one kind of license for the same
 - **Remove a plan:** clear its *Plan slug* and save.
 - **Built-in plans:** every plugin already has two plans without a card: **free** (its free sign-up, with *Free updates end*) and **paid** (its product card's WooCommerce product id and *Paid updates end*), both including updates only. Add a plan with slug `free` or `paid` to change one.
 
+![Settings > Plans: a card per plan, grouped by plugin](assets/plans.webp)
+
 #### Plan fields
 
 | Field | What to enter |
@@ -367,6 +417,8 @@ Licenses > **Library** holds what only licensed sites get: it stays on your stor
 
 How your plugin uses an item is in [section 6](#use-items-from-the-library).
 
+![Licenses > Library: templates, content and add-ons for licensed sites](assets/library.webp)
+
 ### Paid add-ons for a free plugin
 
 The recommended way to sell more: the plugin stays free and works without a license; the paid part is a plugin of its own with a product, plans and a license of its own. When that license ends, only the add-on changes.
@@ -396,6 +448,8 @@ A sign-up page shows a form: email, the unticked news box, the terms. There are 
 Each product card shows its address on the shared page, under Free licenses.
 
 **One page per product.** Copy the ready-made shortcode from the product's card (Free licenses > *Sign-up form for this product*, with a Copy button), such as `[cielo_license_signup product="acme-widgets"]`, into its own page. Use this when a product's page needs its own text around the form.
+
+![A free sign-up page on the store](assets/free-license-form.webp)
 
 On submit the server:
 
@@ -437,6 +491,8 @@ Use this for reviewers, agencies, support cases, refunds outside WooCommerce, an
 
 The same license works for an app (a desktop app, a command-line tool, a web app you host): choose its product, and count each computer as a site. When the app can reach your server, the license key is all it needs. The guide for apps is [APPS.md](APPS.md).
 
+![A license: owner, plugin, plan, dates, sites, history and changes by administrators](assets/license-screen.webp)
+
 ### Offline keys for apps
 
 *(1.4.8)* For a computer that can't reach your server, make an **offline key**: one long line of text, signed by your server, that the app checks by itself with the public key built into it.
@@ -445,6 +501,8 @@ The same license works for an app (a desktop app, a command-line tool, a web app
 2. **Only for this computer ID**: paste the ID the app shows. The key then works on that computer only, and the computer uses one of the license's sites. Blank: the key works on any computer.
 3. **Last day the offline key works**: a date, or blank for no last day of its own.
 4. **Publish** or **Update**. The key is under *Offline keys*, to copy or download as a `.license` file. With *Email the key to the owner* ticked at the same time, it goes out with the license email.
+
+![Making an offline key on the license screen](assets/offline-key.webp)
 
 The license's plan, what it includes, its end date, email and license key are inside the offline key, so changes you make later are not in keys already made. Make a new one after a renewal or a plan change.
 
@@ -467,10 +525,14 @@ WordPress plugins with the SDK don't use offline keys. How an app checks one: [A
 
 **My licenses** shows a signed-in customer each key, its plugin, kind, how long updates last, the active sites out of those allowed, any end-of-support notice and the terms, with a **Free this site** button by each site (to move to a new site when the old one is gone) and **Email it to me**.
 
+![My licenses: a signed-in customer sees each key, its sites and what they can change](assets/my-licenses.webp)
+
 Signed out, it offers two ways in (1.4.7). Both always work:
 
 - **Email me a sign-in link**: the customer types the license email and gets a link that works once, for 15 minutes. No password or account is needed; a license holder without an account gets one the first time. The page answers the same for every address, so it says nothing about who is a customer. Change the email's wording under Settings > Emails.
 - **Sign in with a password**, chosen from the paid order's email, or at any time with *Choose or change my password* on the page.
+
+![My licenses, signed out: a sign-in link by email, or a password](assets/my-licenses-sign-in.webp)
 
 Accounts that can edit your site (authors, shop managers, administrators) get no sign-in link and use their password. The filter `cls_signin_link_allowed` changes who may.
 
@@ -499,7 +561,23 @@ For 30 days after a customer first buys a product, My licenses shows **Ask the s
 
 Every product must also meet the [integration standard](STANDARD.md): this section shows how, the standard says what is required and checked before each release.
 
-Working with Claude? The [cielo-license-integration skill](../skills/cielo-license-integration/SKILL.md) (zip on the website's For developers section) teaches it this section, the standard and the API, for WordPress plugins and other software.
+### Work with an AI assistant
+
+The [cielo-license-integration skill](../skills/cielo-license-integration/SKILL.md) teaches Claude this guide, the standard and the API. You say what you want in your own words, and it asks only what it needs to know.
+
+**Get it.** Download [cielo-license-integration-skill.zip](assets/cielo-license-integration-skill.zip) (also under *For developers* on the website). In the Claude app, open Customize > Skills, click **+** and upload the zip (*Code execution and file creation* must be on under Settings > Capabilities); for Claude Code, unzip it into `~/.claude/skills/`, or into `.claude/skills/` in your plugin's repo. An assistant without skills can use it too: unzip it and point it at `SKILL.md`.
+
+| Say something like | What it does |
+| --- | --- |
+| "Set up my license store for Acme Widgets: free core, PDF export paid, $29 a year, 14 days free" | Turns that into the product's and plans' settings, writes the `cielo-license.json` that *Set up a product from GitHub* reads, checks the file, and lists what is left to click |
+| "Build a new WordPress plugin called Recipe Box that uses my license server" | Makes a working plugin: main file, SDK, `cielo-license.json`, uninstall, readme with the External services text, tests and a release workflow |
+| "Add licensing to this plugin" | Adds the SDK, moves an old updater or license code out, gates the premium features and runs the test kit |
+| "License my Python desktop app" | Writes the client with signature checks, or an offline key check |
+| "Customers see 'The license server did not answer'" | Goes through the causes in order and says what to change |
+
+**What to give it.** Your store's License API address and the two downloads from **Licenses > Integrate** (the SDK and `cielo-license.json`). It needs no password for that. Never paste the signing key, a customer's license key or an application password into a chat; the skill tells the assistant not to ask for them.
+
+**Check its work** as you would a colleague's: the [test kit](../test-kit/README.md) says whether the plugin meets the standard, and nothing changes on the store until you press Save Changes.
 
 ### Quick start: the SDK (two lines)
 
@@ -516,7 +594,15 @@ Working with Claude? The [cielo-license-integration skill](../skills/cielo-licen
    ```
 4. Paste the Integrate page's **External services** text into `readme.txt`.
 
+![Licenses > Integrate: the downloads, the lines to add and the readme text](assets/integrate.webp)
+
 The plugin now has an **Add license** link on the Plugins screen (a License page with Get license, Activate, Check now and Deactivate) and updates through Dashboard > Updates, as the store decides. Use `cielo_license( 'acme-widgets' )` (after `plugins_loaded`) for `includes( 'templates' )`, `is_active()` or `render_box()` on your own page; `cielo_license_register( __FILE__, array( 'license_page' => false ) )` drops the SDK's own page. Several plugins can ship the SDK without renaming anything: every copy registers itself and only the newest is loaded. Details: [sdk/README.md](../sdk/README.md).
+
+![The License box during a free trial: the days left, the plans on sale with their prices, and a paid add-on](assets/license-box-plans.webp)
+
+With a valid license it shows the plan, the end date, and what the license includes:
+
+![The License box with a valid license](assets/license-box-licensed.webp)
 
 **Premium features:** list their keys on the product's card (*Premium features*) and ask before each one, both where it is shown and where it runs:
 
@@ -573,7 +659,7 @@ $acme_license = new Acme_License_Client(
 ```
 
 - **`Update URI`** in the header stops WordPress.org from offering a plugin with the same folder name as an update for yours. Use any address on your store.
-- **`servers`**: the License API address from the store's settings, then one or two fallbacks (such as the store's own address). The client tries the next one only when an address can't be reached (network error, HTTP 5xx or a bad signature), never when the server refuses a key. The constant lets a site owner point elsewhere if they must; the filter `<option>_servers` (`acme_widgets_license_servers` here) does the same in code.
+- **`servers`**: the License API address from the store's settings, then one or two fallbacks (such as the store's own address). The client tries the next one only when an address can't be reached (network error, HTTP 5xx or a bad signature), never when the server refuses a key. The constant lets a site owner point elsewhere if they must; the filter `acme_widgets_license_servers` (the slug with `_` for `-`, then `_license_servers`) does the same in code.
 - **`public_keys`**: the store's public key, by its id. The client accepts only answers signed by it, for this site, made within 24 hours of the site's clock. When you replace the store's key, ship a release with both keys first.
 
 #### Step 3: show the License box
@@ -643,6 +729,8 @@ To upgrade, replace the `cielo-license/` folder with a new download from License
 
 With SDK 1.2.3 or later, the plugin's row on the Plugins page has a **Check for updates** link for everyone who may update plugins. It asks the store at once, without saved answers, and says that a new version is available, that the site needs a license to download it, that you are holding it back (SDK 1.2.6), that the plugin is up to date, or that no server answered. There is nothing to add to your plugin. Make sure the link is there in every release.
 
+![Check for updates on the Plugins screen found a new version](assets/update-found.webp)
+
 ### Updates while the store is down
 
 A plugin asks the store again right before it installs an update. With SDK 1.2.6, when no address answers, or the store is busy, it goes by the last answer the store signed for that site, for up to 30 days. A new version stays offered and installs, also as an automatic update. With an older SDK the update fails with "The license server did not answer" until the store is back.
@@ -672,7 +760,9 @@ A copy of a licensed site on another domain is unlicensed until the owner choose
 
 ### Renewal reminders
 
-Licenses > Settings > Emails > **Renewal reminders** emails the owner 30 days and 7 days before a dated license's updates end, with the product's Buy page (or My licenses). Default: paid licenses only. The filter `cls_renewal_reminder` changes the email.
+Licenses > Settings > Emails > **Renewal reminders** emails the owner 30 days and 7 days before a dated license's updates end, with the product's Buy page (or My licenses). Default: paid licenses only. The filter `cls_renewal_reminder` changes the email. The same tab has the text of every email the store sends, and a list of the last 50.
+
+![Settings > Emails: renewal reminders, the text of each email and the emails sent](assets/emails.webp)
 
 ## 7. Publish releases
 
@@ -706,6 +796,8 @@ add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
 
 ## 8. Day to day
 
+![Licenses: search by key, email or site, filter, and change many at once](assets/licenses-list.webp)
+
 | Situation | What to do |
 | --- | --- |
 | Customer moves to a new domain | They click **Deactivate on this site** on the old site, then **Activate** on the new one. Old site gone: **Free this site** on My licenses, or you free it on the license screen (tick the site, Update). |
@@ -734,17 +826,25 @@ Licenses > Installations shows, per plugin, how many sites checked in during the
 - Sites without a license are forgotten 90 days after their last check.
 - **By server address:** when an old License API address has no sites left, it can be retired.
 
+![Licenses > Installations: active sites per product, by version and server address](assets/installations.webp)
+
 **Trends** (1.4.5): under each product, a chart of active sites over the last 90 days (hover a day for its numbers, or *Show as a table*), new and lost sites by week (new: first check-in, or back after 30 days; lost: no check-in for 30 days), and the WordPress and PHP versions of sites that send a system report. A snapshot is taken once a day, so the chart starts after two days.
+
+![Trends: active sites over the last 90 days](assets/trends.webp)
 
 ### Sites
 
 Licenses > **Sites** (1.4.7) lists every site that checked in with one of your products, with or without a license, the last one first: WordPress, PHP, theme, products with their versions, how many of them are licensed, and when it was last seen.
+
+![Licenses > Sites: every site that checked in, with filters](assets/sites.webp)
 
 - **Filter** by product and version, WordPress or PHP version (`8.3` also finds 8.3.4), theme, licensed or not, checked in during the last 7 or 30 days, and kind: live, local and test, staging copies, plugin turned off or removed, blocked. **Search** by site address or by a whole license key.
 - **Download as CSV** gives the list with its filters, one row per site and product, without license keys.
 - **Open a site** for each product's version, license, plan, status, end or trial date and last check, and its setup. **Copy setup** copies all of it as text, for a ticket or to build the same site for a test.
 - **Block this site** (on its page): it can't activate a license, get a free one or get updates from your store, also when it is on the Full access list. The plugin on it keeps working as it does without a license, and the License box says to contact the store. *Unblock* undoes it; both are in the audit log. Use it for a site that shares a key or misuses the store. It blocks that exact address only, and other sites with the same license are not affected.
 - **Turned off or removed:** plugins with SDK 1.2.5 tell the store when they are turned off or deleted. Such a site leaves the counts under Installations until its next check. Its license stays as it is when the plugin is turned off; deleting the plugin frees it, as before. Anyone can send such a note, so it never changes a license.
+
+![One site: its products, licenses and setup](assets/site-page.webp)
 
 A site not heard from for 400 days is forgotten.
 
@@ -777,11 +877,15 @@ Change it if it may have leaked (or on a schedule). Licenses > Setup > Signing k
 2. Release your plugins with both keys and wait until Licenses > Installations shows that most sites run those releases.
 3. Switch. With the key in the database: tick the box and press **Switch to the next key**. With the key in `wp-config.php`: replace the `CLS_SIGNING_SECRET` line with the one in the next key backup; the next admin page finishes the change.
 
+![Setup > Signing key: the public key, its backup and changing the key](assets/signing-key.webp)
+
 The old key is kept: **Switch back to the previous key** undoes the change (key in the database; with wp-config.php, put the old line back). Sites whose plugin carries only the old key refuse the new answers like an unreachable store: they keep working on their last answer and show a notice after 30 days, until they update the plugin.
 
 ### Back up and restore licenses
 
 Licenses > Setup > Backup and restore > **Download a backup of all licenses** saves every license (also those in the trash) with its sites, staging copies, dates, plan, owner's email and log, and the store's settings, as JSON with a checksum. It has no signing key, but it is personal data: store it safely.
+
+![Setup > Backup and restore](assets/backup-restore.webp)
 
 **Restore licenses** (same page) reads such a file. First it shows what would happen, and nothing changes yet: how many licenses are **new** (their key is not on this site), **already here and the same**, **already here but different** (named, so you can look at them), and **unreadable**. **Restore** then adds only the new ones, with their keys, sites and dates as they were, owners found again by email, and a "restored" entry in each log. A license that is already here is never changed, so restoring the same file twice is safe. A file that was edited or cut short (checksum mismatch) is refused. Tick **Also add the products that are not here** to add the backup's missing products with their plans and terms, and the day each site was first seen (so trials carry on); products already here are not changed, and WooCommerce products have to be linked again. Other settings are in the file but not restored. If the backup came from a server with another signing key, Setup says so: restore that key too (`CLS_SIGNING_SECRET`), or plugins will refuse this server's answers.
 
@@ -797,6 +901,8 @@ Licenses > Setup > Close or move > **Close or move the store** is for the day yo
 - *Premium features turn off*, also for sites with a license. A plugin made to stop completely (`client.closed_off`) stops.
 
 The License box shows the day, the result and your message from the site's next check. Release a final version before that day: after it there are no updates and no new licenses through the plugin. Keep the server running until most sites have checked in at least once since you announced it; a site that never heard keeps its last answer. **Cancel this closing** works before and after the day: sites go back to the product's own terms at their next check, which a closed site makes once a week.
+
+![Setup > Close or move](assets/close-or-move.webp)
 
 **Move to another server.**
 
@@ -818,6 +924,8 @@ One license server, the **master**, can have other WooCommerce sites sell its li
 1. On the master, open Licenses > **Nodes**, choose *Shop*, give it a name, tick the plans it may sell and click **Add and make a code**. Copy the code: it is shown once, works once, and for 48 hours.
 2. On the shop, install WooCommerce and this plugin, open Licenses > **Nodes**, enter the master's address and the code under **Work for another license server**, and click **Connect**.
 3. The shop gets a WooCommerce product for every plan, as a draft, with the master's name and price. Write its description and publish the ones you want to sell. To use a product you already have, enter its ID in the table there. With WooCommerce Subscriptions, make it a simple subscription; price and period follow the plan.
+
+![Licenses > Nodes on the master: shops and a backup, and their latest requests](assets/nodes.webp)
 
 **Prices.** The plan's price on the master counts, and a price typed in the shop gives way to it. For another price at one shop, fill it in next to the plan under Nodes on the master. A shop in another currency gets no price until you fill one in there; until then the shop sets its own in WooCommerce. Changes reach the shop within an hour, or with **Get the plans again**.
 
@@ -855,6 +963,8 @@ After you change the signing key (see above), put the new one on the backup as w
 
 Licenses > **Audit log** lists what administrators did and who did it, newest first, for a year: licenses made by hand, edits (each changed field, before and after, such as a status or freed sites), keys emailed, trash and delete, restores from a backup, and store actions such as downloading the key or licenses backup, changing the signing key and saving settings. Each license screen shows its own entries under **Changes by administrators**. Sign-ups, orders and plugin activations are not admin changes; they are in the license's history. No IP addresses are kept. The privacy tools include the entries about a person's licenses, and erasing removes what changed but keeps who did what and when.
 
+![Licenses > Audit log: who changed what, and when](assets/audit-log.webp)
+
 ### Scripts and other systems
 
 Three ways to work with licenses from outside the admin screens (1.4.4). Each change is in the audit log.
@@ -862,6 +972,8 @@ Three ways to work with licenses from outside the admin screens (1.4.4). Each ch
 - **WP-CLI**, on the store's server: `wp cielo-license find --search=buyer@example.com`, `create --plugin=acme-widgets --email=buyer@example.com --expires="+1 year" --send`, `update`, `revoke`, `new-key`, `offline-key`, `send`, `stats`, `export --file=licenses.json`, `import licenses.json --dry-run`, `check-setup` (the Setup steps and Site Health tests), and `migrate` (copy licenses into the license tables now; `--status`, `--verify`). Add `--user=<your login>` so the audit log says who. `wp help cielo-license` lists the options.
 - **Management API**, from other machines: the same actions over REST under `cielo-licenses/v1/admin/`, for an administrator signed in with an application password (Users > Profile > Application Passwords). See docs/API.md.
 - **Webhooks**, to tell other systems: Licenses > Settings > Webhooks sends a signed message to an address when a license is made, changed, revoked or given a new key, or a site is activated or freed. Copy each address's secret into the receiving system to check the `X-Cielo-Signature` header. *Send a test* checks the address; Deliveries shows what was sent and retried.
+
+![Settings > Webhooks: the addresses told about license changes, and deliveries](assets/webhooks.webp)
 
 ## 9. Test before you ship
 
@@ -888,7 +1000,7 @@ Then stop its email (a plugin that turns `wp_mail` off or catches it), set WooCo
 **2. Make three test sites** with the released version of the plugin, exactly as customers have it. They must not be on local addresses: those never count as customers' sites. On each, point the plugin at the copy with a small mu-plugin. The copy has the store's signing key, so its answers are accepted:
 
 ```php
-add_filter( 'acme-widgets_license_servers', function () {   // <slug>_license_servers
+add_filter( 'acme_widgets_license_servers', function () {   // The slug with _ for -, then _license_servers.
 	return array( 'https://store-copy.example.com/wp-json/cielo-licenses/v1/' );
 } );
 ```
@@ -938,6 +1050,7 @@ What the License box shows, why, and what to do:
 | "The store is holding back version …" (SDK 1.2.6; older ones say the license server did not answer) | The release's zip was replaced after the store first saw that version, so its checksum changed. Your store's admin screens show a warning too. | If you replaced it yourself, publish the new zip as a new version, or put the first zip back. If not, check who can publish on that GitHub account or host. |
 | "The new version could not be found where the store publishes it" (SDK 1.2.6) | GitHub or the other host did not answer the site, or the release is gone from there. | Check the release, and that the site can reach GitHub or the host. Try again later. |
 | "The license server did not answer" | No address could be reached, or every answer failed its signature: wrong `public_keys` (copy the key and id again from Licenses > Setup > Signing key), the site's clock more than a day off, or something between the site and the store changing answers. | Check the addresses and the key; check the site's time. The plugin keeps working meanwhile. |
+| The same message, but only now and then, on some sites or at some times | The store's web host puts a **bot check** in front of the API: some calls get a web page ("One moment, please…", "Checking your browser") with HTTP 200 instead of JSON. Such checks often come from the host's security software, even when you use no Cloudflare. | See [A host's bot check](#a-hosts-bot-check). |
 | `rate_limited` (HTTP 429) | Too many calls: 60 per 10 minutes for one site or key; from one address, 600 per 10 minutes with known keys or no key (120 with unknown keys), or 30 unknown keys an hour. The filter `cls_rate_limits` changes the numbers. | Wait 10 minutes. Behind a proxy or Cloudflare, set *Visitor address from* (section 3), or every site shares the proxy's address. |
 | Update shows, no "Update now" | No valid license on this site, its plan doesn't include updates, or support has ended. | Activate a license; check the plan's *Includes*; check the status above. |
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or click **Check for updates** on the Plugins page. |
@@ -953,15 +1066,44 @@ What the License box shows, why, and what to do:
 | An order says the key follows by email | This shop sells for another license server, which did not answer or refused. | Licenses > Nodes on the shop says why. **Try now** once it is fixed. |
 | Nodes says this site's clock is off | A request may be 10 minutes old at most. | Set the server's time (NTP). |
 | A plugin says the store is away for a moment, or `read_only` (HTTP 503) | A backup server answered: it can't activate or free sites. | Wait for the license server, or make the backup the master if it is lost. |
-| No emails arrive | The store's mail isn't delivered. | Set up SMTP on the store and test with a password reset. |
+| No emails arrive | The store's mail isn't delivered. | Set up SMTP on the store, then use **Send me a test email** on Licenses > Setup. Settings > Emails > *Emails sent* shows what was sent or refused. |
 | Restore says the backup was changed or cut short | The file's checksum doesn't match its licenses: edited by hand, or not fully downloaded. | Download the backup again from the old site. Backups from before 1.4.3 have no checksum and are read as they are. |
+
+### A host's bot check
+
+Plugins are programs, so they can't pass a page that checks for a browser. One good answer proves little, because such a check often stops only some calls. Ask a dozen times:
+
+```bash
+for i in $(seq 12); do
+	curl -s -A "WordPress/6.8; https://example.com" https://licenses.example.com/wp-json/cielo-licenses/v1/public-key | head -c 60; echo
+done
+```
+
+Every line must start with `{"alg":`. Lines that start with `<` are the check.
+
+- **Fix it on the host.** Ask support to leave `/wp-json/cielo-licenses/*` out of the bot check (on Imunify360: its *JS challenge* or anti-bot feature). On Cloudflare, add a rule that skips Bot Fight Mode, managed challenges and browser checks for that path. The server has its own rate limits and signs every answer, so this opens nothing.
+- **Until then,** sites treat such a page as no answer. A saved license stays valid, and an update that was already allowed still installs (SDK 1.2.6; with older ones it fails and can be tried again). *Activate* and *Get license* fail until a call gets through, and *Deactivate* removes the key from the site without freeing it on the store: free it on the license screen.
 
 ## 11. Reference
 
 - **Apps that are not WordPress plugins:** [APPS.md](APPS.md), with a working client in Python.
 - **API:** [API.md](API.md), with every call, answer and the signed text. Base: the License API address, or `https://<store>/wp-json/cielo-licenses/v1/`. `GET public-key` shows `{alg, kid, public_key, keys}` (build every key in `keys` into your plugin; clients must not fetch it).
 - **Shortcodes:** `[cielo_license_signup product="acme-widgets"]` (one product, by its Product ID), `[cielo_license_signup]` (the shared sign-up page, product from the address), `[cielo_my_licenses]`. Their colors follow **Settings > Store > Customer pages**: *Match this site* (logo, then theme colors; the default), a preset, or your own two colors. Styles are in `assets/frontend.css`, under `.cls-ui`, so a theme can still override any `--cls-*` variable.
+- **Constants** for `wp-config.php`, all optional:
+
+  | Constant | What it does | Default |
+  | --- | --- | --- |
+  | `CLS_SIGNING_SECRET` | The signing key, instead of the copy in the database | |
+  | `CLS_SIGNING_SECRET_NEXT` | The next signing key, while you [change it](#change-the-signing-key) | |
+  | `CLS_NODE_SECRET` | A shop's or backup's own key, instead of the copy in the database | |
+  | `CLS_LIBRARY_DIR` | The folder for the [library's](#library-templates-content-and-add-ons) files | `uploads/cls-library` |
+  | `CLS_AUDIT_DAYS` | Days the audit log is kept | 365 |
+  | `CLS_TRENDS_DAYS` | Days the daily numbers behind *Trends* are kept | 730 |
+  | `CLS_UNLICENSED_KEEP_DAYS` | Days a site without a license is remembered after its last check | 90 |
+  | `CLS_WEBHOOK_LOG_DAYS` | Days webhook deliveries are kept | 30 |
+  | `CLS_CLOSING_NOTICE_DAYS` | Fewest days between announcing a closing or move and its day | 30 |
+  | `CLS_REPORT_PLUGINS_MAX` | Other plugins kept from a system report | 100 |
 - **Actions:** `cls_license_created`, `cls_license_changed`, `cls_license_ended`, `cls_license_refunded`, `cls_key_replaced`, `cls_license_activated` and `cls_license_deactivated`: for example to notify yourself or a CRM (or use webhooks, which need no code).
-- **Filters:** `cls_answer` (add to answers before they are signed), `cls_create_license_args`, `cls_expiry_date`, `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_network_mapped_max` (subsites with their own domain that share a network's site, 10 by default), `cls_rate_limits`, `cls_license_capability`, `cls_cloudflare_ranges`. Every hook is listed in API.md under Hooks.
+- **Filters:** `cls_answer` (add to answers before they are signed), `cls_create_license_args`, `cls_expiry_date`, `cls_products` (add or change products in code), `cls_plans` (a product's plans), `cls_include_types` (more things a plan can include), `cls_download_url` (serve private zips), `cls_is_dev_domain` (more local or test domains), `cls_site_blocked` (block sites in code), `cls_network_mapped_max` (subsites with their own domain that share a network's site, 10 by default), `cls_rate_limits`, `cls_license_capability`, `cls_cloudflare_ranges`. Every hook is listed in API.md under Hooks.
 - **Data:** licenses are read from the tables `{prefix}cls_licenses`, `{prefix}cls_activations` (one row per license and site) and `{prefix}cls_old_keys` since 1.4.5, and kept as `cielo_license` posts with `_license_*` meta as a backup (including `_license_plan` and, when set by hand, `_license_includes`). To change a license in code, use the functions, WP-CLI or the management API, never the tables; plans are the option `cls_plans`; settings are `cls_*` options (the signing secret is `cls_signing_secret` unless `CLS_SIGNING_SECRET` is set); news consent is user meta `cls_news_consent`; sites without a license that checked in are rows of the table `{prefix}cls_sites` (plugin, site address, version, server address, time; removed after 90 days). Requests from shops and backups are rows of `{prefix}cls_node_log`, a shop's waiting requests of `{prefix}cls_node_queue`. No IP addresses are kept. WordPress's Export and Erase Personal Data tools cover licenses, sites, history and consent.
 - **Older clients** (1.0.x, key and domain only, no email or product): still answered. Their calls count as *Product for older clients*; the domain is added if the license has room. Licenses made before 1.1.0 have no site limit.

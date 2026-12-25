@@ -1,11 +1,32 @@
 ---
 name: cielo-license-integration
-description: Use when adding license keys, licensed updates or premium-feature gating from a Cielo License Server store to a WordPress plugin or any other software, or when checking or upgrading such an integration.
+description: Use when working with Cielo License Server - configuring a license store (products, plans, prices, trials, free or paid), building a new WordPress plugin that has licensing and updates, adding license keys, licensed updates or premium features to an existing plugin or any other software, checking or upgrading such an integration, or finding out why a license or update does not work.
 ---
 
-# Integrate a product with Cielo License Server
+# Cielo License Server: configure a store, build and license products
 
-Cielo License Server is a WordPress plugin that turns a WordPress (and optionally WooCommerce) site into a license store. Products (WordPress plugins, themes, desktop apps, services) talk to its **License API** to activate keys, check licenses and find updates. This skill is how to connect a product to a store correctly.
+Cielo License Server is a WordPress plugin that turns a WordPress (and optionally WooCommerce) site into a license store. Products (WordPress plugins, themes, desktop apps, services) talk to its **License API** to activate keys, check licenses and find updates. This skill is how to set that store up with its owner, build new plugins for it, and connect products to it correctly.
+
+## What do they want?
+
+| They say | Do | Read |
+| --- | --- | --- |
+| "Set up my store", "sell this for $29 a year", "free core, paid export", "add a trial" | Ask what the settings need, write and check `cielo-license.json`, say back what customers get, help apply it | [references/configure-store.md](references/configure-store.md), fields in [references/store-setup.md](references/store-setup.md) |
+| "Build me a plugin that …" | `scripts/new_plugin.py` makes one that already meets the standard; then build its own part | [references/new-plugin.md](references/new-plugin.md) |
+| "Add licensing to this plugin", or it has another updater or license code | **The SDK**: unzip `cielo-license/` into the plugin, add two lines | [references/wordpress-sdk.md](references/wordpress-sdk.md); replacing a renamed copy of the client: "Migrating" there |
+| "License my app / theme / service" | Write a client in its language against the API, following every client rule | [references/other-software.md](references/other-software.md), [references/api.md](references/api.md) |
+| "It says …", "updates don't show", "customers can't activate" | Go from the exact message to its cause | [references/troubleshooting.md](references/troubleshooting.md) |
+| "Is it ready to release?" | Run the test kit and the checklist | [references/testing.md](references/testing.md) |
+
+Read the file for the job before you start. Many jobs need two: a new paid plugin is *configure*, then *build*.
+
+## How to work with the owner
+
+- **Ask little.** Use what the repo, the store and their words already say; offer a default with each question; a few questions at a time.
+- **They hold the secrets.** Never ask for the signing key, a customer's license key, or a password, and stop them if they paste one: a pasted signing key must be [replaced](references/store-setup.md). You need only public things: the store's address, the public key and the two downloads from Licenses > Integrate.
+- **Ask before what others notice:** saving product settings (every site follows within 12 hours), publishing a WooCommerce product or a release, emailing keys, revoking licenses. Drafts, files and local tests need no asking.
+- **Say what is left for them,** with the screen's name, such as Licenses > Settings > Plans.
+- **Don't guess the store's side.** If you can't see a setting, ask or say so.
 
 Example names used throughout: product **Acme Widgets** (slug `acme-widgets`), store `shop.example.com`, License API address `https://licenses.example.com/wp-json/cielo-licenses/v1/`. Replace them with the real store's values; never invent a store address or key.
 
@@ -31,17 +52,11 @@ Example names used throughout: product **Acme Widgets** (slug `acme-widgets`), s
 
 If any of these is unknown, ask. Never put the store's signing **secret**, license keys or end-of-support dates in a product or its repo; only the public key.
 
-## Choose the path
+## Scripts
 
-| Product | Path | Read |
-| --- | --- | --- |
-| WordPress plugin (new or existing) | **The SDK**: unzip `cielo-license/` into the plugin, add two lines | [references/wordpress-sdk.md](references/wordpress-sdk.md) |
-| WordPress plugin that already ships a renamed copy of `class-cielo-license-client.php` | Move it to the SDK | [references/wordpress-sdk.md](references/wordpress-sdk.md), "Migrating" |
-| Theme, desktop app, CLI, SaaS, mobile app, anything not a WP plugin | Write a client in its language against the API, following every client rule | [references/other-software.md](references/other-software.md), [references/api.md](references/api.md) |
-| Setting up the product on the store | Product row, plans, *Updates from*, *Sites without a license*, *Betas* | [references/store-setup.md](references/store-setup.md) |
-| Testing or checking an integration before release | Conformance checklist, pretend server | [references/testing.md](references/testing.md) |
+`new_plugin.py` makes a plugin from `assets/starter-plugin/`; `check_config.py` checks a `cielo-license.json` before the store reads it (Python 3.8 or later, nothing to install).
 
-Signature helpers for non-PHP clients and tests are in `scripts/`: `verify_answer.py` (Python, `cryptography`), `verify-answer.mjs` (Node 18+, no dependencies), `check_offline_key.py` and `check-offline-key.mjs` (offline keys, for apps on computers without internet) and `sign_test_answer.py` (makes a test key pair and signed answers for a pretend server).
+For non-PHP clients and tests: `verify_answer.py` (Python, `cryptography`), `verify-answer.mjs` (Node 18+, no dependencies), `check_offline_key.py` and `check-offline-key.mjs` (offline keys, for apps on computers without internet) and `sign_test_answer.py` (makes a test key pair and signed answers for a pretend server).
 
 ## WordPress plugin quick start (SDK)
 
@@ -105,6 +120,7 @@ That gives an **Add license** link on the Plugins screen, a License page (Get li
 
 ## Gotchas
 
+- **HTTP 200 with a web page instead of JSON** is the host's bot check, often on only some calls. Treat it as no answer; see [references/troubleshooting.md](references/troubleshooting.md).
 - **Get license before the product's free window opens** answers `free_closed`; the box briefly says free licenses aren't offered, then shows "No license yet". Open the window on the store or issue a key by hand.
 - **Plugin and store on the same site** works, but calls are loopback requests: the host must allow loopback and serve more than one request at a time (a single-process `php -S` hangs; use `PHP_CLI_SERVER_WORKERS=4` in tests).
 - **WordPress's update check never reaches the client when api.wordpress.org is unreachable** (`$transient->checked` stays empty). The SDK's **Check for updates** link (1.2.3) still asks the store and says what it found, but Dashboard > Updates stays empty until WordPress.org answers.

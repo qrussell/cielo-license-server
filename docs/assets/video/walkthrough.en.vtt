@@ -1,0 +1,336 @@
+WEBVTT
+
+1
+00:00:00.700 --> 00:00:04.144
+This is a walkthrough of Cielo
+License Server: setting it up,
+
+2
+00:00:04.144 --> 00:00:06.911
+adding it to a plugin, and
+running it day to day.
+
+3
+00:00:07.111 --> 00:00:11.099
+We'll use a demo store called Acme
+Plugins, with made-up customers.
+
+4
+00:00:13.199 --> 00:00:17.548
+Install the plugin on your WordPress
+site, and a Licenses menu appears.
+
+5
+00:00:17.548 --> 00:00:19.018
+Start on the Setup page.
+
+6
+00:00:19.018 --> 00:00:23.919
+Its checklist shows what's done, and what's
+left before your first plugin ships.
+
+7
+00:00:24.269 --> 00:00:28.152
+Two pages are for your customers:
+one to get a free license,
+
+8
+00:00:28.152 --> 00:00:31.064
+and one to look after
+the licenses they have.
+
+9
+00:00:31.064 --> 00:00:33.976
+Each is a normal page
+with a shortcode on it.
+
+10
+00:00:34.326 --> 00:00:37.363
+One step you shouldn't skip
+is on the Signing key tab.
+
+11
+00:00:37.363 --> 00:00:40.345
+Your plugins only trust
+answers signed with this key,
+
+12
+00:00:40.345 --> 00:00:43.157
+so download the backup and
+keep it somewhere safe.
+
+13
+00:00:45.157 --> 00:00:47.312
+Each plugin you make is a product.
+
+14
+00:00:47.312 --> 00:00:51.621
+In Settings, on the Products tab,
+open Set up a product from GitHub.
+
+15
+00:00:51.971 --> 00:00:55.716
+Paste the address of the plugin's
+repo, and click Fill in from GitHub.
+
+16
+00:00:56.066 --> 00:01:01.450
+If the repo has a cielo-license.json file,
+the product card is filled in from it.
+
+17
+00:01:01.450 --> 00:01:05.372
+If it doesn't, you still get
+the ID, the name and the repo.
+
+18
+00:01:05.722 --> 00:01:08.116
+Nothing is saved yet, so look it over.
+
+19
+00:01:08.116 --> 00:01:11.897
+Free licenses are open until
+the end of twenty twenty-seven,
+
+20
+00:01:11.897 --> 00:01:14.291
+and updates come from GitHub releases.
+
+21
+00:01:14.641 --> 00:01:17.794
+This group decides what
+sites without a license get.
+
+22
+00:01:17.794 --> 00:01:19.916
+They can update like everyone else,
+
+23
+00:01:19.916 --> 00:01:23.068
+only see that there's a new
+version, or get nothing.
+
+24
+00:01:23.068 --> 00:01:24.766
+By default, they can update.
+
+25
+00:01:25.116 --> 00:01:29.980
+Save, and two downloads appear: the SDK,
+and the settings file for this plugin.
+
+26
+00:01:31.980 --> 00:01:33.391
+Now the plugin's side.
+
+27
+00:01:33.391 --> 00:01:35.957
+Unzip the SDK into your plugin's folder,
+
+28
+00:01:35.957 --> 00:01:39.550
+and put the settings file next
+to your main plugin file.
+
+29
+00:01:39.750 --> 00:01:44.318
+Then add two lines: one loads the
+SDK, and one registers your plugin.
+
+30
+00:01:44.318 --> 00:01:47.893
+The Update URI line in the
+header makes sure WordPress
+
+31
+00:01:47.893 --> 00:01:51.534
+never mixes it up with another
+plugin of the same name.
+
+32
+00:01:52.034 --> 00:01:54.231
+You don't have to remember any of this.
+
+33
+00:01:54.231 --> 00:01:58.232
+The Integrate page has it ready to
+copy, for every plugin you've added.
+
+34
+00:02:00.232 --> 00:02:01.805
+Here's what your users see.
+
+35
+00:02:01.805 --> 00:02:04.484
+This is Pat's site, with
+Task Board installed.
+
+36
+00:02:04.484 --> 00:02:09.085
+The plugin works without a license, and
+there's an Add license link right here.
+
+37
+00:02:09.625 --> 00:02:14.782
+On the License page, the email is already
+filled in, so Pat just clicks Get license.
+
+38
+00:02:15.082 --> 00:02:17.339
+The store sends an email with a link.
+
+39
+00:02:17.339 --> 00:02:18.986
+Pat opens it, and confirms.
+
+40
+00:02:21.026 --> 00:02:24.122
+Back in the plugin, the
+license turns on by itself.
+
+41
+00:02:24.122 --> 00:02:26.976
+There's no key to copy,
+and no account to make.
+
+42
+00:02:28.976 --> 00:02:30.473
+Now let's ship an update.
+
+43
+00:02:30.473 --> 00:02:34.065
+Publish a release on GitHub,
+with the plugin's zip attached.
+
+44
+00:02:34.765 --> 00:02:36.505
+Sites check about twice a day.
+
+45
+00:02:36.505 --> 00:02:40.681
+The new version shows up on the
+WordPress Updates screen like any other,
+
+46
+00:02:40.681 --> 00:02:42.189
+and installs the same way.
+
+47
+00:02:42.539 --> 00:02:45.978
+Before it installs, the SDK
+checks the server's signature,
+
+48
+00:02:45.978 --> 00:02:49.298
+and checks that the zip is
+exactly the one you released.
+
+49
+00:02:52.800 --> 00:02:56.087
+Back at your store, once it
+has been running for a while.
+
+50
+00:02:56.087 --> 00:02:58.740
+Installations shows how
+many sites are active,
+
+51
+00:02:58.740 --> 00:03:01.969
+with and without a license,
+and which versions they run.
+
+52
+00:03:05.169 --> 00:03:06.923
+Sites lists them one by one,
+
+53
+00:03:06.923 --> 00:03:11.121
+with their WordPress and PHP versions,
+so you know what to test on.
+
+54
+00:03:12.521 --> 00:03:15.262
+And Licenses has every key you've given out.
+
+55
+00:03:15.262 --> 00:03:19.497
+Open one to see its plan, the sites
+it's active on, and its history.
+
+56
+00:03:23.297 --> 00:03:26.493
+Your customers can look
+after their own licenses.
+
+57
+00:03:26.493 --> 00:03:28.645
+On My licenses, Pat sees the key,
+
+58
+00:03:28.645 --> 00:03:32.037
+how long updates last, and
+the site that's using it.
+
+59
+00:03:32.387 --> 00:03:33.584
+Moving to a new site?
+
+60
+00:03:33.584 --> 00:03:36.490
+Pat frees the old one here,
+without writing to you.
+
+61
+00:03:38.590 --> 00:03:41.432
+Licenses can stay free
+for as long as you like.
+
+62
+00:03:41.432 --> 00:03:45.725
+When you want to charge, open the
+Plans tab, and put a price on a plan.
+
+63
+00:03:46.354 --> 00:03:50.757
+When you save, the server makes the
+WooCommerce product for you, as a draft.
+
+64
+00:03:50.757 --> 00:03:53.074
+Nothing is on sale until you publish it.
+
+65
+00:03:53.424 --> 00:03:56.517
+And your plugins follow these
+settings at their next check.
+
+66
+00:03:56.517 --> 00:03:58.457
+You don't have to ship a new version.
+
+67
+00:04:00.357 --> 00:04:02.230
+If you ever lose track of a setting,
+
+68
+00:04:02.230 --> 00:04:05.456
+type a word from it in Find a
+setting, and it takes you there.
+
+69
+00:04:07.856 --> 00:04:09.649
+That's Cielo License Server.
+
+70
+00:04:09.649 --> 00:04:11.313
+It's free and open source.
+
+71
+00:04:11.313 --> 00:04:14.514
+The full guide is in the
+plugin, under Help guide,
+
+72
+00:04:14.514 --> 00:04:16.819
+and you can download it from GitHub.

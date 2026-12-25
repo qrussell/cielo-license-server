@@ -71,7 +71,7 @@ lint-php84:
   variables:
     WC_VERSION: "10.4.2"
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git unzip curl python3 python3-requests python3-cryptography > /dev/null
+    - apt-get update -qq && apt-get install -y -qq git zip unzip curl python3 python3-requests python3-cryptography > /dev/null
     - curl -sSfL -o /tmp/woocommerce.zip "https://github.com/woocommerce/woocommerce/releases/download/${WC_VERSION}/woocommerce.zip"
     - curl -sSfL -o /tmp/wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
     - tests/php-cache.sh
@@ -93,6 +93,7 @@ test-api:
     - python3 tests/updates_link_test.py
     - tests/sdk_test.sh
     - tests/conformance_test.sh
+    - tests/skill_test.sh
     - python3 tests/extras_test.py
     - python3 tests/same_site_test.py
     - python3 tests/app_client_test.py

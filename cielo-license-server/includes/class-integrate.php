@@ -20,6 +20,9 @@ class CLS_Integrate {
 	/** The conformance test kit, in this project's public repository. */
 	const KIT_URL = 'https://github.com/qrussell/cielo-license-server/tree/main/test-kit';
 
+	/** The skill that teaches an AI assistant to set up products and plugins, as a zip. */
+	const SKILL = 'https://license-server.cielocloud.org/assets/cielo-license-integration-skill.zip';
+
 	/** The SDK folder's name inside a plugin. */
 	const SDK_FOLDER = 'cielo-license';
 
@@ -335,6 +338,10 @@ cielo_license_register( __FILE__ );</textarea>
 			<textarea class="large-text code" rows="3" readonly onclick="this.select()"><?php echo esc_textarea( "if ( cielo_license_allowed( '" . $slug . "', '" . ( $keys ? $keys[0] : 'export-pdf' ) . "' ) ) {\n\t// Show it, and run it.\n}" ); ?></textarea>
 
 			<?php self::check_section( $slug ); ?>
+
+			<h2><?php esc_html_e( 'Let an AI assistant do it', 'cielo-license-server' ); ?> <?php CLS_Help::the_link( 'work-with-an-ai-assistant' ); ?></h2>
+			<p><?php esc_html_e( 'The free cielo-license-integration skill teaches Claude these steps: set up a product, build a new plugin with licensing, or add it to one you have. Give it the two downloads above. Never give it the signing key or a customer\'s license key.', 'cielo-license-server' ); ?></p>
+			<p><a class="button" href="<?php echo esc_url( self::SKILL ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Download the AI skill', 'cielo-license-server' ); ?></a></p>
 
 			<h2><?php esc_html_e( 'Optional', 'cielo-license-server' ); ?></h2>
 			<ul style="list-style:disc;margin-left:2em">
