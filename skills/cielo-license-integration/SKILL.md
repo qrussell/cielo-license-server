@@ -60,7 +60,7 @@ For non-PHP clients and tests: `verify_answer.py` (Python, `cryptography`), `ver
 
 ## WordPress plugin quick start (SDK)
 
-1. On the store: **Licenses > Integrate**, pick the product, download the SDK zip (unzip into the plugin folder; it creates `cielo-license/`) and `cielo-license.json` (next to the main plugin file). Commit both. Don't edit either.
+1. On the store: **Licenses > Integrate**, pick the product, download the SDK zip (unzip into the plugin folder; it creates `cielo-license/`) and `cielo-license.json` (next to the main plugin file). Commit both. Don't edit either. The SDK is the same for every product, the JSON is not: check that its `slug` is this plugin's, and that the browser didn't save it as `cielo-license (1).json`.
 2. Main plugin file, at top level (not inside a hook):
 
    ```php

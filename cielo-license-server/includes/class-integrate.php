@@ -257,16 +257,19 @@ class CLS_Integrate {
 		return null === $config ? '' : wp_json_encode( $config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n";
 	}
 
-	/** The two downloads for a product: the SDK and its cielo-license.json. */
+	/** The two downloads for a product: the SDK (the same for all) and its cielo-license.json, with the product's name on it. */
 	public static function buttons( $slug ) {
-		$sdk = self::sdk_files();
+		$sdk     = self::sdk_files();
+		$product = cls_product( $slug );
+		/* translators: %s: product name */
+		$config  = sprintf( esc_html__( 'cielo-license.json for %s', 'cielo-license-server' ), '<span class="cls-config-name">' . esc_html( $product ? $product['name'] : $slug ) . '</span>' );
 		?>
 				<?php if ( $sdk ) : ?>
 					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=sdk&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'The SDK (cielo-license folder, zip)', 'cielo-license-server' ); ?></a>
 				<?php else : ?>
 					<span class="description"><?php esc_html_e( 'The SDK files are missing from this copy of the server plugin.', 'cielo-license-server' ); ?></span>
 				<?php endif; ?>
-				<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=config&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php esc_html_e( 'cielo-license.json', 'cielo-license-server' ); ?></a>
+				<a class="button cls-config" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cls_integrate_download&what=config&product=' . rawurlencode( $slug ) ), 'cls_integrate_download' ) ); ?>"><?php echo $config; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?></a>
 		<?php
 	}
 
@@ -292,13 +295,13 @@ class CLS_Integrate {
 				return;
 			endif;
 			?>
-			<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+			<form method="get" id="cls-pick" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
 				<input type="hidden" name="post_type" value="cielo_license">
 				<input type="hidden" name="page" value="cls-integrate">
 				<p><label><?php esc_html_e( 'Plugin:', 'cielo-license-server' ); ?>
-					<select name="product" onchange="this.form.submit()">
+					<select name="product" autocomplete="off" data-shown="<?php echo esc_attr( $slug ); ?>">
 						<?php foreach ( $products as $product_slug => $product ) : ?>
-							<option value="<?php echo esc_attr( $product_slug ); ?>" <?php selected( $slug, $product_slug ); ?>><?php echo esc_html( $product['name'] . ' (' . $product_slug . ')' ); ?></option>
+							<option value="<?php echo esc_attr( $product_slug ); ?>" data-name="<?php echo esc_attr( $product['name'] ); ?>" <?php selected( $slug, $product_slug ); ?>><?php echo esc_html( $product['name'] . ' (' . $product_slug . ')' ); ?></option>
 						<?php endforeach; ?>
 					</select></label>
 					<noscript><?php submit_button( __( 'Show', 'cielo-license-server' ), 'secondary', '', false ); ?></noscript>
@@ -313,6 +316,9 @@ class CLS_Integrate {
 			<p>
 				<?php self::buttons( $slug ); ?>
 			</p>
+			<p id="cls-pick-wait" role="status"></p>
+			<div id="cls-steps">
+			<p><?php esc_html_e( 'The SDK is the same for every plugin; cielo-license.json is different for each. The file must keep the name cielo-license.json: if your browser saved it as "cielo-license (1).json", rename it. The "slug" at its top says which plugin it is for.', 'cielo-license-server' ); ?></p>
 			<p><?php esc_html_e( 'Unzip the SDK into your plugin\'s folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store\'s License API address, its fallback, the public key and the product\'s settings; the "client" part is what the plugin reads, the rest lets Settings > Products > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key.', 'cielo-license-server' ); ?></p>
 			<details><summary><?php esc_html_e( 'See cielo-license.json', 'cielo-license-server' ); ?></summary>
 				<textarea class="large-text code" rows="16" readonly onclick="this.select()"><?php echo esc_textarea( self::config_json( $slug ) ); ?></textarea>
@@ -350,7 +356,52 @@ cielo_license_register( __FILE__ );</textarea>
 				<li><?php esc_html_e( 'Call cielo_license() from plugins_loaded at priority 2 or later, or any hook after it (init, admin_init).', 'cielo-license-server' ); ?></li>
 				<li><?php esc_html_e( 'Several of your plugins can ship the SDK: nothing to rename, the newest copy is loaded once.', 'cielo-license-server' ); ?></li>
 			</ul>
+			</div>
 		</div>
+		<?php
+		self::pick_script();
+	}
+
+	/**
+	 * Picking a plugin: its cielo-license.json button follows at once, the rest of the
+	 * page is loaded again. The list and the button must never name different plugins,
+	 * also when that takes long or fails, or after the browser's Back button.
+	 */
+	private static function pick_script() {
+		/* translators: %s: product name */
+		$wait = __( 'Loading the steps for %s…', 'cielo-license-server' );
+		?>
+		<script>
+		( function () {
+			var form = document.getElementById( 'cls-pick' );
+			var list = form.elements.product;
+			var steps = document.getElementById( 'cls-steps' );
+			var wait = document.getElementById( 'cls-pick-wait' );
+			var button = document.querySelector( '.cls-config' );
+			function follow() {
+				var name = list.options[ list.selectedIndex ].getAttribute( 'data-name' );
+				var loading = list.value !== list.getAttribute( 'data-shown' );
+				var link = new URL( button.href );
+				link.searchParams.set( 'product', list.value );
+				button.href = link.href;
+				button.querySelector( '.cls-config-name' ).textContent = name;
+				steps.style.opacity = loading ? '0.3' : '';
+				steps.setAttribute( 'aria-busy', loading ? 'true' : 'false' );
+				wait.textContent = loading ? <?php echo wp_json_encode( $wait, JSON_HEX_TAG | JSON_HEX_AMP ); ?>.replace( '%s', function () {
+					return name;
+				} ) : '';
+			}
+			list.addEventListener( 'change', function () {
+				follow();
+				form.submit();
+			} );
+			// Back and Forward can restore an earlier choice in the list: show this page's own plugin.
+			window.addEventListener( 'pageshow', function () {
+				list.value = list.getAttribute( 'data-shown' );
+				follow();
+			} );
+		}() );
+		</script>
 		<?php
 	}
 

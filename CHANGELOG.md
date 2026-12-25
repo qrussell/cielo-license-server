@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.12 (unreleased)
+
+### Fixes
+- **Licenses > Integrate**: the `cielo-license.json` button could belong to another plugin than the one picked in the list: after the browser's Back button, and while the page was still loading or when it did not load. The button now follows the list at once and names its plugin. The page also says that the SDK is the same for every plugin, and what to do when the browser saves the file as `cielo-license (1).json`.
+
 ## 1.4.11 (2026-12-24)
 
 *Check for updates* says "up to date" only when that is known. The guide has pictures, the Help tabs cover every screen, and the AI skill can set up a store and build plugins. Plugins get the better messages with SDK 1.2.7; they can take it with their next release, nothing else depends on it.

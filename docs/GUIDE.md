@@ -581,7 +581,7 @@ The [cielo-license-integration skill](../skills/cielo-license-integration/SKILL.
 
 ### Quick start: the SDK (two lines)
 
-1. On the store, open **Licenses > Integrate** and pick the plugin. Download **the SDK** (unzip it into your plugin's folder: it makes `cielo-license/`) and **`cielo-license.json`** (put it next to your main plugin file). The JSON already holds the License API address, the store's own address as the fallback, the public key and its id, and the product's settings.
+1. On the store, open **Licenses > Integrate** and pick the plugin. Download **the SDK** (unzip it into your plugin's folder: it makes `cielo-license/`) and **`cielo-license.json`** (put it next to your main plugin file). The JSON already holds the License API address, the store's own address as the fallback, the public key and its id, and the product's settings. The SDK is the same for every plugin; the JSON is different for each, and its button names the plugin. Keep the file's name: rename a `cielo-license (1).json` that the browser made. The `slug` at its top says which plugin it is for.
 2. In the main plugin file, add an `Update URI:` header line and:
    ```php
    require_once __DIR__ . '/cielo-license/cielo-license.php';

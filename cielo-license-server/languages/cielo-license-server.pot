@@ -2595,13 +2595,15 @@ msgstr ""
 msgid "%s: current"
 msgstr ""
 
+#. translators: %s: product name
+#, php-format
+msgid "cielo-license.json for %s"
+msgstr ""
+
 msgid "The SDK (cielo-license folder, zip)"
 msgstr ""
 
 msgid "The SDK files are missing from this copy of the server plugin."
-msgstr ""
-
-msgid "cielo-license.json"
 msgstr ""
 
 msgid "No products yet. Add the plugin first; its files are ready to download as soon as you save it."
@@ -2617,6 +2619,9 @@ msgid "This server has no signing key (PHP's sodium extension is missing), so pl
 msgstr ""
 
 msgid "1. Download two things"
+msgstr ""
+
+msgid "The SDK is the same for every plugin; cielo-license.json is different for each. The file must keep the name cielo-license.json: if your browser saved it as \"cielo-license (1).json\", rename it. The \"slug\" at its top says which plugin it is for."
 msgstr ""
 
 msgid "Unzip the SDK into your plugin's folder (it makes a cielo-license folder) and put cielo-license.json next to your main plugin file. The file already holds this store's License API address, its fallback, the public key and the product's settings; the \"client\" part is what the plugin reads, the rest lets Settings > Products > Set up a product from GitHub read the same file back. Download it again if you change the License API address or the signing key."
@@ -2684,6 +2689,11 @@ msgid "Call cielo_license() from plugins_loaded at priority 2 or later, or any h
 msgstr ""
 
 msgid "Several of your plugins can ship the SDK: nothing to rename, the newest copy is loaded once."
+msgstr ""
+
+#. translators: %s: product name
+#, php-format
+msgid "Loading the steps for %s…"
 msgstr ""
 
 #. translators: 1: store name, 2: host name
