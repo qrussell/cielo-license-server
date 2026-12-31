@@ -13,7 +13,7 @@ The Setup page lists the go-live steps with their status. The ones that matter t
 - **License API address**: give the API its own subdomain (e.g. `licenses.example.com`) pointing at the store, so the store's main site can move without breaking installed copies. Products list it first and the store's own address as fallback.
 - **Signing key**: shown with its key id and a Copy button. Back up the secret (the setup page can download it as a `wp-config.php` constant line). Losing it means every product needs a release with a new public key. Never commit the secret anywhere.
 - **Behind Cloudflare or another proxy**: Licenses > Settings > Advanced > *Visitor address from* (CF-Connecting-IP is trusted only from Cloudflare's addresses), so rate limits apply per visitor.
-- **GitHub token** (optional): raises GitHub's API limit for release lookups; needed with read access for private repos.
+- **GitHub token** (optional): raises GitHub's API limit for release lookups; needed with read access for private repos, both for *Fill in from GitHub* and for delivering their release zips with *Updates from: This server* (server 1.4.13 or later).
 
 ## One product row per product (Licenses > Settings > Products)
 
@@ -32,7 +32,7 @@ Quickest: paste the repo's address, `https://github.com/[owner-username]/[repo-n
 | Multisite networks | *Count the network once* (default) or *Count each subsite*. Needs SDK 1.2.2 in the plugin. See "How sites are counted". |
 | Support ends | Leave blank while supported. Must be at least 365 days ahead; emails every holder. |
 | Buy page | Where to buy. |
-| Updates from | *GitHub releases* (default), *Another host* (`latest.json` address), *This server* (one-hour signed links; private zips, optionally via the `cls_download_url` filter). |
+| Updates from | *GitHub releases* (default), *Another host* (`latest.json` address), *This server* (one-hour signed links; works with a private GitHub repo and a GitHub token from server 1.4.13 on, or with zips elsewhere via the `cls_download_url` filter). |
 | Sites without a license | *Can update* (default), *See new versions*, *Nothing*. |
 | Features without a license | *Work fully* (default) or *Need a license* (products' gated features then need a valid license). |
 | License type | A shortcut that fills in the next fields: *License optional* (default), *License for updates*, *Free plugin, paid features*, *Free trial, then a license*. |

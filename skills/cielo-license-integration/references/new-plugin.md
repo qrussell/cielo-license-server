@@ -52,7 +52,7 @@ The second one runs the plugin's `uninstall.php`, so use a test site.
 
 1. Set the version in the main file's header and constant, and *Stable tag* and the changelog in `readme.txt`. `./build.sh` checks that they agree and makes `dist/recipe-box.zip`.
 2. With the workflow in `.github/workflows/release.yml`: push the tag `v1.0.0` and GitHub Actions builds the zip and publishes the release. Without it: make a GitHub release for the tag and attach the zip as its **first** asset. Pushing a tag publishes to everyone, so get the owner's go first.
-3. The repo's releases must be public. For a private repo use a public releases-only repo, *Another host* or *This server* ([store-setup.md](store-setup.md)).
+3. The repo's releases must be public. For a private repo use *This server* with a GitHub token (server 1.4.13 or later), a public releases-only repo or *Another host* ([store-setup.md](store-setup.md)).
 4. The first release is installed by hand. From the second one on, sites see it under Dashboard > Updates within about 12 hours, or at once with **Check for updates**. Try that second release (1.0.1) on a test site before telling anyone about the plugin.
 
 Never replace a published zip: the store pins its checksum and holds the version back everywhere. Publish a new version.

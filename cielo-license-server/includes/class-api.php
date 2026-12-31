@@ -473,7 +473,7 @@ class CLS_API {
 			cls_save_report( $p['domain'], $p['plugin'], $p['version'], $p['report'] );
 		}
 		$product = cls_product_for_site( $p['plugin'], $p['domain'], self::$license_made );
-		$release = $product && ! CLS_Sites::blocked( $p['domain'] ) ? self::release_for( $product ) : null;
+		$release = $product && ! CLS_Sites::blocked( $p['domain'] ) ? self::release_for( $product, self::wants_betas( $product, $p['version'] ) ) : null;
 		$version = $release ? $release['version'] : '';
 		if ( $refusal ) {
 			$data                = $refusal->get_data();
@@ -656,7 +656,7 @@ class CLS_API {
 			$out['update_note'] = 'not_offered';
 			return self::answer( $out );
 		}
-		$release            = self::release_for( $product );
+		$release            = self::release_for( $product, self::wants_betas( $product, $p['version'] ) );
 		$out['new_version'] = $release ? $release['version'] : '';
 		$out                = self::update_note( $out, $product, $release, $p['domain'] );
 		if ( 'update' === $product['unlicensed'] ) {
@@ -689,7 +689,8 @@ class CLS_API {
 	 *   release there itself and downloads its first asset from GitHub,
 	 *   checked against GitHub's SHA-256 digest.
 	 * - url: "url:https://…/latest.json". The same from another host.
-	 * - server: a one-hour signed link on this server, with package_sha256.
+	 * - server: a one-hour signed link on this server, with package_sha256 (to
+	 *   the newest beta or release candidate, for a site that may take those).
 	 * For github and url, "#betas" is added when this site may take betas and
 	 * release candidates too (product setting "Betas": a site already running a
 	 * beta, or every site). "#signed" is added when the product's Release
@@ -700,7 +701,7 @@ class CLS_API {
 		if ( ! $product || cls_updates_ended( $product ) || CLS_Closing::closed( $p['plugin'] ) || CLS_Sites::blocked( $p['domain'] ) ) {
 			return $out;
 		}
-		$betas = 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( $p['version'], '-' ) );
+		$betas = self::wants_betas( $product, $p['version'] );
 		if ( $release && ! empty( $release['swapped'] ) ) {
 			$out['held'] = 'zip_changed'; // The zip changed after this server pinned it: no site downloads it, and the plugin says why.
 			return $out;
@@ -711,7 +712,7 @@ class CLS_API {
 		}
 		if ( 'server' === $product['updates_from'] ) {
 			if ( $release && '' !== $release['zip'] ) {
-				$out['package'] = self::signed_link( $license_id, $p['domain'], $p['plugin'] );
+				$out['package'] = self::signed_link( $license_id, $p['domain'], $p['plugin'], $betas );
 			} else {
 				unset( $out['package_sha256'] );
 			}
@@ -745,7 +746,8 @@ class CLS_API {
 		if ( $last && $last['version'] === $release['version'] && ! empty( $last['pinned'] ) ) {
 			$pinned = (string) $last['pinned'];
 		} elseif ( '' !== $release['zip'] ) {
-			$pinned = self::hash_zip( $release['zip'] );
+			$private = self::private_zip( $release );
+			$pinned  = self::hash_zip( '' !== $private ? $private : $release['zip'] );
 		}
 		$release['pinned']  = $pinned;
 		$release['swapped'] = '' !== $pinned && '' !== $release['sha256'] && ! hash_equals( $pinned, $release['sha256'] );
@@ -826,17 +828,26 @@ class CLS_API {
 		return $out;
 	}
 
-	/** A product's latest release, from where its updates come from. */
-	public static function release_for( $product ) {
+	/** May this site have betas and release candidates (product setting "Betas")? */
+	private static function wants_betas( $product, $version ) {
+		return 'everyone' === $product['betas'] || ( 'beta_sites' === $product['betas'] && false !== strpos( (string) $version, '-' ) );
+	}
+
+	/**
+	 * A product's latest release, from where its updates come from. $betas counts
+	 * only for "This server": with GitHub or another host the plugin finds betas
+	 * there itself.
+	 */
+	public static function release_for( $product, $betas = false ) {
 		self::$lookup = '';
 		if ( 'url' === $product['updates_from'] ) {
 			return self::host_release( $product['updates_url'] );
 		}
-		return self::latest_release( $product['repo'] );
+		return self::latest_release( $product['repo'], $betas && 'server' === $product['updates_from'] );
 	}
 
 	/** A download link that works for one hour, for one license, domain and product. */
-	public static function signed_link( $license_id, $domain, $plugin ) {
+	public static function signed_link( $license_id, $domain, $plugin, $betas = false ) {
 		$expires = time() + HOUR_IN_SECONDS;
 		$args    = array(
 			'l' => (int) $license_id,
@@ -844,12 +855,15 @@ class CLS_API {
 			'p' => $plugin,
 			'e' => $expires,
 		);
+		if ( $betas ) {
+			$args['b'] = 1;
+		}
 		$args['s'] = self::sign( $args );
 		return add_query_arg( array_map( 'rawurlencode', $args ), cls_api_url() . 'download' );
 	}
 
 	private static function sign( $args ) {
-		return hash_hmac( 'sha256', $args['l'] . '|' . $args['d'] . '|' . $args['p'] . '|' . $args['e'], wp_salt( 'auth' ) . 'cls-download' );
+		return hash_hmac( 'sha256', $args['l'] . '|' . $args['d'] . '|' . $args['p'] . '|' . $args['e'] . ( empty( $args['b'] ) ? '' : '|b' ), wp_salt( 'auth' ) . 'cls-download' );
 	}
 
 	/** The public key that client plugins build in, to check signatures. */
@@ -872,6 +886,7 @@ class CLS_API {
 			'd' => cls_normalize_domain( (string) $request->get_param( 'd' ) ),
 			'p' => sanitize_key( (string) $request->get_param( 'p' ) ),
 			'e' => (int) $request->get_param( 'e' ),
+			'b' => (int) $request->get_param( 'b' ),
 		);
 		$sig = (string) $request->get_param( 's' );
 		if ( $args['e'] < time() || ! hash_equals( self::sign( $args ), $sig ) ) {
@@ -891,7 +906,7 @@ class CLS_API {
 			// Updates for this product come straight from GitHub or another host: this server serves no downloads.
 			return self::answer( array( 'status' => 'not_served', 'error' => __( 'Updates for this plugin are not downloaded from this server. Check for updates again in WordPress.', 'cielo-license-server' ) ), 404 );
 		}
-		$release = ( $product && ! cls_updates_ended( $product ) ) ? self::release_for( $product ) : null;
+		$release = ( $product && ! cls_updates_ended( $product ) ) ? self::release_for( $product, (bool) $args['b'] ) : null;
 		if ( ! $release || '' === $release['zip'] ) {
 			return self::answer( array( 'status' => 'unavailable' ), 503 );
 		}
@@ -903,7 +918,11 @@ class CLS_API {
 		 * @param array  $license The license (empty for a site without one).
 		 * @param array  $product The product.
 		 */
-		$zip      = apply_filters( 'cls_download_url', $release['zip'], $license, $product );
+		$zip = apply_filters( 'cls_download_url', $release['zip'], $license, $product );
+		if ( $zip === $release['zip'] ) {
+			$private = self::private_zip( $release );
+			$zip     = '' !== $private ? $private : $zip;
+		}
 		$response = new WP_REST_Response( null, 302 );
 		$response->header( 'Location', esc_url_raw( $zip ) );
 		$response->header( 'Cache-Control', 'no-store' );
@@ -911,23 +930,71 @@ class CLS_API {
 	}
 
 	/**
+	 * A zip in a private GitHub repo: asks GitHub, with the GitHub token from
+	 * Settings, for the short-lived address it hands out for this one file. The
+	 * site downloads from there, so neither the token nor the zip passes through
+	 * it or this server.
+	 *
+	 * @param array $release From latest_release().
+	 * @return string The address, or '' without a token, or when GitHub gives none.
+	 */
+	private static function private_zip( $release ) {
+		$token = (string) get_option( 'cls_github_token', '' );
+		if ( '' === $token || empty( $release['asset'] ) || ! preg_match( '#^https://api\.github\.com/repos/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+/releases/assets/\d+$#', (string) $release['asset'] ) ) {
+			return '';
+		}
+		$response = wp_remote_get(
+			$release['asset'],
+			array(
+				'timeout'             => 10,
+				'redirection'         => 0, // The token goes to GitHub's API only, never on to the file's address.
+				'limit_response_size' => 1024,
+				'headers'             => array(
+					'Accept'        => 'application/octet-stream',
+					'User-Agent'    => 'Cielo-License-Server',
+					'Authorization' => 'Bearer ' . $token,
+				),
+			)
+		);
+		$to = is_wp_error( $response ) || 302 !== (int) wp_remote_retrieve_response_code( $response ) ? '' : wp_remote_retrieve_header( $response, 'location' );
+		return is_string( $to ) && 0 === strpos( $to, 'https://' ) ? $to : '';
+	}
+
+	/** The newest release in GitHub's list, betas and release candidates too, drafts not; null without one. */
+	private static function newest( $list ) {
+		$newest = null;
+		foreach ( is_array( $list ) ? $list : array() as $item ) {
+			if ( ! is_array( $item ) || ! empty( $item['draft'] ) || empty( $item['tag_name'] ) || empty( $item['assets'][0]['browser_download_url'] ) ) {
+				continue;
+			}
+			if ( ! $newest || version_compare( ltrim( (string) $item['tag_name'], 'v' ), ltrim( (string) $newest['tag_name'], 'v' ), '>' ) ) {
+				$newest = $item;
+			}
+		}
+		return $newest;
+	}
+
+	/**
 	 * Latest GitHub release of owner/name: version and first asset's URL. Cached for an hour.
 	 * When GitHub cannot be reached or refuses (60 calls an hour without a token),
 	 * the last release seen is used and GitHub is asked again after 5 minutes.
 	 *
-	 * @return array|null { version, zip }
+	 * @param string $repo  owner/name.
+	 * @param bool   $betas Betas and release candidates too (GitHub's "latest" skips them).
+	 * @return array|null { version, zip, asset }
 	 */
-	public static function latest_release( $repo ) {
+	public static function latest_release( $repo, $betas = false ) {
 		if ( ! preg_match( '#^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$#', (string) $repo ) ) {
 			self::$lookup = 'no_source';
 			return null;
 		}
-		$cache_key = 'cls_release_' . md5( $repo );
+		$which     = $repo . ( $betas ? '#betas' : '' );
+		$cache_key = 'cls_release_' . md5( $which );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) && ! self::refetch( $cache_key ) ) {
 			return $cached;
 		}
-		$last    = get_option( 'cls_last_release_' . md5( $repo ) );
+		$last    = get_option( 'cls_last_release_' . md5( $which ) );
 		$last    = is_array( $last ) && ! empty( $last['version'] ) ? $last : null;
 		$headers = array(
 			'Accept'     => 'application/vnd.github+json',
@@ -938,15 +1005,19 @@ class CLS_API {
 			$headers['Authorization'] = 'Bearer ' . $token;
 		}
 		$response = wp_remote_get(
-			'https://api.github.com/repos/' . $repo . '/releases/latest',
+			'https://api.github.com/repos/' . $repo . ( $betas ? '/releases?per_page=30' : '/releases/latest' ),
 			array(
 				'timeout' => 10,
 				'headers' => $headers,
 			)
 		);
 		$data = ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+		if ( $betas ) {
+			$listed = is_array( $data );
+			$data   = self::newest( $data );
+		}
 		if ( empty( $data['tag_name'] ) ) {
-			self::$lookup = 404 === (int) wp_remote_retrieve_response_code( $response ) ? 'no_release' : 'host_down';
+			self::$lookup = ( $betas && $listed ) || 404 === (int) wp_remote_retrieve_response_code( $response ) ? 'no_release' : 'host_down';
 			if ( $last ) {
 				$last['stale'] = self::$lookup; // Not looked up now: a newer one may be out (see update_note()).
 				set_transient( $cache_key, $last, 5 * MINUTE_IN_SECONDS );
@@ -956,6 +1027,7 @@ class CLS_API {
 		$release = array(
 			'version' => ltrim( (string) $data['tag_name'], 'v' ),
 			'zip'     => isset( $data['assets'][0]['browser_download_url'] ) ? (string) $data['assets'][0]['browser_download_url'] : '',
+			'asset'   => isset( $data['assets'][0]['url'] ) ? (string) $data['assets'][0]['url'] : '', // Its address in GitHub's API, for private_zip().
 			// GitHub gives each asset's checksum as "sha256:<hex>".
 			'sha256'  => isset( $data['assets'][0]['digest'] ) && preg_match( '/^sha256:([0-9a-f]{64})$/', (string) $data['assets'][0]['digest'], $m ) ? $m[1] : '',
 			'notes'   => isset( $data['body'] ) && is_string( $data['body'] ) ? substr( $data['body'], 0, 20000 ) : '',
@@ -968,9 +1040,9 @@ class CLS_API {
 		} else {
 			$release += self::readme_requirements( $repo, (string) $data['tag_name'], $headers );
 		}
-		$release = self::pin( $release, $last, $repo );
+		$release = self::pin( $release, $last, $which );
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
-		update_option( 'cls_last_release_' . md5( $repo ), $release, false );
+		update_option( 'cls_last_release_' . md5( $which ), $release, false );
 		return $release;
 	}
 

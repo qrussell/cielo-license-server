@@ -85,7 +85,7 @@ Licenses > **Setup** is a checklist of these steps. It says which are done, link
    - *Signing key*: every answer to a plugin is signed. Copy the public key and its id from here into each plugin (section 6). **Back it up** with Licenses > Setup > Signing key > Download the signing key backup (a `CLS_SIGNING_SECRET` line for `wp-config.php`; the tab also has a Copy button for the public key): if it is lost, every plugin needs an update with a new public key. Then paste that line into `wp-config.php` and press **Remove the copy in the database** there, so database backups no longer hold the key (Tools > Site Health checks this). Needs PHP's sodium extension (standard since PHP 7.2).
    - *Product for older clients*: only if you have sites running a 1.0.x client that sends no product (see section 11). Otherwise leave it.
    - *Visitor address from* (on the **Advanced** tab): rate limits count requests per visitor address. Behind Cloudflare choose `CF-Connecting-IP` (trusted only from Cloudflare's published addresses, refreshed weekly from `api.cloudflare.com`). Behind your own proxy choose its header and list its addresses under *Trusted proxy addresses*. With no proxy keep *The connection*.
-   - *GitHub token*: optional for public repos, needed for private ones; give it read access to the repos' contents only. Raises GitHub's limit from 60 to 5,000 release lookups an hour. Without it the server uses the last release it saw whenever GitHub refuses.
+   - *GitHub token*: optional for public repos, needed for private ones; give it read access to the repos' contents only (GitHub: a fine-grained token, *Contents: Read-only*, with every private repo of your products selected). It also lets products with *Updates from: This server* deliver the release zip of a private repo. Raises GitHub's limit from 60 to 5,000 release lookups an hour. Without it the server uses the last release it saw whenever GitHub refuses.
 5. **Optional:** if you are behind Cloudflare, add the rate limiting rule described under Licenses > Settings > Advanced.
 6. **Privacy page:** add the suggested text from Settings > Privacy (license accounts, licensed sites, news consent).
 
@@ -187,7 +187,7 @@ The file can be up to 64 KB. It goes to every customer with the plugin, so never
 | --- | --- |
 | **Product ID (slug)** | The product's short ID, usually the plugin's folder name: lower case letters, digits, `-` or `_`, such as `acme-widgets`. "Slug" in this guide, in shortcodes and in `cielo-license.json` always means this ID. Your plugin sends it as `plugin`, so it must match the plugin's `cielo-license.json` or client settings. Pick it once: changing it later cuts off existing licenses. `all-access` is reserved. Clear it to remove the product. |
 | **Name** | What customers see: in license emails, on the sign-up form and on My licenses. Defaults to the slug. |
-| **GitHub repo** | `owner/name` (not the full link) of the repo whose releases sites update to. For a private plugin, point it at a public releases-only repo, or use *Updates from: This server*. See [Publish releases](#7-publish-releases). |
+| **GitHub repo** | `owner/name` (not the full link) of the repo whose releases sites update to. For a private plugin, use *Updates from: This server* with a GitHub token, or point it at a public releases-only repo. See [Publish releases](#7-publish-releases). |
 | **Buy page** | The full address where customers buy a license. The sign-up page links to it once free licenses close, the License box's **Buy a license** opens it when no plan is sold through WooCommerce, and renewal reminders point to it. |
 
 ![An open product card: the fields are in groups, each with a button at the top](assets/product-card.webp)
@@ -278,7 +278,7 @@ The server tells each plugin where to download new versions, in its signed answe
 
 | Field | Choices |
 | --- | --- |
-| **Updates from** | **GitHub releases** (default): the plugin finds the newest release of *GitHub repo* and downloads its zip from GitHub, so the release files must be public. **Another host (latest.json)**: the same from the *latest.json address*. **This server**: a one-hour link on this server that works only for that site; it redirects to the GitHub zip, or serves a private zip through the `cls_download_url` filter. Use it for zips that must stay private. |
+| **Updates from** | **GitHub releases** (default): the plugin finds the newest release of *GitHub repo* and downloads its zip from GitHub, so the release files must be public. **Another host (latest.json)**: the same from the *latest.json address*. **This server**: a one-hour link on this server that works only for that site; it leads to the GitHub zip, also in a private repo when the *GitHub token* can read it (from 1.4.13), or to a private zip elsewhere through the `cls_download_url` filter. Use it for zips that must stay private. Betas reach the sites that *Betas* allows. |
 | **latest.json address** | Only for *Another host*: an `https://` address of a JSON file `{"version", "package", "sha256", "beta": {…}}`. |
 | **Betas** | Who is also offered betas and release candidates (GitHub pre-releases, or the latest.json `beta`): **Sites running a beta** (default: a site already on a beta gets the next one), **Every site**, or **No one**. |
 | **Release signatures** | **Not required** (default) or **Required**: plugins install a GitHub or latest.json release only if its release signature checks out with the release key built into the plugin (section 7, *Sign your releases*). Turn it on only once every release is signed and the plugin version that carries your release key is out: older plugin versions are offered no updates while it is on. |
@@ -860,7 +860,11 @@ The pinned hash protects sites from a zip swapped after the store saw it. A **re
 
 A plugin with `release_keys` refuses a release whose signature does not check out even when signatures are not required; a release without a signature still installs until you require them. To replace the key, add the new pair to `release_keys` in one release and sign with the new key from the next one.
 
-With *GitHub releases* or *Another host*, **the release assets must be public**. To keep zips private, choose *This server*: the download link a site gets is signed, works for one hour, and only for that license, site and plugin; the answer carries the zip's SHA-256 as `package_sha256` when known. The link redirects to the zip, or you serve it yourself with the `cls_download_url` filter:
+With *GitHub releases* or *Another host*, **the release assets must be public**. To keep zips private, choose *This server*: the download link a site gets is signed, works for one hour, and only for that license, site and plugin; the answer carries the zip's SHA-256 as `package_sha256` when known.
+
+**A private GitHub repo** works with nothing more than this (from 1.4.13): *Updates from: This server*, and a *GitHub token* under Client plugins that can read the repo's contents. When a site uses its link, the server asks GitHub for the file's own address, which works for a few minutes, and sends the site there. The token never leaves the server. Betas and release candidates (GitHub pre-releases) go to the sites the product's *Betas* setting allows. Check the token's expiry date on GitHub: once it ends, no new version is found.
+
+**A zip kept somewhere else:** serve it yourself with the `cls_download_url` filter:
 
 ```php
 add_filter( 'cls_download_url', function ( $zip, $license, $product ) {
@@ -1133,7 +1137,7 @@ What the License box shows, why, and what to do:
 | No update shows at all | No release, the release has no asset, the repo is wrong or private, or the cache. | Check *GitHub repo*, that the release is not a draft or pre-release and has the zip first, then wait up to an hour or click **Check for updates** on the Plugins page. |
 | No **Check for updates** link | The plugin ships an SDK older than 1.2.3, or the user may not update plugins. | Ship the current SDK (section 6). |
 | Each subsite of a network uses up a site | The product is set to *Count each subsite*, the plugin is not network-activated, or it ships an SDK older than 1.2.2. | See [Multisite networks](#multisite-networks). |
-| Download fails after "Update now" | Link older than an hour, the license changed, or the asset is private. | Check again for updates; make release assets public or use `cls_download_url`. |
+| Download fails after "Update now" | Link older than an hour, the license changed, or the asset is private. | Check again for updates. For a private repo: *Updates from: This server*, a *GitHub token* that can read that repo and has not expired, and a server from 1.4.13 on. |
 | "Update failed" for a plugin on the same website as the license server | License server 1.4.7 or older: WordPress is in maintenance mode while it updates, so the site could not answer its own plugin. | Update the license server to 1.4.8 or later. Until then, and for that update itself, upload the zip (Plugins > Add Plugin > Upload Plugin > *Replace current with uploaded*). A `cls_download_url` filter that serves the file itself still can't do so for this one site: return an address instead. |
 | Free sign-up says closed | Outside *Free from / Free until* (UTC). | Fix the dates. |
 | Subdomain shows a 404 or the host's default page | DNS and Cloudflare work, but the web host doesn't know the name belongs to the store. | Add it to the store's site as a domain or alias with a shared document root (section 3, "Give the license API its own address"). |
