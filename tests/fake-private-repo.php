@@ -8,13 +8,14 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	};
 	$auth = isset( $args['headers']['Authorization'] ) ? $args['headers']['Authorization'] : '';
 	if ( preg_match( '#^https://files\.example\.net/([\w.-]+)\.zip\?sig=1$#', $url, $m ) ) {
+		$bytes = 'all' === get_option( 'cls_test_swap' ) ? 'evil' : 'zip ' . $m[1]; // 'all': the file itself was replaced, not only its digest.
 		if ( '' !== $auth ) {
 			update_option( 'cls_test_token_leaked', 1 );
 		}
 		if ( ! empty( $args['filename'] ) ) {
-			file_put_contents( $args['filename'], 'zip ' . $m[1] );
+			file_put_contents( $args['filename'], $bytes );
 		}
-		return array_merge( $answer( 200, 'zip ' . $m[1] ), array( 'filename' => $args['filename'] ) );
+		return array_merge( $answer( 200, $bytes ), array( 'filename' => $args['filename'] ) );
 	}
 	if ( 0 === strpos( $url, 'https://github.com/acme/secret/' ) ) {
 		return $answer( 404, 'Not Found' );

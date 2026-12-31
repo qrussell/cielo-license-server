@@ -55,6 +55,15 @@ try:
     forget("delete_option('cls_test_empty');")
     check('Betas: Every site', api('update', **lic).get('new_version') == '1.0.0-beta.10')
 
+    # A zip replaced on GitHub, seen first by only one kind of site
+    for first, then in (('0.9.0', '1.1.0-beta.1'), ('1.1.0-beta.1', '0.9.0')):
+        forget("delete_option('cls_test_swap'); delete_option('cls_swapped_releases'); update_option('cls_test_stable', '1.1.0'); $p = get_option('cls_products'); $p['secret']['betas'] = 'beta_sites'; update_option('cls_products', $p);")
+        api('update', **dict(lic, version=first))
+        php("update_option('cls_test_swap', 'all');")
+        r = api('update', **dict(lic, version=then))
+        check('a zip replaced after a site on %s saw it is held for a site on %s too' % (first, then), r.get('package') == '' and r.get('held') == 'zip_changed', r)
+    forget("delete_option('cls_test_swap'); delete_option('cls_swapped_releases'); delete_option('cls_test_stable'); $p = get_option('cls_products'); $p['secret']['betas'] = 'everyone'; update_option('cls_products', $p);")
+
     # Replaced zip, no token, ended license
     php((FORGET % '') + "update_option('cls_test_swap', 1);")
     r = api('update', **lic); check('a zip that was replaced is held back', r.get('package') == '' and r.get('held') == 'zip_changed', r)
