@@ -225,7 +225,7 @@ Build script sketch: copy the plugin, `rm -rf cielo-license cielo-license.json`,
 
 - Zip's top folder = plugin folder (`acme-widgets/acme-widgets.php`), or WordPress installs it as a second plugin.
 - `Version:` in the main file matches the tag (`v1.2.0` or `1.2.0`).
-- With *Updates from: GitHub releases* (default): the zip is the **first asset** of a public, non-draft GitHub release. Assets must be public. Never replace a release's zip: the store holds that version back everywhere. Publish a new version. For a private repo, use a separate public releases repo (the product's `repo` setting), *Another host*, or *This server*.
+- With *Updates from: GitHub releases* (default): the zip is the **first asset** of a public, non-draft GitHub release. Assets must be public. Never replace a release's zip: the store holds that version back everywhere. Publish a new version. For a private repo, use *This server* with a GitHub token (server 1.4.13 or later), a separate public releases repo (the product's `repo` setting) or *Another host*.
 - Betas/RCs: `v1.3.0-beta.1`, `v1.3.0-rc.1`, marked as GitHub pre-releases. Only sites the store's *Betas* setting allows get them (default: sites already on a beta, which also get the final). Never `-preview`.
 - Keep `Requires at least`, `Requires PHP`, `Tested up to` current in `readme.txt`: the store reads them at the tag and WordPress holds back updates the site can't run. The release text becomes **View details**.
 - Sites see a new release within about an hour (the store's GitHub cache) at their next check; **Check for updates** on the Plugins page or **Check now** in the License box asks at once (SDK 1.2.3).

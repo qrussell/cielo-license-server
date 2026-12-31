@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Updates from a private GitHub repo**: with *Updates from: This server* and a GitHub token that can read the repo, licensed sites get the release zip straight from GitHub, through a link that works for a few minutes. Neither the zip nor the repo has to be public, and the token never leaves the server. Before, this needed a `cls_download_url` filter of your own.
+- *Updates from: This server* also delivers betas and release candidates to the sites the product's *Betas* setting allows. Before, only final releases were found.
+
 ## 1.4.12 (2026-12-25)
 
 A public page for each product, written in its repo, with the right free sign-up or prices from the store. Nothing in the License API or the SDK changes, so plugins need no new release.

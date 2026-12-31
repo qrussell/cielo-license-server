@@ -664,6 +664,9 @@ msgstr ""
 msgid "Optional. A read-only token raises GitHub's limit from 60 to 5,000 release checks an hour (without it the last release seen is used whenever GitHub refuses), and lets \"Fill in from GitHub\" read cielo-license.json from private repos (fine-grained token: Contents read-only on those repos)."
 msgstr ""
 
+msgid "Products with \"Updates from: This server\" need it to deliver release zips from a private repo."
+msgstr ""
+
 msgid "Older plugins"
 msgstr ""
 
