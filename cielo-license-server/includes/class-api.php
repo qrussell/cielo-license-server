@@ -1040,7 +1040,14 @@ class CLS_API {
 		} else {
 			$release += self::readme_requirements( $repo, (string) $data['tag_name'], $headers );
 		}
-		$release = self::pin( $release, $last, $which );
+		// The final and the beta lookups see the same releases: a zip that one of them
+		// pinned stays pinned for the other, so a replaced zip is held for every site.
+		$seen = $last;
+		if ( ! $last || $last['version'] !== $release['version'] || empty( $last['pinned'] ) ) {
+			$other = get_option( 'cls_last_release_' . md5( $repo . ( $betas ? '' : '#betas' ) ) );
+			$seen  = is_array( $other ) && isset( $other['version'] ) && $other['version'] === $release['version'] && ! empty( $other['pinned'] ) ? $other : $last;
+		}
+		$release = self::pin( $release, $seen, $which );
 		set_transient( $cache_key, $release, HOUR_IN_SECONDS );
 		update_option( 'cls_last_release_' . md5( $which ), $release, false );
 		return $release;
