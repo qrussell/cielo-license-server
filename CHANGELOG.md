@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.4.13 (2027-01-01)
+
+Updates for plugins in private GitHub repos, straight from GitHub. Nothing in the SDK changes, so plugins need no new release.
 
 ### New
 - **Updates from a private GitHub repo**: with *Updates from: This server* and a GitHub token that can read the repo, licensed sites get the release zip straight from GitHub, through a link that works for a few minutes. Neither the zip nor the repo has to be public, and the token never leaves the server. Before, this needed a `cls_download_url` filter of your own.
 - *Updates from: This server* also delivers betas and release candidates to the sites the product's *Betas* setting allows. Before, only final releases were found.
+
+### Upgrading
+- Nothing to do for products whose updates come from *GitHub releases* or *Another host*.
+- For a plugin in a private repo: give the *GitHub token* (Licenses > Settings > Client plugins) *Contents: Read-only* on that repo, and set the product's *Updates from* to *This server*. If the store already looked that repo up, the change can take up to an hour.
 
 ## 1.4.12 (2026-12-25)
 
